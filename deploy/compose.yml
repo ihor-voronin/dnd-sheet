@@ -7,13 +7,13 @@ services:
   app:
     image: ${DEPLOY_IMAGE:-dndsheet:local}
     container_name: dndsheet-app
-    env_file: [.env] # the cutover adds database.env: then the app runs on PostgreSQL (docs/database.md § 4)
+    env_file: [.env, database.env] # database.env: DNDSHEET_DATABASE_URL, the app runs on PostgreSQL
     environment:
       DNDSHEET_DATA_DIR: /app/var
       DNDSHEET_CONTENT_DIR: /app/content
       DNDSHEET_SPA_DIST: /app/frontend/dist
     volumes:
-      - /opt/dndsheet/var:/app/var # SQLite until the cutover
+      - /opt/dndsheet/var:/app/var # the old SQLite file, read-only history since the 2026-11-28 cutover
     mem_limit: 768m # WeasyPrint peaks; swap absorbs the rest
     networks: [edge, pg] # edge: the shared Caddy; pg: the shared PostgreSQL (vps-infra)
     restart: unless-stopped
