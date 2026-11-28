@@ -111,7 +111,7 @@ jobs:
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-24.04
     # The PostgreSQL adapters and migrations are tested against the same major version as
-    # production (deploy/postgres/compose.yml). Throwaway and reachable only from this job,
+    # production (vps-infra postgres/compose.yml). Throwaway and reachable only from this job,
     # so no password (trust); the tests make a schema of their own per test.
     services:
       postgres:

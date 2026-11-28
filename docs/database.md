@@ -35,7 +35,9 @@ runs on SQLite, and nothing changes there until `DNDSHEET_DATABASE_URL` is set.
 | `characters/infrastructure/postgres_store.py` | characters, drafts, share links |
 | `identity/infrastructure/postgres_identity.py`, `postgres_oauth.py` | users, sessions, OAuth |
 | `backend/tests/db/` | contract tests for both backends, migrations, copy, CLI, the app on Postgres |
-| `deploy/postgres/` | the shared server: `compose.yml`, `postgresql.conf`, `pg_hba.conf`, `create-project.sql`, `backup.sh` |
+| `deploy/project.toml` (`migrate`, `migrate_env`), `deploy/compose.yml` (network `pg`) | how the deploy runs the migrations and reaches the database |
+| `deploy/secrets/database.env`, `migrate.env` | the app role's and the owner role's URLs (git-crypt; vps-infra holds the same passwords) |
+| [vps-infra `postgres/`](https://github.com/ihor-voronin/vps-infra/blob/main/postgres) | the shared server: `compose.yml`, `postgresql.conf`, `pg_hba.conf`, `create-project.sql`, `backup.sh` |
 
 The domain didn't change. `dndsheet.db`, `psycopg` and `psycopg_pool` are on the
 import-linter "forbidden for the domain" list.
@@ -110,8 +112,8 @@ VPS (2 vCPU, 2.4 GiB RAM, 29 GB disk)
   never holds the owner password. Rotation and drift: [vps-infra docs/platform.md § 4](https://github.com/ihor-voronin/vps-infra/blob/main/docs/platform.md#4-secrets).
 - **How it gets there, and who owns it.** It's part of the platform, not of dnd-sheet. The
   plan is a separate platform repository with its own deploy, which also takes Caddy and
-  the bootstrap out of this repo: [vps-infra](https://github.com/ihor-voronin/vps-infra/blob/main/docs/platform.md). `deploy/postgres/` here
-  is the prototype it was copied from, and it goes away with step 8 of the move.
+  the bootstrap out of this repo: [vps-infra](https://github.com/ihor-voronin/vps-infra/blob/main/docs/platform.md). It runs there
+  since 2026-11-28 (`/opt/pg`, the **Deploy platform** button, steps `postgres` and `databases`).
 
 ## 3. Migrations
 
@@ -224,7 +226,7 @@ files aren't imported a second time. It refuses to overwrite an existing file.
 
 ## 6. Backups, monitoring, upgrades
 
-**Backups** (`deploy/postgres/backup.sh`, cron):
+**Backups** (vps-infra [`postgres/backup.sh`](https://github.com/ihor-voronin/vps-infra/blob/main/postgres/backup.sh), cron):
 
 - Nightly (`/etc/cron.daily/pg-backup`): `pg_dump --format=custom` of every database,
   plus `pg_dumpall --globals-only --no-role-passwords` for roles and grants. Kept 14 days
@@ -255,7 +257,7 @@ files aren't imported a second time. It refuses to overwrite an existing file.
 **Upgrades:**
 
 - **Minor** (18.7 → 18.8, security fixes, every quarter): change the tag in
-  `deploy/postgres/compose.yml` and run `docker compose pull && docker compose up -d`.
+  vps-infra's `postgres/compose.yml` and press Deploy platform → `postgres`.
   That's about 5 seconds of downtime and no data change.
 - **Major** (18 → 19+, every few years): with megabytes of data, dump and restore is the
   simplest path. Take tonight's dumps, start the new major on an empty `data/`, load globals
@@ -338,6 +340,6 @@ To run the app on it: create a database, `python -m dndsheet.db --url … migrat
 the app with `DNDSHEET_DATABASE_URL` set. `python -m dndsheet.db copy-from-sqlite` moves a
 SQLite file into it. Use a copy of test data, never the real `var/`.
 
-To try the shared-server configuration itself, copy `deploy/postgres/` into
+To try the shared-server configuration itself, copy vps-infra's `postgres/` into
 `logs/pg-shared/`, add a `.env` with `POSTGRES_PASSWORD`, and add a `compose.override.yml`
 with a named volume and a loopback port. Then run `create-project.sql` as in § 7.
