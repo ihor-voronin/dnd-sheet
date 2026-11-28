@@ -151,7 +151,7 @@ On the server:
 | --- | --- |
 | app | `/opt/dndsheet` (`compose.yml`, `.env`, `previous/` for the rollback) |
 | site in the shared Caddy | `/opt/edge/sites/dndsheet.caddy` (vps-infra's `/opt/edge`) |
-| database | `/opt/dndsheet/var/dndsheet.sqlite3` (SQLite, WAL) |
+| database | the shared PostgreSQL 18 (vps-infra `/opt/pg`), database `dndsheet`, since the 2026-11-28 cutover ([docs/database.md](database.md)). The old SQLite file stays in `/opt/dndsheet/var/` and `backups/dndsheet-cutover.sqlite3`, untouched, for 30 days |
 | backups | `/opt/dndsheet/backups/dndsheet-YYYY-MM-DD.sqlite3`, 14 days (`/etc/cron.daily/dndsheet-backup`) |
 | logs | `docker logs dndsheet-app`, `docker logs edge-caddy` |
 
