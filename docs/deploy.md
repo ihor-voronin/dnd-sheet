@@ -65,16 +65,34 @@ and CI) checks that all of it really is ciphertext in the index.
 
 ## Buttons
 
-In GitHub: Actions → the workflow → **Run workflow** (only from `main`). The README links them.
+Two buttons here, the platform's in vps-infra. All of them run only from `main` and only
+for the repository's owner. The full description of every button (and every platform
+step): [vps-infra docs/buttons.md](https://github.com/ihor-voronin/vps-infra/blob/main/docs/buttons.md).
 
-| Button | What it does |
-| --- | --- |
-| **Deploy** (`deploy.yml`) | the same as after a merge: build `main`, ship it, roll back by itself if it fails |
-| **Rollback** (`rollback.yml`) | swap the running release with the previous one: no build, no upload, seconds. Press again to go forward. Data and migrations stay as they are |
-| **Platform** (in vps-infra) | the shared server: edge Caddy, keys, Postgres, cron; Terraform plan |
+| Button | What it does | Downtime |
+| --- | --- | --- |
+| [**Deploy**](https://github.com/ihor-voronin/dnd-sheet/actions/workflows/deploy.yml) (`deploy.yml`) | the same as after a merge: build `main` with the corpus, ship the image if it's new, migrate, restart, check `/healthz`; roll back by itself if a step fails | seconds |
+| [**Rollback**](https://github.com/ihor-voronin/dnd-sheet/actions/workflows/rollback.yml) (`rollback.yml`) | swap the running release with the previous one: no build, no upload. Press again to go forward. Data and migrations stay as they are | seconds |
+| [**Platform**](https://github.com/ihor-voronin/vps-infra#buttons) (vps-infra) | the shared server: edge Caddy, deploy keys, PostgreSQL, backups; Terraform plan | per step |
 
-Settings → Environments → `production` → Required reviewers makes every Deploy and
-Rollback wait for your click.
+**How to press.** In GitHub: open the link, **Run workflow**, keep `main`, **Run workflow**.
+From a terminal (the GitHub CLI signed in as the owner):
+
+```sh
+gh workflow run deploy.yml -R ihor-voronin/dnd-sheet
+gh workflow run rollback.yml -R ihor-voronin/dnd-sheet
+gh run watch -R ihor-voronin/dnd-sheet
+```
+
+Without GitHub: `.\deploy\deploy.ps1` (deploy) or
+`python ..\vps-infra\scripts\deploy_app.py --project deploy\project.toml --rollback` (rollback).
+
+**Who can press.** GitHub lets only people with write access run workflows, and this
+repository has no other collaborators. On top of that both workflows run only when
+`github.triggering_actor` is the repository's owner (the job's `if`), and vps-infra's
+`deploy-app.yml` checks it again in its first step, "Only the owner". In Settings →
+Environments → `production` the owner can also limit deployments to `main` and add
+Required reviewers (every Deploy and Rollback, the automatic one too, then waits for a click).
 
 ## Regular deploy
 

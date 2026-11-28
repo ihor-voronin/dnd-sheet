@@ -19,7 +19,8 @@ concurrency:
 jobs:
   rollback:
     name: rollback
-    if: github.ref == 'refs/heads/main'
+    # From main and by the owner only (deploy-app.yml checks the owner again).
+    if: github.ref == 'refs/heads/main' && github.triggering_actor == github.repository_owner
     uses: ihor-voronin/vps-infra/.github/workflows/deploy-app.yml@v1
     with:
       platform-ref: v1 # keep equal to the tag in `uses:`
