@@ -8,8 +8,11 @@ container = "dndsheet-app"
 health_url = "https://dnd.voronin.app/healthz"
 server = "deploy/secrets/server.toml"        # host, user, port
 ssh_key = "deploy/secrets/ssh/deploy_ed25519" # this project's own deploy key
-# The PostgreSQL step adds: migrate = ["python", "-m", "dndsheet.db", "migrate"],
-# migrate_env = "deploy/secrets/migrate.env" and "database.env" in [files].
+# Before `up -d`: a one-shot container of the new image applies the SQL migrations as the
+# owner role; migrate.env is uploaded to /tmp for it and deleted right after (docs/database.md § 3).
+migrate = ["python", "-m", "dndsheet.db", "migrate"]
+migrate_env = "deploy/secrets/migrate.env"
 
 [files] # → /opt/dndsheet/<name>, mode 600
 ".env" = "deploy/secrets/prod.env"
+"database.env" = "deploy/secrets/database.env" # the app role; used once compose.yml lists it
