@@ -151,22 +151,17 @@ On the server:
 | --- | --- |
 | app | `/opt/dndsheet` (`compose.yml`, `.env`, `previous/` for the rollback) |
 | site in the shared Caddy | `/opt/edge/sites/dndsheet.caddy` (vps-infra's `/opt/edge`) |
-| database | the shared PostgreSQL 18 (vps-infra `/opt/pg`), database `dndsheet`, since the 2026-11-28 cutover ([docs/database.md](database.md)). The old SQLite file stays in `/opt/dndsheet/var/` and `backups/dndsheet-cutover.sqlite3`, untouched, for 30 days |
-| backups | `/opt/dndsheet/backups/dndsheet-YYYY-MM-DD.sqlite3`, 14 days (`/etc/cron.daily/dndsheet-backup`) |
+| database | the shared PostgreSQL 18 (vps-infra `/opt/pg`), database `dndsheet`, since the 2026-11-28 cutover ([docs/database.md](database.md)). |
+| backups | none yet: PostgreSQL backups to R2 are vps-infra's step 6, postponed by the owner |
 | logs | `docker logs dndsheet-app`, `docker logs edge-caddy` |
 
-The database is a host folder mounted into the container (not a Docker volume), so
-deploys, image changes and even `docker compose down -v` don't touch it. Backups are on
-the same disk — an off-server copy is not set up yet.
-
-## Restore the database from a backup
+The PostgreSQL data is a host folder (`/opt/pg/data`), so deploys, image changes and
+`docker compose down -v` don't touch it. The SQLite file and its daily backups were removed
+on 2026-11-28, after the cutover. **There are no database backups yet**: until vps-infra's
+step 6, a lost server or a broken database means lost data. A one-off dump by hand:
 
 ```bash
-cd /opt/dndsheet
-docker compose -p dndsheet -f compose.yml stop app
-cp backups/dndsheet-2026-11-27.sqlite3 var/dndsheet.sqlite3
-chown 10001:10001 var/dndsheet.sqlite3
-docker compose -p dndsheet -f compose.yml start app
+docker exec pg pg_dump -U postgres -Fc dndsheet > /opt/pg/backups/dndsheet-$(date +%F).dump
 ```
 
 ## Domain and HTTPS
