@@ -8,6 +8,8 @@
 [![Tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fihor-voronin%2Fdnd-sheet%2Fbadges%2Ftests.json)](docs/ci.md#coverage)
 [![New code coverage](https://img.shields.io/badge/new%20code%20coverage-%E2%89%A5%2080%25-blue?logo=githubactions&logoColor=white)](docs/ci.md#coverage)
 
+**Buttons** (the page's **Run workflow**, from `main`): [![Deploy](https://img.shields.io/badge/%E2%96%B6-Deploy-2ea44f)](https://github.com/ihor-voronin/dnd-sheet/actions/workflows/deploy.yml) [![Rollback](https://img.shields.io/badge/%E2%86%A9-Rollback-d73a49)](https://github.com/ihor-voronin/dnd-sheet/actions/workflows/rollback.yml) [![Platform](https://img.shields.io/badge/%E2%96%B6-Platform%20(vps--infra)-555)](https://github.com/ihor-voronin/vps-infra#buttons) ([how they work](docs/deploy.md#buttons))
+
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](backend/pyproject.toml)
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)](backend/src/dndsheet)
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](frontend/package.json)

@@ -63,6 +63,19 @@ Encryption is driven by the `.gitattributes` rules in `deploy/secrets/` and in t
 folders. File names are visible, contents are not. The `secrets-encrypted` hook (pre-commit
 and CI) checks that all of it really is ciphertext in the index.
 
+## Buttons
+
+In GitHub: Actions → the workflow → **Run workflow** (only from `main`). The README links them.
+
+| Button | What it does |
+| --- | --- |
+| **Deploy** (`deploy.yml`) | the same as after a merge: build `main`, ship it, roll back by itself if it fails |
+| **Rollback** (`rollback.yml`) | swap the running release with the previous one: no build, no upload, seconds. Press again to go forward. Data and migrations stay as they are |
+| **Platform** (in vps-infra) | the shared server: edge Caddy, keys, Postgres, cron; Terraform plan |
+
+Settings → Environments → `production` → Required reviewers makes every Deploy and
+Rollback wait for your click.
+
 ## Regular deploy
 
 Through a PR: merge into `main` → CI → the deploy runs by itself. By hand from Windows:
