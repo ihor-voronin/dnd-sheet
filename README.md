@@ -8,6 +8,8 @@
 [![Tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fihor-voronin%2Fdnd-sheet%2Fbadges%2Ftests.json)](docs/ci.md#coverage)
 [![New code coverage](https://img.shields.io/badge/new%20code%20coverage-%E2%89%A5%2080%25-blue?logo=githubactions&logoColor=white)](docs/ci.md#coverage)
 
+**Buttons** (the page's **Run workflow**, from `main`): [![Deploy](https://img.shields.io/badge/%E2%96%B6-Deploy-2ea44f)](https://github.com/ihor-voronin/dnd-sheet/actions/workflows/deploy.yml) [![Rollback](https://img.shields.io/badge/%E2%86%A9-Rollback-d73a49)](https://github.com/ihor-voronin/dnd-sheet/actions/workflows/rollback.yml) [![Platform](https://img.shields.io/badge/%E2%96%B6-Platform%20(vps--infra)-555)](https://github.com/ihor-voronin/vps-infra#buttons) ([how they work](docs/deploy.md#buttons))
+
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](backend/pyproject.toml)
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)](backend/src/dndsheet)
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](frontend/package.json)
@@ -18,7 +20,7 @@
 [![uv](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fastral-sh%2Fuv%2Fmain%2Fassets%2Fbadge%2Fv0.json)](https://github.com/astral-sh/uv)
 [![Ruff](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fastral-sh%2Fruff%2Fmain%2Fassets%2Fbadge%2Fv2.json)](ruff.toml)
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-FAB040?logo=pre-commit&logoColor=white)](.pre-commit-config.yaml)
-[![Terraform](https://img.shields.io/badge/Terraform-844FBA?logo=terraform&logoColor=white)](deploy/terraform)
+[![Terraform](https://img.shields.io/badge/Terraform-844FBA?logo=terraform&logoColor=white)](https://github.com/ihor-voronin/vps-infra)
 
 [![D&D 5e](https://img.shields.io/badge/D%26D%205e-2014%20rules-ED1C24?logo=dungeonsanddragons&logoColor=white)](docs/books.md)
 [![Compendium](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fihor-voronin%2Fdnd-sheet%2Fbadges%2Frecords.json)](docs/books.md)
@@ -65,6 +67,11 @@ attack bonus.
 **Printing** — a PDF styled like a paper sheet (black and white, frames, room for a
 pencil): main page, spells, equipment, adventure log and extra pages with the full
 text of features and spells. Or the same page in the browser.
+
+**Portraits** — over a thousand character portraits drawn for the site (species × gender ×
+class); the sheet suggests 24 that fit the hero and the player can change it any time.
+Class, school-of-magic and section emblems from game-icons.net (CC BY 3.0, see
+[CREDITS.md](CREDITS.md)).
 
 **Sharing** — a read-only link (`/#/s/<token>`): the sheet can be viewed and printed
 without signing in, but not changed. A new link revokes the old one.
@@ -189,8 +196,8 @@ daily backup. Details, server access and database restore:
 
 | What | With | When |
 | --- | --- | --- |
-| the app (image, compose, Caddy, `.env`) | `scripts/deploy_app.py` | CI after a merge into `main`; by hand — `deploy\terraform\deploy.ps1` |
-| infrastructure (DNS, Docker, firewall, swap, backups, key-only SSH) | Terraform (`deploy/terraform`) | rarely, by hand: `deploy.ps1 -Infra` |
+| the app (image, compose, site in the shared Caddy, `.env`) | vps-infra's `deploy_app.py` with `deploy/project.toml` | CI after a merge into `main`; by hand — `deploy\deploy.ps1` |
+| infrastructure (DNS, Docker, firewall, swap, the shared Caddy, backups) | [vps-infra](https://github.com/ihor-voronin/vps-infra/blob/main/docs/platform.md) | rarely, from that repository |
 
 **Secrets and the corpus are in git, but encrypted with [git-crypt](https://github.com/AGWA/git-crypt):**
 `deploy/secrets/` (tokens, SSH key, `.env`, Terraform state) and
@@ -226,6 +233,7 @@ docs/                   plan, ADRs, per-area descriptions (below)
 | [docs/level-up.md](docs/level-up.md) | level-up and multiclass |
 | [docs/spells.md](docs/spells.md) | spells outside of level-up |
 | [docs/export.md](docs/export.md) | printing and PDF |
+| [docs/visuals.md](docs/visuals.md), [CREDITS.md](CREDITS.md) | portraits, emblems, backgrounds: sources, licences, cost |
 | [docs/api-compendium.md](docs/api-compendium.md) | compendium API |
 | [docs/mcp.md](docs/mcp.md) | MCP server for AI assistants, OAuth sign-in |
 | [docs/seo.md](docs/seo.md) | SEO: analysis, server-rendered compendium pages, licensing policy, sitemaps, what's next |

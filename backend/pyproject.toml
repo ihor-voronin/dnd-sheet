@@ -43,9 +43,11 @@ where = ["src"]
 
 # The PDF template lives next to the renderer: without this line the wheel doesn't ship it,
 # and `pip install backend` gives a renderer that can't find 'sheet' (500 on /export/pdf).
+# tests/test_package_data.py fails for any file under src/ that no pattern here ships.
 [tool.setuptools.package-data]
 "dndsheet.export.infrastructure" = ["templates/*", "templates/fonts/*"]
 "dndsheet.site.api" = ["templates/*", "static/*"]
+"dndsheet.visuals.application" = ["*.json"]
 # SQL migrations are read at runtime (python -m dndsheet.db migrate).
 "dndsheet.db" = ["migrations/*.sql"]
 
@@ -89,6 +91,7 @@ source_modules = [
     "dndsheet.compendium.domain",
     "dndsheet.identity.domain",
     "dndsheet.site.domain",
+    "dndsheet.visuals.domain",
     "dndsheet.shared",
 ]
 forbidden_modules = [
@@ -110,6 +113,8 @@ forbidden_modules = [
     "dndsheet.site.application",
     "dndsheet.site.infrastructure",
     "dndsheet.site.api",
+    "dndsheet.visuals.application",
+    "dndsheet.visuals.api",
     "dndsheet.db",
     "fastapi",
     "sqlalchemy",
@@ -170,4 +175,13 @@ layers = [
     "dndsheet.site.api",
     "dndsheet.site.application",
     "dndsheet.site.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "visuals: api -> application -> domain"
+type = "layers"
+layers = [
+    "dndsheet.visuals.api",
+    "dndsheet.visuals.application",
+    "dndsheet.visuals.domain",
 ]
