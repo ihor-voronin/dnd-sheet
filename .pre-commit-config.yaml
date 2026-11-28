@@ -15,7 +15,6 @@ default_install_hook_types: ["pre-commit", "commit-msg"]
 exclude: |
   (?x)^(
     frontend/src/contract/.*|
-    deploy/terraform/\.terraform\.lock\.hcl|
     deploy/secrets/.*|
     content/(compendium|bestiary|index)/.*
   )$
@@ -116,10 +115,3 @@ repos:
         entry: python scripts/rundir.py frontend npx --no-install tsc --noEmit
         files: ^frontend/(.*\.(ts|tsx|json))$
         pass_filenames: false
-
-      - id: terraform-fmt
-        name: terraform fmt
-        alias: format-terraform
-        language: system
-        entry: terraform fmt
-        files: \.(tf|tfvars)$

@@ -13,12 +13,9 @@ reaches GitHub, and only someone whose GPG key has been added to the repository
 | File | What it holds |
 | --- | --- |
 | `secrets/prod.env` | the `DNDSHEET_*` variables for production — on the server it becomes `.env` next to `docker-compose.yml` |
-| `secrets/racknerd.env` | the VPS panel (SolusVM) and the root password — for the console in the panel; SSH doesn't accept passwords |
-| `secrets/cloudflare.env` | `CLOUDFLARE_API_TOKEN` — a token for writing DNS (the `voronin.app` zone) |
 | `secrets/server.toml` | the server address, user, port (for vps-infra's `deploy_app.py`) |
 | `secrets/ssh/deploy_ed25519` | this project's deploy key: the deploy and CI log in with it |
-| `secrets/ssh/id_ed25519` | the old key from before vps-infra (it is vps-infra's platform key now); removed here in step 8 |
-| `secrets/terraform/` | the old Terraform state; Terraform runs only from vps-infra now, removed here in step 8 |
+| `secrets/database.env`, `secrets/migrate.env` | `DNDSHEET_DATABASE_URL` for the app role and for the owner role (migrations only) |
 | `secrets/.gitattributes` | the "encrypt everything in this folder" rule (the file itself is plaintext) |
 
 File **names** aren't encrypted — only the contents. So don't name files in a way that
