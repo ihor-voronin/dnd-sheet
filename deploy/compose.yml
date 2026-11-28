@@ -15,6 +15,9 @@ services:
     volumes:
       - /opt/dndsheet/var:/app/var # the old SQLite file, read-only history since the 2026-11-28 cutover
     mem_limit: 768m # WeasyPrint peaks; swap absorbs the rest
+    logging: # json-file, rotated: at most 3 × 10 MB, the oldest is dropped (about 2 MB a day now)
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
     networks: [edge, pg] # edge: the shared Caddy; pg: the shared PostgreSQL (vps-infra)
     restart: unless-stopped
 
