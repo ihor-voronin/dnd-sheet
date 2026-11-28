@@ -4,10 +4,12 @@ Decision and trade-offs: [ADR 0006](adr/0006-shared-postgresql.md). This documen
 how: what's built, how it runs on the server, migrations, moving the data off SQLite,
 rollback, and experiments with other engines.
 
-**Status (2026-11-28):** the local prototype is done and tested. It has the PostgreSQL
-adapters behind the existing ports, migrations, a copy script with verification in both
-directions, and CI against a Postgres service. **Nothing is deployed.** Production still
-runs on SQLite, and nothing changes there until `DNDSHEET_DATABASE_URL` is set.
+**Status (2026-11-28): production runs on PostgreSQL.** The shared PostgreSQL 18 runs in
+vps-infra (`/opt/pg`, steps 5 of its move). Every deploy applies the migrations first
+(`deploy/project.toml`, `migrate`). The data was copied from SQLite at 16:42 UTC and
+verified per table (row counts and SHA-256). The app has run on it since 16:43, about a
+minute of downtime. The SQLite file is kept untouched for 30 days as the way back (§ 5).
+Still to do: nightly backups to R2 (vps-infra step 6, needs the owner's R2 token).
 
 ## Contents
 
@@ -216,7 +218,7 @@ daily SQLite backups for 30 days.
 | When | How | Data loss |
 | --- | --- | --- |
 | During the window, before step 4 | nothing to undo: start the app again (`docker compose start app`) | none |
-| After the switch, nothing written yet | drop `database.env` from the app's `env_file` and redeploy | none (the SQLite file is the same) |
+| After the switch, nothing written yet | drop `database.env` from the app's `env_file` and redeploy, or press **Rollback** once (the release before the cutover ran on SQLite) | none (the SQLite file is the same) |
 | After users wrote to PostgreSQL | stop the app; `python -m dndsheet.db copy-to-sqlite /app/var/dndsheet-from-pg.sqlite3` (owner role); move it over `var/dndsheet.sqlite3` (`chown 10001`); drop `database.env` from `env_file`; deploy | none: the reverse copy is verified the same way |
 | The database itself is broken | `pg_restore` last night's dump (§ 6), or the steps above from the restored database | since the last dump |
 
