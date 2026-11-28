@@ -24,12 +24,6 @@ frontend/coverage/
 .env
 # Temporary deploy files (the compressed image). Credentials live in deploy/secrets (git-crypt).
 deploy/local/
-# Terraform: plugins and local variables (the server address).
-deploy/terraform/.terraform/
-# The Terraform state is kept only encrypted in deploy/secrets/terraform; the copies Terraform
-# puts next to it (state rm, backup) are plaintext and must not reach git.
-deploy/terraform/*.tfstate*
-deploy/terraform/terraform.tfvars
 *.local
 *.sqlite3
 .tmp/
@@ -68,6 +62,3 @@ backend/tests/**/_tmp_*/
 
 # --- App data: wizard drafts and saved characters ---
 var/
-
-# Terraform: the state lock during a run (a temporary file).
-deploy/secrets/terraform/.terraform.tfstate.lock.info

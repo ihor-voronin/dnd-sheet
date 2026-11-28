@@ -55,7 +55,7 @@ vps-infra: `python scripts/terraform.py plan|apply` and its manual platform depl
 | `deploy/secrets/prod.env` | app variables → `/opt/dndsheet/.env` (mode 600) | encrypted |
 | `deploy/secrets/server.toml` | server address, user, port | encrypted |
 | `deploy/secrets/ssh/deploy_ed25519` | this project's deploy key (its public half is in vps-infra's `projects/dndsheet.toml`) | encrypted |
-| `deploy/secrets/ssh/id_ed25519`, `cloudflare.env`, `racknerd.env`, `terraform/` | the old copies from before vps-infra; removed in step 8 of the move | encrypted |
+| `deploy/secrets/database.env`, `migrate.env` | the app role's and the owner role's database URLs | encrypted |
 | `content/compendium`, `bestiary`, `index` | compendium corpus (book texts) | encrypted |
 | `deploy/local/` | temporary: git-crypt key for the GitHub secret | no (`.gitignore`) |
 
@@ -139,7 +139,7 @@ ssh -i deploy\secrets\ssh\deploy_ed25519 root@192.227.140.142
 ```
 
 Password login over SSH is disabled. If the key is lost — the VNC console in the
-RackNerd panel (credentials in `deploy/secrets/racknerd.env`), root password.
+RackNerd panel (credentials in vps-infra's [`secrets/racknerd.env`](https://github.com/ihor-voronin/vps-infra/blob/main/secrets)), root password.
 
 On Windows, OpenSSH rejects a key with "foreign" permissions — once:
 `icacls deploy\secrets\ssh\deploy_ed25519 /inheritance:r /grant:r "$env:USERNAME:R"`.
