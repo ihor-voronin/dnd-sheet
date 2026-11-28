@@ -13,7 +13,7 @@ services:
       DNDSHEET_CONTENT_DIR: /app/content
       DNDSHEET_SPA_DIST: /app/frontend/dist
     volumes:
-      - /opt/dndsheet/var:/app/var # the old SQLite file, read-only history since the 2026-11-28 cutover
+      - /opt/dndsheet/var:/app/var # DNDSHEET_DATA_DIR; the data itself is in PostgreSQL
     mem_limit: 768m # WeasyPrint peaks; swap absorbs the rest
     logging: # json-file, rotated: at most 3 × 10 MB, the oldest is dropped (about 2 MB a day now)
       driver: json-file
