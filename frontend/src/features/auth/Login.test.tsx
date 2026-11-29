@@ -1,5 +1,5 @@
 import { screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { renderApp } from "../../test/render";
 import { override, requests } from "../../test/setup";
@@ -69,5 +69,94 @@ describe("sign-in panel", () => {
     await user.type(await screen.findByPlaceholderText("напр. Ігор"), "X");
     await user.click(submitButton());
     expect(await screen.findByText("Вимкнено")).toBeInTheDocument();
+  });
+});
+
+describe("sign-in through id.voronin.app", () => {
+  const ID_CONFIG = config({
+    telegram_bot: "dnd_bot",
+    telegram_ready: true,
+    login: "id",
+    id_account_url: "https://id.voronin.app/account",
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("shows one id button instead of the Telegram widget and goes to the server's login", async () => {
+    override("GET", "/api/v1/auth/me", GUEST);
+    override("GET", "/api/v1/auth/config", ID_CONFIG);
+    const { user } = await renderApp("#/");
+    const button = await screen.findByRole("button", { name: "Увійти через id.voronin.app" });
+    expect(document.querySelector("script[data-telegram-login]")).toBeNull();
+    const { loginNavigation } = await import("./Login");
+    const go = vi.spyOn(loginNavigation, "go").mockImplementation(() => undefined);
+    await user.click(button);
+    expect(go).toHaveBeenCalledWith("/api/v1/auth/login?next=%2F%23%2F");
+  });
+
+  it("keeps the Telegram widget while the server says telegram", async () => {
+    override("GET", "/api/v1/auth/me", GUEST);
+    override(
+      "GET",
+      "/api/v1/auth/config",
+      config({ telegram_bot: "dnd_bot", telegram_ready: true, login: "telegram" }),
+    );
+    await renderApp("#/");
+    await waitFor(() => expect(document.querySelector("script[data-telegram-login='dnd_bot']")).not.toBeNull());
+    expect(screen.queryByRole("button", { name: "Увійти через id.voronin.app" })).not.toBeInTheDocument();
+  });
+
+  it("says why the sign-in came back and drops the reason from the address", async () => {
+    override("GET", "/api/v1/auth/me", GUEST);
+    override("GET", "/api/v1/auth/config", ID_CONFIG);
+    await renderApp("/?login_error=cancelled#/");
+    expect(await screen.findByText("Вхід скасовано.")).toBeInTheDocument();
+    expect(window.location.search).toBe("");
+    expect(window.location.hash).toBe("#/");
+  });
+
+  it("asks a player without Telegram to link it on the id account page", async () => {
+    override("GET", "/api/v1/auth/me", {
+      status: 200,
+      body: { user: { id: "u1", name: "Ігор", username: null, photo_url: null, telegram: false } },
+    });
+    override("GET", "/api/v1/auth/config", ID_CONFIG);
+    override("GET", "/api/v1/characters", { status: 200, body: { items: [] } });
+    await renderApp("#/");
+    const link = await screen.findByRole("link", { name: "id.voronin.app/account" });
+    expect(link).toHaveAttribute("href", "https://id.voronin.app/account");
+    expect(screen.getByRole("note")).toHaveTextContent("Привʼяжіть Telegram");
+  });
+
+  it("doesn't nag a player who has Telegram", async () => {
+    override("GET", "/api/v1/auth/me", {
+      status: 200,
+      body: { user: { id: "u1", name: "Ігор", username: null, photo_url: null, telegram: true } },
+    });
+    override("GET", "/api/v1/auth/config", ID_CONFIG);
+    override("GET", "/api/v1/characters", { status: 200, body: { items: [] } });
+    await renderApp("#/");
+    expect(await screen.findByRole("button", { name: "Вийти" })).toBeInTheDocument();
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+  });
+
+  it("signs out of id.voronin.app too", async () => {
+    override("GET", "/api/v1/auth/me", {
+      status: 200,
+      body: { user: { id: "u1", name: "Ігор", username: null, photo_url: null, telegram: true } },
+    });
+    override("GET", "/api/v1/auth/config", ID_CONFIG);
+    override("GET", "/api/v1/characters", { status: 200, body: { items: [] } });
+    override("POST", "/api/v1/auth/logout", {
+      status: 200,
+      body: { user: null, end_session: "https://id.voronin.app/oidc/v1/end_session?client_id=c" },
+    });
+    const { user } = await renderApp("#/");
+    const { loginNavigation } = await import("./Login");
+    const go = vi.spyOn(loginNavigation, "go").mockImplementation(() => undefined);
+    await user.click(await screen.findByRole("button", { name: "Вийти" }));
+    await waitFor(() => expect(go).toHaveBeenCalledWith("https://id.voronin.app/oidc/v1/end_session?client_id=c"));
   });
 });

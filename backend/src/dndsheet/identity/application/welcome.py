@@ -89,8 +89,8 @@ class WelcomeService:
 
         `again` — гравець сам попросив (`/start`): надіслати, навіть якщо вітання вже було.
         """
-        # Користувачі входу для розробки мають відʼємний id: у Telegram їх немає.
-        if user.telegram_id <= 0:
+        # Користувачі входу для розробки мають відʼємний id, а гравці id.voronin.app без Telegram — жодного.
+        if not user.has_telegram or user.telegram_id is None:
             return False
         try:
             claimed = self.users.claim_welcome(user.id)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from dndsheet.identity.domain.user import TelegramProfile, User
+from dndsheet.identity.domain.user import IdProfile, TelegramProfile, User
 
 
 class UserStore(Protocol):
@@ -29,6 +29,30 @@ class UserStore(Protocol):
     def release_welcome(self, user_id: str) -> None:
         """Зняти позначку: вітання не дійшло."""
 
+    # --- вхід через id.voronin.app (docs/auth.md) ---
+
+    def by_subject(self, subject: str) -> User | None:
+        """Користувач акаунта id.voronin.app."""
+
+    def by_telegram_id(self, telegram_id: int) -> User | None:
+        """Користувач за Telegram (зокрема старий, ще без `subject`)."""
+
+    def create_from_id(self, profile: IdProfile) -> tuple[User, bool]:
+        """Новий користувач акаунта id (`uuid4().hex`); уже є з цим `subject` — він. `True` — створено."""
+
+    def set_subject(self, user_id: str, subject: str) -> None:
+        """Звʼязати користувача з акаунтом id."""
+
+    def update_profile(self, user_id: str, profile: IdProfile) -> User:
+        """Імʼя, фото й `telegram_id` — як каже id (NULL, якщо claim'а немає), і час входу.
+
+        `telegram_id` належить тому, кому його віддав id: якщо він ще в іншого користувача, там його знято.
+        """
+
+    def merge_users(self, from_id: str, into_id: str) -> None:
+        """Одна транзакція: персонажі, чернетки, токени й коди MCP `from_id` переходять до `into_id`,
+        `telegram_id` теж (якщо в `into_id` немає свого), рядок `from_id` і його сесії зникають."""
+
 
 class BotCannotWrite(Exception):
     """Telegram не дає ботові писати першим: гравець не натискав «Start» чи заблокував бота."""
@@ -51,11 +75,17 @@ class WelcomeBot(Protocol):
 
 
 class SessionStore(Protocol):
-    def create(self, user_id: str, token_hash: str, expires_at: float) -> None:
-        """Записати сесію (зберігається лише хеш токена)."""
+    def create(self, user_id: str, token_hash: str, expires_at: float, sid: str | None = None) -> None:
+        """Записати сесію (зберігається лише хеш токена); `sid` — сесія id.voronin.app, з якої вона."""
 
     def user_id(self, token_hash: str, now: float) -> str | None:
         """Чия це сесія, якщо вона ще дійсна."""
 
     def delete(self, token_hash: str) -> None:
         """Вийти: прибрати сесію."""
+
+    def delete_by_sid(self, sid: str) -> int:
+        """Вихід з id.voronin.app: прибрати сесії, видані з його сесії `sid`; скільки прибрано."""
+
+    def delete_for_user(self, user_id: str) -> int:
+        """Прибрати всі сесії користувача; скільки прибрано."""

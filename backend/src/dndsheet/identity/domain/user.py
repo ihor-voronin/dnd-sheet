@@ -19,6 +19,9 @@ Telegram сам передає сторінці підписаний рядок 
     hash       = HMAC_SHA256(secret_key, data_check_string) у hex
 
 `data_check_string` — усі поля, крім `hash` (і `signature` теж входить), за абеткою.
+
+Вхід через id.voronin.app (OIDC, docs/auth.md) дає перевірений id_token; з його claim'ів —
+`IdProfile` (`id_profile`).
 """
 
 from __future__ import annotations
@@ -39,14 +42,24 @@ LOGIN_MAX_AGE = 24 * 60 * 60
 
 @dataclass(frozen=True, slots=True)
 class User:
-    """Гравець. `telegram_id` — стабільний ідентифікатор, імʼя може змінитися."""
+    """Гравець. `telegram_id` — стабільний ідентифікатор, імʼя може змінитися.
+
+    `subject` — `sub` акаунта id.voronin.app (NULL, доки гравець не входив через id).
+    `telegram_id` — NULL у гравця, що входить через id без Telegram (лише Google).
+    """
 
     id: str
-    telegram_id: int
+    telegram_id: int | None
     first_name: str
     last_name: str = ""
     username: str = ""
     photo_url: str = ""
+    subject: str | None = None
+
+    @property
+    def has_telegram(self) -> bool:
+        """Справжній акаунт Telegram (у входу для розробки id відʼємний, у локального гравця — 0)."""
+        return self.telegram_id is not None and self.telegram_id > 0
 
     @property
     def display_name(self) -> str:
@@ -63,6 +76,57 @@ class TelegramProfile:
     last_name: str
     username: str
     photo_url: str
+
+
+@dataclass(frozen=True, slots=True)
+class IdProfile:
+    """Перевірений вхід через id.voronin.app: claim'и id_token.
+
+    `merged_subs` — старі `sub` акаунтів, які id обʼєднав із цим (docs/accounts.md у voronin.app.id);
+    `sid` — сесія id, з якої прийшов вхід (за нею back-channel logout закриває нашу).
+    """
+
+    subject: str
+    telegram_id: int | None
+    first_name: str = ""
+    last_name: str = ""
+    username: str = ""
+    photo_url: str = ""
+    merged_subs: tuple[str, ...] = ()
+    sid: str | None = None
+
+
+def id_profile(claims: Mapping[str, Any]) -> IdProfile:
+    """Профіль із claim'ів перевіреного id_token; без `sub` — `ValidationError`.
+
+    `telegram_id` id віддає десятковим рядком; щось інше (чи його відсутність) — гравець без Telegram.
+    """
+    subject = str(claims.get("sub") or "").strip()
+    if not subject:
+        raise ValidationError("id.voronin.app не назвав акаунт (немає sub)")
+    raw_telegram = claims.get("telegram_id")
+    telegram_id: int | None = None
+    if isinstance(raw_telegram, (str, int)) and not isinstance(raw_telegram, bool):
+        text = str(raw_telegram).strip()
+        if text.isdigit() and int(text) > 0:
+            telegram_id = int(text)
+    merged = claims.get("merged_subs")
+    merged_subs = (
+        tuple(dict.fromkeys(str(item) for item in merged if isinstance(item, str) and item and item != subject))
+        if isinstance(merged, (list, tuple))
+        else ()
+    )
+    sid = claims.get("sid")
+    return IdProfile(
+        subject=subject,
+        telegram_id=telegram_id,
+        first_name=str(claims.get("given_name") or ""),
+        last_name=str(claims.get("family_name") or ""),
+        username=str(claims.get("preferred_username") or ""),
+        photo_url=str(claims.get("picture") or ""),
+        merged_subs=merged_subs,
+        sid=str(sid) if isinstance(sid, str) and sid else None,
+    )
 
 
 def verify_telegram_login(

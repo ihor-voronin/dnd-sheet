@@ -240,6 +240,7 @@ docs/                   plan, ADRs, per-area descriptions (below)
 | [docs/format.md](docs/format.md) | corpus record format |
 | [docs/books.md](docs/books.md) | the 2014 book line and what each book provides |
 | [docs/translation-rules.md](docs/translation-rules.md), [docs/translation.md](docs/translation.md) | translation rules and status |
+| [docs/auth.md](docs/auth.md) | sign-in: the Telegram widget and id.voronin.app (OIDC), the `DNDSHEET_LOGIN` switch, account linking, logout |
 | [docs/deploy.md](docs/deploy.md) | server, Terraform, secrets, Telegram, backups |
 | [docs/telegram-welcome.md](docs/telegram-welcome.md) | the bot's welcome to new players and its /start webhook: what, when, how to turn off |
 | [docs/database.md](docs/database.md) | shared PostgreSQL: setup, migrations, moving off SQLite, rollback, experiments |
