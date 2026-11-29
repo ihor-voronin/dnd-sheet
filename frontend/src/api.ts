@@ -77,6 +77,8 @@ export interface AuthUser {
   name: string;
   username: string | null;
   photo_url: string | null;
+  /** Є справжній Telegram: без нього (вхід через id лише Google) старі персонажі й бот недоступні. */
+  telegram?: boolean;
 }
 
 export interface AuthConfig {
@@ -84,6 +86,10 @@ export interface AuthConfig {
   telegram_bot: string | null;
   telegram_ready: boolean;
   dev_login: boolean;
+  /** `id` — вхід через id.voronin.app замість віджета Telegram (DNDSHEET_LOGIN на сервері). */
+  login?: "telegram" | "id";
+  /** Сторінка акаунта id.voronin.app (прив'язати Telegram), лише в режимі `id`. */
+  id_account_url?: string | null;
 }
 
 export function fetchAuthConfig(): Promise<AuthConfig> {
@@ -122,6 +128,16 @@ export async function linkWithToken(path: string): Promise<string> {
   const { token } = await request<{ token: string | null }>("/api/v1/auth/link-token", { method: "POST", body: "{}" });
   if (!token) return path;
   return `${path}${path.includes("?") ? "&" : "?"}link=${encodeURIComponent(token)}`;
+}
+
+/**
+ * Адреса входу через id.voronin.app: сервер веде браузер на id і повертає на `next` (шлях цього сайту).
+ * `existingOnly` — з екрана дозволу застосунку: новий акаунт не заводиться.
+ */
+export function idLoginUrl(next: string, existingOnly = false): string {
+  const params = new URLSearchParams({ next });
+  if (existingOnly) params.set("existing_only", "1");
+  return `/api/v1/auth/login?${params.toString()}`;
 }
 
 export function loginDev(name: string, existingOnly = false): Promise<{ user: AuthUser }> {
@@ -178,8 +194,12 @@ export function disconnectApp(clientId: string): Promise<{ items: ConnectedApp[]
   });
 }
 
-export async function logout(): Promise<{ user: null }> {
-  const result = await request<{ user: null }>("/api/v1/auth/logout", { method: "POST", body: "{}" });
+/** `end_session` — у режимі `id`: куди перейти, щоб вийти й з id.voronin.app. */
+export async function logout(): Promise<{ user: null; end_session?: string }> {
+  const result = await request<{ user: null; end_session?: string }>("/api/v1/auth/logout", {
+    method: "POST",
+    body: "{}",
+  });
   setSessionToken(null);
   return result;
 }

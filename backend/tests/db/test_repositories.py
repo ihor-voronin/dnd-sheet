@@ -28,7 +28,7 @@ from dndsheet.characters.infrastructure.sqlite_store import (
     SqliteStore,
 )
 from dndsheet.identity.domain.oauth import IssuedCode, PendingAuthorization, StoredToken
-from dndsheet.identity.domain.user import TelegramProfile
+from dndsheet.identity.domain.user import IdProfile, TelegramProfile
 from dndsheet.identity.infrastructure.postgres_identity import PostgresIdentityStore
 from dndsheet.identity.infrastructure.postgres_oauth import PostgresOAuthStore
 from dndsheet.identity.infrastructure.sqlite_identity import SqliteIdentityStore
@@ -338,3 +338,109 @@ def test_oauth_purge_removes_only_expired(stores: Stores) -> None:
     assert stores.oauth.token("old") is None
     assert stores.oauth.token("new") is not None
     assert stores.oauth.code("old-code") is None
+
+
+# --- вхід через id.voronin.app ------------------------------------------------------
+
+
+def _id(subject: str, telegram_id: int | None = None, **extra: Any) -> IdProfile:
+    return IdProfile(subject=subject, telegram_id=telegram_id, first_name="Ігор", **extra)
+
+
+def test_users_of_id_accounts(stores: Stores) -> None:
+    identity = stores.identity
+    google, created = identity.create_from_id(_id("sub-g"))
+    assert created
+    assert (google.subject, google.telegram_id) == ("sub-g", None)
+    again, created_again = identity.create_from_id(_id("sub-g"))  # друга вкладка того самого входу
+    assert (again.id, created_again) == (google.id, False)
+    # Два гравці без Telegram: NULL-и не конфліктують.
+    other, _ = identity.create_from_id(_id("sub-h"))
+    assert other.id != google.id and other.telegram_id is None
+    assert identity.by_subject("sub-g") == google
+    assert identity.by_subject("missing") is None
+
+    legacy, _ = identity.upsert_telegram(
+        TelegramProfile(telegram_id=5_000_000_001, first_name="Старий", last_name="", username="", photo_url="")
+    )
+    assert legacy.subject is None
+    assert identity.by_telegram_id(5_000_000_001) == legacy
+    assert identity.by_telegram_id(1) is None
+    identity.set_subject(legacy.id, "sub-t")
+    assert identity.by_subject("sub-t").id == legacy.id
+
+    # Профіль — як каже id: імʼя, фото й telegram_id; Telegram, якого claim більше не має, знято.
+    updated = identity.update_profile(
+        legacy.id, _id("sub-t", None, last_name="В.", username="ih", photo_url="https://p/1.png")
+    )
+    assert (updated.last_name, updated.username, updated.photo_url, updated.telegram_id) == (
+        "В.",
+        "ih",
+        "https://p/1.png",
+        None,
+    )
+    # Telegram, який id віддав іншому акаунту, переходить до нього.
+    identity.update_profile(legacy.id, _id("sub-t", 5_000_000_001))
+    moved = identity.update_profile(google.id, _id("sub-g", 5_000_000_001))
+    assert moved.telegram_id == 5_000_000_001
+    assert identity.get(legacy.id).telegram_id is None
+    with pytest.raises(LookupError):
+        identity.update_profile("missing", _id("sub-x"))
+
+
+def test_merge_users_moves_everything_and_leaves_nothing(stores: Stores) -> None:
+    identity = stores.identity
+    legacy, _ = identity.upsert_telegram(
+        TelegramProfile(telegram_id=77, first_name="Старий", last_name="", username="", photo_url="")
+    )
+    current, _ = identity.create_from_id(_id("sub-1"))
+    assert identity.claim_welcome(legacy.id)
+    character = _character()
+    stores.characters.save(character)
+    stores.characters.set_owner(character.id, legacy.id)
+    draft = Draft(id="drf_m", rules=FixtureRules())
+    stores.drafts.save(draft)
+    stores.drafts.set_owner("drf_m", legacy.id)
+    stores.oauth.save_token("t-hash", StoredToken("refresh", "f", legacy.id, "c1", (), "res", 10_000.0), now=1.0)
+    stores.oauth.save_code("c-hash", IssuedCode("c1", legacy.id, "https://x/cb", False, (), "chal", "res", 10_000.0))
+    identity.create(legacy.id, "legacy-session", expires_at=10_000.0)
+    identity.create(current.id, "current-session", expires_at=10_000.0)
+
+    identity.merge_users(legacy.id, current.id)
+
+    assert identity.get(legacy.id) is None
+    assert stores.characters.owner(character.id) == current.id
+    assert stores.drafts.owner("drf_m") == current.id
+    assert stores.oauth.token("t-hash").user_id == current.id
+    assert stores.oauth.code("c-hash").user_id == current.id
+    merged = identity.get(current.id)
+    assert (merged.telegram_id, merged.subject) == (77, "sub-1")
+    assert not identity.claim_welcome(current.id)  # вітання вже було — повторно не піде
+    assert identity.user_id("legacy-session", now=1.0) is None
+    assert identity.user_id("current-session", now=1.0) == current.id
+    assert identity.count() == 1
+    identity.merge_users(current.id, current.id)  # сам у себе — нічого
+    assert identity.get(current.id) == merged
+
+
+def test_merge_keeps_the_telegram_of_the_target(stores: Stores) -> None:
+    identity = stores.identity
+    first, _ = identity.upsert_telegram(TelegramProfile(1001, "А", "", "", ""))
+    second, _ = identity.upsert_telegram(TelegramProfile(1002, "Б", "", "", ""))
+    identity.merge_users(first.id, second.id)
+    assert identity.get(second.id).telegram_id == 1002
+    assert identity.by_telegram_id(1001) is None
+
+
+def test_sessions_by_id_session(stores: Stores) -> None:
+    identity = stores.identity
+    user, _ = identity.create_from_id(_id("sub-s"))
+    identity.create(user.id, "s1", expires_at=10_000.0, sid="sid-a")
+    identity.create(user.id, "s2", expires_at=10_000.0, sid="sid-b")
+    identity.create(user.id, "s3", expires_at=10_000.0)
+    assert identity.delete_by_sid("sid-a") == 1
+    assert identity.delete_by_sid("sid-a") == 0
+    assert identity.user_id("s1", now=1.0) is None
+    assert identity.user_id("s2", now=1.0) == user.id
+    assert identity.delete_for_user(user.id) == 2
+    assert identity.user_id("s3", now=1.0) is None

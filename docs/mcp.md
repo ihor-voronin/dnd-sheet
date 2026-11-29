@@ -6,11 +6,11 @@ same rules as the site. Why it's built this way: [ADR 0005](adr/0005-mcp-server.
 
 ## Connecting
 
-You need an account on the site first: sign in through Telegram once. The app can't create
-one for you.
+You need an account on the site first: sign in on the site once (through Telegram, or through
+id.voronin.app when the site uses it, [auth.md](auth.md)). The app can't create one for you.
 
 - **Claude (web, desktop, mobile)**: Settings → Connectors → add a custom connector with the
-  URL `https://dnd.voronin.app/mcp`. Claude opens the site; sign in with Telegram if asked,
+  URL `https://dnd.voronin.app/mcp`. Claude opens the site; sign in (Telegram or id.voronin.app) if asked,
   check the app name and the return address, press «Дозволити».
 - **Claude Code**:
 

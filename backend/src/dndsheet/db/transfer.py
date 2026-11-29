@@ -62,12 +62,13 @@ TABLES: tuple[Table, ...] = (
             ("created_at", TIME),
             ("last_login_at", TIME),
             ("welcomed_at", TIME),
+            ("subject", TEXT),
         ),
     ),
     Table(
         "sessions",
         ("token_hash",),
-        (("token_hash", TEXT), ("user_id", TEXT), ("expires_at", FLOAT)),
+        (("token_hash", TEXT), ("user_id", TEXT), ("expires_at", FLOAT), ("sid", TEXT)),
         {"user_id": "users"},
     ),
     Table(

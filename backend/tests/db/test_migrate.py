@@ -92,3 +92,49 @@ def test_database_url_comes_from_the_environment(monkeypatch: pytest.MonkeyPatch
     assert database_url() is None
     monkeypatch.setenv("DNDSHEET_DATABASE_URL", "  postgresql://x@y/z  ")
     assert database_url() == "postgresql://x@y/z"
+
+
+def test_id_login_migration_allows_players_without_telegram(migrated_url: str) -> None:
+    """0003: `subject` UNIQUE, `telegram_id` без NOT NULL (NULL-и не конфліктують), `sessions.sid`."""
+    with psycopg.connect(migrated_url) as connection:
+        connection.execute("INSERT INTO users (id, subject) VALUES ('a', 'sub-a'), ('b', 'sub-b')")
+        connection.execute("INSERT INTO sessions (token_hash, user_id, expires_at, sid) VALUES ('h', 'a', 1, 's')")
+        rows = connection.execute("SELECT id, telegram_id FROM users ORDER BY id").fetchall()
+        assert rows == [("a", None), ("b", None)]
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            connection.execute("INSERT INTO users (id, subject) VALUES ('c', 'sub-a')")
+    assert migrate(migrated_url) == []  # повторно — нічого
+
+
+def test_old_sqlite_file_is_upgraded_in_place(tmp_dir: Path) -> None:
+    """Файл SQLite до входу через id: рядки лишаються, `telegram_id` стає необовʼязковим."""
+    import sqlite3
+
+    from dndsheet.identity.domain.user import IdProfile
+    from dndsheet.identity.infrastructure.sqlite_identity import SqliteIdentityStore
+
+    path = tmp_dir / "old.sqlite3"
+    connection = sqlite3.connect(path)
+    with connection:
+        connection.executescript(
+            """
+            CREATE TABLE users (id TEXT PRIMARY KEY, telegram_id INTEGER NOT NULL UNIQUE,
+                first_name TEXT NOT NULL DEFAULT '', last_name TEXT NOT NULL DEFAULT '',
+                username TEXT NOT NULL DEFAULT '', photo_url TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL DEFAULT '', last_login_at TEXT);
+            CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at REAL NOT NULL);
+            INSERT INTO users (id, telegram_id, first_name) VALUES ('old', 42, 'Старий');
+            INSERT INTO sessions VALUES ('h', 'old', 10.0);
+            """
+        )
+    connection.close()
+    store = SqliteIdentityStore(path)
+    assert store.get("old").telegram_id == 42
+    assert store.user_id("h", now=1.0) == "old"
+    assert store.claim_welcome("old")
+    fresh, _ = store.create_from_id(IdProfile(subject="sub", telegram_id=None))
+    assert fresh.telegram_id is None
+    store.create(fresh.id, "h2", expires_at=10.0, sid="sid")
+    assert store.delete_by_sid("sid") == 1
+    SqliteIdentityStore(path)  # вдруге — без змін
+    assert store.get("old").first_name == "Старий"

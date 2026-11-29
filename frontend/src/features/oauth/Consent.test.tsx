@@ -158,3 +158,37 @@ describe("connected apps", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("такого застосунку немає");
   });
 });
+
+describe("app consent screen with sign-in through id.voronin.app", () => {
+  const ID_CONFIG = {
+    status: 200,
+    body: {
+      auth_enabled: true,
+      telegram_bot: null,
+      telegram_ready: false,
+      dev_login: false,
+      login: "id",
+      id_account_url: "https://id.voronin.app/account",
+    },
+  };
+
+  it("signs in through id for an existing account only and comes back to the request", async () => {
+    override("GET", "/api/v1/auth/me", GUEST);
+    override("GET", "/api/v1/auth/config", ID_CONFIG);
+    override("GET", "/api/v1/oauth/requests/r1", request());
+    const { user } = await renderApp("#/oauth/r1");
+    expect(await screen.findByText(/Увійдіть тим самим акаунтом/)).toBeInTheDocument();
+    const { loginNavigation } = await import("../auth/Login");
+    const go = vi.spyOn(loginNavigation, "go").mockImplementation(() => undefined);
+    await user.click(screen.getByRole("button", { name: "Увійти через id.voronin.app" }));
+    expect(go).toHaveBeenCalledWith("/api/v1/auth/login?next=%2F%23%2Foauth%2Fr1&existing_only=1");
+  });
+
+  it("explains that apps don't create accounts", async () => {
+    override("GET", "/api/v1/auth/me", GUEST);
+    override("GET", "/api/v1/auth/config", ID_CONFIG);
+    override("GET", "/api/v1/oauth/requests/r1", request());
+    await renderApp("/?login_error=no_account#/oauth/r1");
+    expect(await screen.findByText(/Спершу увійдіть на сайті dnd.voronin.app/)).toBeInTheDocument();
+  });
+});

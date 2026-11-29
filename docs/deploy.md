@@ -188,7 +188,8 @@ that opens the Mini App), and `/start` in the bot sends it again: [telegram-welc
 The app registers the webhook itself on startup. `DNDSHEET_TELEGRAM_WELCOME=off` turns both off.
 
 **On the site** — the "Log in with Telegram" widget. In @BotFather: `/setdomain` →
-`dnd.voronin.app`.
+`dnd.voronin.app`. With `DNDSHEET_LOGIN=id` (and `DNDSHEET_ID_CLIENT_ID`) the site signs in through
+id.voronin.app instead; back to the widget is `DNDSHEET_LOGIN=telegram` and a deploy: [auth.md](auth.md).
 
 **In Telegram (Mini App)** — the same site inside Telegram:
 
