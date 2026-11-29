@@ -96,6 +96,35 @@ describe("sign-in through id.voronin.app", () => {
     expect(go).toHaveBeenCalledWith("/api/v1/auth/login?next=%2F%23%2F");
   });
 
+  it("sends every «Увійти» straight to id: the top bar back to this page, the home button to the wizard", async () => {
+    override("GET", "/api/v1/auth/me", GUEST);
+    override("GET", "/api/v1/auth/config", ID_CONFIG);
+    const { user } = await renderApp("#/kb");
+    const { loginNavigation } = await import("./Login");
+    const go = vi.spyOn(loginNavigation, "go").mockImplementation(() => undefined);
+    await user.click(await screen.findByRole("button", { name: "Увійти" }));
+    expect(go).toHaveBeenLastCalledWith("/api/v1/auth/login?next=%2F%23%2Fkb");
+
+    window.location.hash = "#/";
+    await user.click(await screen.findByRole("button", { name: "Увійти й створити персонажа" }));
+    expect(go).toHaveBeenLastCalledWith("/api/v1/auth/login?next=%2F%23%2Fcreate");
+  });
+
+  it("keeps the old top-bar and home buttons while the server says telegram", async () => {
+    override("GET", "/api/v1/auth/me", GUEST);
+    override("GET", "/api/v1/auth/config", config({ dev_login: true, login: "telegram" }));
+    const { user } = await renderApp("#/kb");
+    const { loginNavigation } = await import("./Login");
+    const go = vi.spyOn(loginNavigation, "go").mockImplementation(() => undefined);
+    const top = (await screen.findAllByRole("button", { name: "Увійти" })).find(
+      (button) => button.getAttribute("type") === "button",
+    )!;
+    await user.click(top);
+    await waitFor(() => expect(window.location.hash).toBe("#/"));
+    await user.click(await screen.findByRole("button", { name: "Увійти й створити персонажа" }));
+    expect(go).not.toHaveBeenCalled();
+  });
+
   it("keeps the Telegram widget while the server says telegram", async () => {
     override("GET", "/api/v1/auth/me", GUEST);
     override(
