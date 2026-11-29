@@ -22,9 +22,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="theme-color" content="#11141b">
-{# Тема — та сама, що обрав гравець у застосунку (localStorage `dndsheet.theme`), до першого кадру. #}
-<script>try{if(localStorage.getItem("dndsheet.theme")==="day")document.documentElement.dataset.theme="day"}catch(e){}</script>
+<meta name="theme-color" content="#0c111b">
 <style>{{ css | safe }}</style>
 {% for item in jsonld | default([]) %}
 <script type="application/ld+json">{{ item | tojson }}</script>
@@ -39,7 +37,6 @@
     <a href="/kb/glossary"{% if path == '/kb/glossary' %} aria-current="page"{% endif %}>Глосарій</a>
     <a href="/guides/create-character"{% if path.startswith('/guides') %} aria-current="page"{% endif %}>Як почати</a>
     <a class="button button--act" href="/#/create">Створити персонажа</a>
-    <button type="button" class="theme" data-theme-toggle hidden>Тема</button>
   </nav>
 </header>
 <main id="content" class="page">
@@ -69,21 +66,6 @@
 </footer>
 <script>
 (function () {
-  var button = document.querySelector("[data-theme-toggle]");
-  if (button) {
-    var label = function () {
-      button.textContent = document.documentElement.dataset.theme === "day" ? "Темна тема" : "Світла тема";
-    };
-    label();
-    button.hidden = false;
-    button.addEventListener("click", function () {
-      var day = document.documentElement.dataset.theme !== "day";
-      if (day) document.documentElement.dataset.theme = "day";
-      else delete document.documentElement.dataset.theme;
-      try { localStorage.setItem("dndsheet.theme", day ? "day" : "night"); } catch (e) {}
-      label();
-    });
-  }
   var input = document.querySelector("[data-filter]");
   if (input) {
     var rows = Array.prototype.slice.call(document.querySelectorAll("[data-q]"));

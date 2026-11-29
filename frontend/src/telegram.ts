@@ -85,16 +85,6 @@ export function startTelegramShell(): void {
   });
 }
 
-/** Тема Telegram: світла чи темна. */
-export function telegramTheme(): "day" | "night" | null {
-  if (!telegram) return null;
-  return telegram.colorScheme === "light" ? "day" : "night";
-}
-
-export function onTelegramThemeChange(handler: () => void): void {
-  telegram?.onEvent("themeChanged", handler);
-}
-
 /** Шапка й тло Telegram — кольору нашого «паперу», щоб не було смуги іншого тону. */
 export function paintTelegramChrome(): void {
   if (!telegram || !telegram.isVersionAtLeast("6.1")) return;

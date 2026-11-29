@@ -4,7 +4,7 @@
  * акцент дій, характеристики в шестикутних рамках. Своє: палітра, шрифти
  * Alegreya, латунний пунктир термінів і маргіналія з поясненнями.
  *
- * Темна тема — типова для всього застосунку; світла — [data-theme="day"].
+ * Лише темна тема: світлої немає в усій сім'ї voronin.app (рішення власника).
  * styles.css і sheet.css посилаються лише на ці токени.
  *
  *   --act   малиновий: дії, обране, фокус (назва --patina лишилась як псевдонім)
@@ -84,29 +84,6 @@
   background: var(--paper);
 }
 
-[data-theme="day"] {
-  --paper: #eceef2;
-  --leaf: #ffffff;
-  --leaf-hi: #f6f7f9;
-  --line: #d3d8e0;
-  --line-soft: #e4e7ec;
-  --graphite: #5a6375;
-  --ink: #161a23;
-  --act: #b3242e;
-  --act-ink: #ffffff;
-  --act-soft: #f8e4e5;
-  --act-text: var(--act);
-  --field-line: #7d8696;
-  /* Темніша латунь: 5:1 і на світлому тлі, і на --brass-soft. */
-  --brass: #7f5c1c;
-  --brass-soft: #f2e8d4;
-  --wax: #a51d2a;
-  --wax-soft: #f6e0e2;
-  --wax-text: var(--wax);
-  --ok: #2f7a4f;
-  color-scheme: light;
-}
-
 body {
   font-family: var(--sans);
   color: var(--ink);
@@ -125,11 +102,6 @@ body.board {
 body {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 0 56 16v32L28 64 0 48V16zM28 64v33' fill='none' stroke='%23ffffff' stroke-opacity='.035' stroke-width='1'/%3E%3C/svg%3E");
   background-attachment: fixed;
-}
-
-[data-theme="day"] body,
-html[data-theme="day"] body {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 0 56 16v32L28 64 0 48V16zM28 64v33' fill='none' stroke='%23000000' stroke-opacity='.045' stroke-width='1'/%3E%3C/svg%3E");
 }
 
 h1,
@@ -1269,6 +1241,26 @@ textarea:focus {
   vertical-align: -4px;
 }
 
+/* Телефон: знак і назва одним рядком, меню під ними (було три рядки назви поруч із меню, 134 px). */
+@media (max-width: 560px) {
+  .topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+
+  .topbar .badge--home {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .topnav {
+    gap: 0 16px;
+  }
+}
+
 /* --- дрібні виправлення після огляду ---------------------------------- */
 
 /* Візард і рівень лежать прямо на «столі»: рамку дають картки, не обгортка. */
@@ -1925,10 +1917,6 @@ textarea:focus {
     left -240px bottom -220px;
   -webkit-mask-size: 640px, 520px;
   mask-size: 640px, 520px;
-}
-
-[data-theme="day"] .wizard::before {
-  opacity: 0.1;
 }
 
 @media (max-width: 620px) {

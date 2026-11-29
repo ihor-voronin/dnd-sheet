@@ -27,12 +27,10 @@ import type { KbSection } from "./seo/kbLinks";
 import {
   inTelegram,
   initialHash,
-  onTelegramThemeChange,
   paintTelegramChrome,
   startTelegramShell,
   telegram,
   telegramBackButton,
-  telegramTheme,
 } from "./telegram";
 
 const queryClient = new QueryClient({
@@ -335,37 +333,6 @@ function LevelUpPage({ id, navigate }: { id: string; navigate: (next: Route) => 
   );
 }
 
-const THEME_KEY = "dndsheet.theme";
-
-/** Темна тема — типова; світлу гравець вмикає сам, вибір памʼятає браузер.
- *  У Telegram тема — як у самого Telegram (і змінюється разом із ним). */
-function useTheme(): ["night" | "day", () => void] {
-  const [theme, setTheme] = useState<"night" | "day">(() => {
-    const fromTelegram = telegramTheme();
-    if (fromTelegram) return fromTelegram;
-    try {
-      return window.localStorage.getItem(THEME_KEY) === "day" ? "day" : "night";
-    } catch {
-      return "night";
-    }
-  });
-  useEffect(() => {
-    onTelegramThemeChange(() => setTheme(telegramTheme() ?? "night"));
-  }, []);
-  useEffect(() => {
-    if (theme === "day") document.documentElement.dataset.theme = "day";
-    else delete document.documentElement.dataset.theme;
-    paintTelegramChrome();
-    if (inTelegram) return;
-    try {
-      window.localStorage.setItem(THEME_KEY, theme);
-    } catch {
-      // приватний режим — тема просто не запамʼятається
-    }
-  }, [theme]);
-  return [theme, () => setTheme((current) => (current === "day" ? "night" : "day"))];
-}
-
 /** Хто зайшов: `undefined` — ще питаємо, `null` — гість. */
 function useCurrentUser() {
   const me = useQuery({ queryKey: ["me"], queryFn: fetchMe, staleTime: 60_000 });
@@ -447,7 +414,7 @@ export function pageTitle(route: Route): string {
 
 function Shell() {
   const [route, navigate] = useRoute();
-  const [theme, toggleTheme] = useTheme();
+  useEffect(() => paintTelegramChrome(), []);
   const user = useCurrentUser();
   const authConfig = useQuery({ queryKey: ["auth-config"], queryFn: fetchAuthConfig, staleTime: Infinity });
   const needsUser = route.name === "create" || route.name === "character" || route.name === "levelup";
@@ -519,11 +486,6 @@ function Shell() {
             Довідник
           </a>
           <UserBar navigate={navigate} />
-          {inTelegram ? null : (
-            <button type="button" className="link-button theme-toggle" onClick={toggleTheme}>
-              {theme === "day" ? "Темна тема" : "Світла тема"}
-            </button>
-          )}
         </nav>
       </div>
       {user === undefined && route.name !== "kb" && route.name !== "oauth" && route.name !== "mcp" ? (

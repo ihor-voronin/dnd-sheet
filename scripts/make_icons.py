@@ -35,10 +35,11 @@ TILE_LINE = "#243046"
 FROST = "#e6ecf5"
 ACT = "#c2323d"
 
-# The 512 grid: hexagon outline (centre line radius 150, stroke 44, mitred) and the face.
-FACE = [(256, 190), (179, 322), (333, 322)]
-# The 16 grid for the browser tab: centre line radius 5.8, stroke 1.5.
-FACE16 = [(8, 5.4), (5.1, 10.3), (10.9, 10.3)]
+# The 512 grid: hexagon outline (centre line radius 128, stroke 44, mitred) and the face; about
+# 265 of 512 wide, the optical size of the IV mark (voronin.app.brand docs/family.md).
+FACE = [(256, 200), (190, 312), (322, 312)]
+# The 16 grid for the browser tab: centre line radius 5.0, stroke 1.5.
+FACE16 = [(8, 5.8), (5.5, 10), (10.5, 10)]
 
 
 def hexagon(cx: float, cy: float, r: float) -> list[tuple[float, float]]:
@@ -61,7 +62,7 @@ def svg512() -> str:
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">'
         f'<rect width="512" height="512" rx="112" fill="{TILE}"/>'
         f'<rect x="16" y="16" width="480" height="480" rx="98" fill="none" stroke="{TILE_LINE}" stroke-width="4"/>'
-        f'<polygon points="{pts(hexagon(256, 256, 150))}" fill="none" stroke="{FROST}" stroke-width="44"/>'
+        f'<polygon points="{pts(hexagon(256, 256, 128))}" fill="none" stroke="{FROST}" stroke-width="44"/>'
         f'<polygon points="{pts(FACE)}" fill="{ACT}"/>'
         "</svg>\n"
     )
@@ -72,7 +73,7 @@ def svg16() -> str:
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">'
         f'<rect width="16" height="16" rx="3" fill="{TILE}"/>'
-        f'<polygon points="{pts(hexagon(8, 8, 5.8))}" fill="none" stroke="{FROST}" stroke-width="1.5"/>'
+        f'<polygon points="{pts(hexagon(8, 8, 5.0))}" fill="none" stroke="{FROST}" stroke-width="1.5"/>'
         f'<polygon points="{face}" fill="{ACT}"/>'
         "</svg>\n"
     )
@@ -109,7 +110,7 @@ def raster(size: int, *, tile_radius: float | None, grid: float = 512, offset: f
     def at(points):
         return [((x + offset) * s, (y + offset) * s) for x, y in points]
 
-    outer, inner = outline(8, 8, 5.8, 1.5) if small else outline(256, 256, 150, 44)
+    outer, inner = outline(8, 8, 5.0, 1.5) if small else outline(256, 256, 128, 44)
     draw.polygon(at(outer), fill=FROST)
     draw.polygon(at(inner), fill=TILE)
     draw.polygon(at(FACE16 if small else FACE), fill=ACT)
