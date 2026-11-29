@@ -483,6 +483,7 @@ function Shell() {
     <main className={route.name === "character" || route.name === "shared" ? "app app--board" : "app"}>
       <div className="topbar">
         <a className="badge badge--home" href="/#/" title="На головну">
+          <img className="topbar__mark" src="/favicon.svg" alt="" width={20} height={20} />
           Книга гравця 2014 ·{" "}
           {route.name === "create"
             ? "створення персонажа"
@@ -603,6 +604,11 @@ function Shell() {
           <a href="https://github.com/ihor-voronin/dnd-sheet" target="_blank" rel="noopener noreferrer">
             код на GitHub
           </a>
+        </span>
+        {/* Сім'я брендів voronin.app; стане посиланням, коли запрацює головна voronin.app. */}
+        <span className="site-footer__family">
+          <img src="/voronin-app.svg" alt="" width={16} height={16} />
+          частина voronin.app
         </span>
       </footer>
     </main>

@@ -1,20 +1,20 @@
-"""Site icons and the bot avatar: a d20 in the site's colors.
+"""Site icons and the bot avatar: the dnd mark of the voronin.app brand family.
 
-One drawing, several sizes:
+The family grammar (voronin.app.brand, docs/family.md): the shared dark tile (radius 112 of 512,
+a thin inner line), one stroke weight (44 of 512), flat cuts, one part of the glyph in the
+project's accent. For dnd the glyph is a d20: a hexagon outline in frost and the crimson face.
+The same drawing lives in voronin.app.brand as assets/projects/dnd/.
 
-    frontend/public/favicon.svg            the browser tab (scales)
+    frontend/public/favicon.svg            the browser tab, drawn on a 16 px grid
     frontend/public/favicon.ico            16 + 32 + 48 for old browsers
-    frontend/public/apple-touch-icon.png   180×180, iOS "add to home screen"
+    frontend/public/apple-touch-icon.png   180×180, iOS "add to home screen" (square: iOS rounds it)
     frontend/public/icon-192.png           Android / manifest
     frontend/public/icon-512.png           Android / manifest (and maskable)
+    branding/icon.svg                      the full-size mark
     branding/bot-avatar.png                640×640 for @BotFather (/setuserpic)
 
-Colors come from theme.css: background `--paper` #11141b, faces `--brass` #d1a654,
-the central face `--act` #c2323d. The drawing is our own (a d20 outline is ordinary
-gaming iconography), with no Wizards of the Coast logos or artwork.
-
-Small sizes have thicker lines and no small faces: at 16 px thin lines
-blur into a blob.
+Colors: tile #0c111b (theme.css `--paper`), inner line #243046 (`--line`), frost #e6ecf5
+(`--ink`), face #c2323d (`--act`). Our own drawing, no Wizards of the Coast logos or artwork.
 
     .venv/Scripts/python.exe scripts/make_icons.py
 """
@@ -30,74 +30,89 @@ ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = ROOT / "frontend" / "public"
 BRANDING = ROOT / "branding"
 
-PAPER = "#11141b"
-LEAF = "#212634"
-BRASS = "#d1a654"
+TILE = "#0c111b"
+TILE_LINE = "#243046"
+FROST = "#e6ecf5"
 ACT = "#c2323d"
 
-
-def geometry(size: float, scale: float) -> dict[str, list[tuple[float, float]]]:
-    """The d20 outline (a hexagon), the central face and the edges to the vertices."""
-    cx = cy = size / 2
-    r = size * scale / 2
-    hexagon = [
-        (cx + r * math.cos(math.radians(angle)), cy + r * math.sin(math.radians(angle)))
-        for angle in (-90, -30, 30, 90, 150, 210)
-    ]
-    top, upper_right, lower_right, bottom, lower_left, upper_left = hexagon
-    # The central face is an upward-pointing triangle slightly below center, as on a real die.
-    a = (cx, cy - 0.50 * r)
-    b = (cx - 0.47 * r, cy + 0.30 * r)
-    c = (cx + 0.47 * r, cy + 0.30 * r)
-    edges = [
-        (a, top),
-        (a, upper_left),
-        (a, upper_right),
-        (b, upper_left),
-        (b, lower_left),
-        (b, bottom),
-        (c, upper_right),
-        (c, lower_right),
-        (c, bottom),
-    ]
-    return {"hexagon": hexagon, "face": [a, b, c], "edges": edges}  # type: ignore[dict-item]
+# The 512 grid: hexagon outline (centre line radius 150, stroke 44, mitred) and the face.
+FACE = [(256, 190), (179, 322), (333, 322)]
+# The 16 grid for the browser tab: centre line radius 5.8, stroke 1.5.
+FACE16 = [(8, 5.4), (5.1, 10.3), (10.9, 10.3)]
 
 
-def svg(size: int = 512, scale: float = 0.74, line: float = 14, radius: float = 96) -> str:
-    g = geometry(size, scale)
-    pts = lambda points: " ".join(f"{x:.1f},{y:.1f}" for x, y in points)  # noqa: E731
-    edges = "".join(
-        f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}"/>' for (x1, y1), (x2, y2) in g["edges"]
-    )
+def hexagon(cx: float, cy: float, r: float) -> list[tuple[float, float]]:
+    angles = (-90, -30, 30, 90, 150, 210)
+    return [(cx + r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a))) for a in angles]
+
+
+def outline(cx: float, cy: float, r: float, stroke: float) -> tuple[list, list]:
+    """A mitred stroke of a regular hexagon as its outer and inner polygons."""
+    k = (stroke / 2) / math.cos(math.radians(30))
+    return hexagon(cx, cy, r + k), hexagon(cx, cy, r - k)
+
+
+def pts(points) -> str:
+    return " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
+
+
+def svg512() -> str:
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}">'
-        f'<rect width="{size}" height="{size}" rx="{radius}" fill="{PAPER}"/>'
-        f'<polygon points="{pts(g["hexagon"])}" fill="{LEAF}"/>'
-        f'<polygon points="{pts(g["face"])}" fill="{ACT}"/>'
-        f'<g stroke="{BRASS}" stroke-width="{line}" stroke-linecap="round" stroke-linejoin="round" fill="none">'
-        f'{edges}<polygon points="{pts(g["face"])}"/><polygon points="{pts(g["hexagon"])}"/></g>'
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">'
+        f'<rect width="512" height="512" rx="112" fill="{TILE}"/>'
+        f'<rect x="16" y="16" width="480" height="480" rx="98" fill="none" stroke="{TILE_LINE}" stroke-width="4"/>'
+        f'<polygon points="{pts(hexagon(256, 256, 150))}" fill="none" stroke="{FROST}" stroke-width="44"/>'
+        f'<polygon points="{pts(FACE)}" fill="{ACT}"/>'
         "</svg>\n"
     )
 
 
-def raster(size: int, *, scale: float, line: float, radius: float, edges: bool = True) -> Image.Image:
-    """Draw four times larger and downscale: that way Pillow gives smooth edges."""
+def svg16() -> str:
+    face = " ".join(f"{x},{y}" for x, y in FACE16)
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">'
+        f'<rect width="16" height="16" rx="3" fill="{TILE}"/>'
+        f'<polygon points="{pts(hexagon(8, 8, 5.8))}" fill="none" stroke="{FROST}" stroke-width="1.5"/>'
+        f'<polygon points="{face}" fill="{ACT}"/>'
+        "</svg>\n"
+    )
+
+
+def raster(size: int, *, tile_radius: float | None, grid: float = 512, offset: float = 0) -> Image.Image:
+    """Draw four times larger and downscale for smooth edges.
+
+    `grid` is the drawing's unit square (512, or 16 for the small icons); `offset` widens the
+    canvas around it (the 640 avatar keeps the 512 glyph at 64, 64). `tile_radius=None` fills
+    the whole square, for platforms that crop the icon themselves."""
+    small = grid == 16
     big = size * 4
+    s = big / (grid + 2 * offset)
     image = Image.new("RGBA", (big, big), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((0, 0, big - 1, big - 1), radius=radius * 4, fill=PAPER)
-    g = geometry(big, scale)
-    width = max(1, round(line * 4))
-    draw.polygon(g["hexagon"], fill=LEAF)
-    draw.polygon(g["face"], fill=ACT)
-    if edges:
-        for start, end in g["edges"]:
-            draw.line((start, end), fill=BRASS, width=width)
-    for shape in (g["face"], g["hexagon"]):
-        closed = [*shape, shape[0]]
-        draw.line(closed, fill=BRASS, width=width, joint="curve")
-        for x, y in shape:  # round corners, like stroke-linejoin="round"
-            draw.ellipse((x - width / 2, y - width / 2, x + width / 2, y + width / 2), fill=BRASS)
+    if tile_radius is None:
+        draw.rectangle((0, 0, big, big), fill=TILE)
+    else:
+        draw.rounded_rectangle((0, 0, big - 1, big - 1), radius=tile_radius * s, fill=TILE)
+        if not small:
+            inset = 16 * s
+            draw.rounded_rectangle(
+                (inset, inset, big - 1 - inset, big - 1 - inset),
+                radius=98 * s,
+                outline=TILE_LINE,
+                width=max(1, round(4 * s)),
+            )
+
+    if offset:  # the avatar: a thin circle where Telegram's crop keeps everything inside
+        c, r = (grid / 2 + offset) * s, 232 * s
+        draw.ellipse((c - r, c - r, c + r, c + r), outline=TILE_LINE, width=max(1, round(4 * s)))
+
+    def at(points):
+        return [((x + offset) * s, (y + offset) * s) for x, y in points]
+
+    outer, inner = outline(8, 8, 5.8, 1.5) if small else outline(256, 256, 150, 44)
+    draw.polygon(at(outer), fill=FROST)
+    draw.polygon(at(inner), fill=TILE)
+    draw.polygon(at(FACE16 if small else FACE), fill=ACT)
     return image.resize((size, size), Image.LANCZOS)
 
 
@@ -105,26 +120,23 @@ def main() -> None:
     PUBLIC.mkdir(parents=True, exist_ok=True)
     BRANDING.mkdir(parents=True, exist_ok=True)
 
-    (PUBLIC / "favicon.svg").write_text(svg(), encoding="utf-8")
-    (BRANDING / "icon.svg").write_text(svg(), encoding="utf-8")
+    (PUBLIC / "favicon.svg").write_text(svg16(), encoding="utf-8", newline="\n")
+    (BRANDING / "icon.svg").write_text(svg512(), encoding="utf-8", newline="\n")
 
-    # The browser tab: no small edges, only the outline and the red face — readable at 16 px.
-    small = [
-        raster(16, scale=0.90, line=1.7, radius=3, edges=False),
-        raster(32, scale=0.88, line=1.7, radius=6),
-        raster(48, scale=0.86, line=2.4, radius=9),
-    ]
+    small = [raster(n, tile_radius=3, grid=16) for n in (16, 32, 48)]
     small[-1].save(PUBLIC / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)], append_images=small[:-1])
 
-    # iOS rounds the corners itself and dislikes transparency — a square without rounding.
-    raster(180, scale=0.74, line=7, radius=0).convert("RGB").save(PUBLIC / "apple-touch-icon.png")
-    raster(192, scale=0.70, line=7.5, radius=0).save(PUBLIC / "icon-192.png")
-    # 512 is also maskable: Android crops to a circle or a "drop", so the die is smaller (80% safe zone).
-    raster(512, scale=0.62, line=18, radius=0).save(PUBLIC / "icon-512.png")
-    # Telegram crops the avatar to a circle: the background fills the square, the die is centered.
-    raster(640, scale=0.66, line=22, radius=0).convert("RGB").save(BRANDING / "bot-avatar.png")
+    # iOS and maskable Android icons are cropped by the platform: a full square, the glyph
+    # well inside the 80 % safe zone.
+    raster(180, tile_radius=None).convert("RGB").save(PUBLIC / "apple-touch-icon.png")
+    raster(192, tile_radius=112).save(PUBLIC / "icon-192.png")
+    raster(512, tile_radius=None).save(PUBLIC / "icon-512.png")
+    # Telegram crops the avatar to a circle: a full square, the glyph inside the 72 % circle.
+    raster(640, tile_radius=None, offset=64).convert("RGB").save(BRANDING / "bot-avatar.png")
 
-    for path in sorted([*PUBLIC.glob("favicon.*"), *PUBLIC.glob("*icon*.png"), *BRANDING.iterdir()]):
+    for path in sorted(
+        [*PUBLIC.glob("favicon.*"), *PUBLIC.glob("*icon*.png"), BRANDING / "icon.svg", BRANDING / "bot-avatar.png"]
+    ):
         print(f"{path.relative_to(ROOT)}: {path.stat().st_size:,} B")
 
 

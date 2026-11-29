@@ -10,16 +10,21 @@
  *   --act   малиновий: дії, обране, фокус (назва --patina лишилась як псевдонім)
  *   --wax   червоний: хіти, обовʼязкове, незворотне
  *   --brass золото: терміни, змінені числа, рамки шестикутників
+ *
+ * dnd — проєкт сім'ї брендів voronin.app (репозиторій voronin.app.brand, docs/family.md):
+ * темні нейтралі, шрифт інтерфейсу Onest і знак на спільній плитці — спільні для всієї сім'ї;
+ * малиновий, латунь, Alegreya й шестикутники — свої.
  */
 
 :root {
-  --paper: #11141b;
-  --leaf: #191d27;
-  --leaf-hi: #212634;
-  --line: #2f3646;
-  --line-soft: #252b38;
-  --graphite: #9aa3b5;
-  --ink: #eef0f5;
+  /* Нейтралі сім'ї voronin.app («Сигнал»): тло, поверхні, лінії, текст. */
+  --paper: #0c111b;
+  --leaf: #131a27;
+  --leaf-hi: #1a2333;
+  --line: #243046;
+  --line-soft: #1d2535;
+  --graphite: #8e9ab0;
+  --ink: #e6ecf5;
   /* #c2323d: білий текст 5.5:1, світлий 4.8:1 (WCAG AA); було #d6404a — 4.48:1. */
   --act: #c2323d;
   --act-ink: #ffffff;
@@ -28,7 +33,9 @@
   /* Червоний текст і посилання: ≥5:1 навіть на найсвітлішій темній картці. */
   --act-text: #f47c84;
   /* Межі полів і кнопок: ≥3:1 до тла (WCAG 1.4.11), --line лишається для декоративних рамок. */
-  --field-line: #717a8d;
+  --field-line: #66738c;
+  /* Фокус клавіатури: --act на картках дає лише 2.9:1, тож обвідка йде кольором тексту (≥6:1). */
+  --focus: var(--act-text);
   --brass: #d1a654;
   --brass-soft: #3a3020;
   --wax: #ff6b73;
@@ -53,6 +60,8 @@
   --serif: "Alegreya", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   --sans: "Alegreya Sans", "Segoe UI", "Noto Sans", system-ui, sans-serif;
   --caps: "Alegreya Sans SC", var(--sans);
+  /* Інтерфейс (кнопки, поля, меню, шапка) — Onest, як у всій сім'ї voronin.app; текст листа лишається Alegreya. */
+  --ui: "Onest", "Segoe UI", "Noto Sans", system-ui, sans-serif;
 
   /* шкала 1.2 від 17 px */
   --t-xs: 0.8235rem; /* 14 */
@@ -151,7 +160,7 @@ h4 {
 }
 
 :focus-visible {
-  outline: 2px solid var(--patina);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -194,7 +203,7 @@ h4 {
   border-radius: var(--r-field);
   background: var(--leaf);
   color: var(--ink);
-  font-family: var(--sans);
+  font-family: var(--ui);
   font-size: var(--t-md);
   font-weight: 500;
   padding: 8px 16px;
@@ -241,7 +250,7 @@ h4 {
 
 .link-button {
   color: var(--act-text);
-  font-family: var(--sans);
+  font-family: var(--ui);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
@@ -264,7 +273,7 @@ textarea:focus {
   border-color: var(--patina);
   outline: none;
   /* Кільце фокуса: лише зміна кольору рамки в 1 px з клавіатури не видно. */
-  box-shadow: 0 0 0 2px var(--patina);
+  box-shadow: 0 0 0 2px var(--focus);
 }
 
 .field__hint {
@@ -1244,10 +1253,20 @@ textarea:focus {
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 18px;
+  font-family: var(--ui);
 }
 
 .topbar .badge {
   margin: 0;
+}
+
+/* Знак dnd у шапці, як у всіх проєктів сім'ї voronin.app. */
+.topbar__mark {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  margin-right: 8px;
+  vertical-align: -4px;
 }
 
 /* --- дрібні виправлення після огляду ---------------------------------- */

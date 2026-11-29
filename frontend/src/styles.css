@@ -906,7 +906,7 @@ body {
 /* Поле всередині лічильника без власної рамки: фокус показує вся рамка. */
 .numfield:focus-within {
   border-color: var(--patina);
-  box-shadow: 0 0 0 2px var(--patina);
+  box-shadow: 0 0 0 2px var(--focus);
 }
 
 .numfield__suffix {
@@ -2283,8 +2283,24 @@ input[type="radio"] {
   margin-top: 40px;
   padding: 16px 4px 8px;
   border-top: 1px solid var(--line-soft);
+  font-family: var(--ui);
   font-size: var(--t-sm);
   text-align: center;
+}
+
+/* Підпис сім'ї брендів: знак IV і «частина voronin.app». */
+.site-footer__family {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: var(--graphite);
+}
+
+.site-footer__family img {
+  width: 16px;
+  height: 16px;
 }
 
 .site-footer__bug {
