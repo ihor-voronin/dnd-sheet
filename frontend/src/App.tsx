@@ -389,9 +389,17 @@ function UserBar({ navigate }: { navigate: (next: Route) => void }) {
       </button>
     );
   }
+  // Вхід через id: імʼя веде на сторінку акаунта id.voronin.app — способи входу, обʼєднання акаунтів.
+  const account = config.data?.login === "id" ? config.data.id_account_url : null;
   return (
     <span className="userbar">
-      <span className="meta">{user.name}</span>
+      {account ? (
+        <a className="meta userbar__account" href={account} title="Ваш акаунт на id.voronin.app: способи входу">
+          {user.name}
+        </a>
+      ) : (
+        <span className="meta">{user.name}</span>
+      )}
       {config.data?.auth_enabled && !inTelegram ? (
         <button
           type="button"
