@@ -211,6 +211,13 @@ def test_users_and_sessions(stores: Stores) -> None:
     assert stores.identity.exists_telegram(5_000_000_001)
     assert not stores.identity.exists_telegram(1)
 
+    # Вітання від бота: позначити може лише перший; зняли — можна знову.
+    assert stores.identity.claim_welcome(user.id)
+    assert not stores.identity.claim_welcome(user.id)
+    stores.identity.release_welcome(user.id)
+    assert stores.identity.claim_welcome(user.id)
+    assert not stores.identity.claim_welcome("missing")
+
     stores.identity.create(user.id, "hash-1", expires_at=2000.5)
     assert stores.identity.user_id("hash-1", now=1000.0) == user.id
     assert stores.identity.user_id("hash-1", now=2000.5) is None  # прострочена

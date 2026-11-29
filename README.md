@@ -241,6 +241,7 @@ docs/                   plan, ADRs, per-area descriptions (below)
 | [docs/books.md](docs/books.md) | the 2014 book line and what each book provides |
 | [docs/translation-rules.md](docs/translation-rules.md), [docs/translation.md](docs/translation.md) | translation rules and status |
 | [docs/deploy.md](docs/deploy.md) | server, Terraform, secrets, Telegram, backups |
+| [docs/telegram-welcome.md](docs/telegram-welcome.md) | the bot's welcome to new players: what, when, how to turn off |
 | [docs/database.md](docs/database.md) | shared PostgreSQL: setup, migrations, moving off SQLite, rollback, experiments |
 | [docs/platform.md](docs/platform.md) | several projects on one VPS: moved to the [vps-infra](https://github.com/ihor-voronin/vps-infra/blob/main/docs/platform.md) repository |
 | [docs/ci.md](docs/ci.md) | GitHub Actions, rules for `main`, auto-deploy |

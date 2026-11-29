@@ -20,7 +20,7 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from fastapi import APIRouter, Body, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Body, HTTPException, Request, Response
 
 from dndsheet.identity.application.auth import LINK_TTL, SESSION_TTL, AuthService, LoginResult
 from dndsheet.identity.domain.user import User
@@ -89,10 +89,16 @@ def _secure(request: Request) -> bool:
     return request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
 
 
-def _start_session(request: Request, response: Response, result: LoginResult) -> dict[str, Any]:
+def _start_session(
+    request: Request, response: Response, result: LoginResult, tasks: BackgroundTasks
+) -> dict[str, Any]:
     hook = getattr(request.app.state, "on_login", None)
     if hook is not None:
         hook(result)
+    # Вітання від бота — уже після відповіді: вхід не чекає на Telegram і не падає через нього.
+    welcome = getattr(request.app.state, "welcome", None)
+    if welcome is not None and result.created:
+        tasks.add_task(welcome.welcome, result.user)
     response.set_cookie(
         COOKIE,
         result.token,
@@ -133,25 +139,31 @@ def _existing_only(request: Request) -> bool:
 
 @router.post("/telegram")
 def login_telegram(
-    request: Request, response: Response, payload: dict[str, Any] = Body(default_factory=dict)
+    request: Request,
+    response: Response,
+    tasks: BackgroundTasks,
+    payload: dict[str, Any] = Body(default_factory=dict),
 ) -> dict[str, Any]:
     try:
         result = _service(request).login_telegram(payload, existing_only=_existing_only(request))
     except ValidationError as exc:
         raise HTTPException(status_code=401, detail=str(exc)) from exc
-    return _start_session(request, response, result)
+    return _start_session(request, response, result, tasks)
 
 
 @router.post("/telegram-webapp")
 def login_telegram_webapp(
-    request: Request, response: Response, payload: dict[str, Any] = Body(default_factory=dict)
+    request: Request,
+    response: Response,
+    tasks: BackgroundTasks,
+    payload: dict[str, Any] = Body(default_factory=dict),
 ) -> dict[str, Any]:
     """Вхід із Mini App: `initData` від Telegram. Токен — і в cookie, і в тілі (для заголовка)."""
     try:
         result = _service(request).login_telegram_webapp(str(payload.get("init_data") or ""))
     except ValidationError as exc:
         raise HTTPException(status_code=401, detail=str(exc)) from exc
-    body = _start_session(request, response, result)
+    body = _start_session(request, response, result, tasks)
     return {**body, "token": result.token}
 
 
@@ -166,7 +178,10 @@ def link_token(request: Request) -> dict[str, Any]:
 
 @router.post("/dev")
 def login_dev(
-    request: Request, response: Response, payload: dict[str, Any] = Body(default_factory=dict)
+    request: Request,
+    response: Response,
+    tasks: BackgroundTasks,
+    payload: dict[str, Any] = Body(default_factory=dict),
 ) -> dict[str, Any]:
     service = _service(request)
     if not service.dev_login_enabled:
@@ -175,7 +190,7 @@ def login_dev(
         result = service.login_dev(str(payload.get("name") or ""), existing_only=_existing_only(request))
     except ValidationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return _start_session(request, response, result)
+    return _start_session(request, response, result, tasks)
 
 
 @router.post("/logout")

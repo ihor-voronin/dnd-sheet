@@ -182,6 +182,10 @@ The bot is `@DnD_Sheet_VoroninAppBot`; its name and token are in `deploy/secrets
 (`DNDSHEET_TELEGRAM_BOT`, `DNDSHEET_TELEGRAM_BOT_TOKEN`). There is no separate bot
 server: both the site widget and the Mini App work without one.
 
+A new player gets one welcome message from the bot (picture, what works in Telegram, a button
+that opens the Mini App): [telegram-welcome.md](telegram-welcome.md). `DNDSHEET_TELEGRAM_WELCOME=off`
+turns it off.
+
 **On the site** — the "Log in with Telegram" widget. In @BotFather: `/setdomain` →
 `dnd.voronin.app`.
 

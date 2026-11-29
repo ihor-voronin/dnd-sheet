@@ -45,8 +45,11 @@ from dndsheet.identity.api.router import LOCAL_USER, auth_enabled
 from dndsheet.identity.api.router import router as auth_router
 from dndsheet.identity.application.auth import AuthService, LoginResult
 from dndsheet.identity.application.oauth import OAuthService
+from dndsheet.identity.application.welcome import WelcomeService
 from dndsheet.identity.domain.oauth import SCOPES
+from dndsheet.identity.domain.ports import UserStore
 from dndsheet.identity.infrastructure.client_metadata import fetch_client_metadata
+from dndsheet.identity.infrastructure.telegram_bot import TelegramBot, welcome_photo
 from dndsheet.sheets.application.demo import build_demo_character, build_demo_document
 from dndsheet.site.api.router import router as site_router
 from dndsheet.visuals.api.router import router as visuals_router
@@ -210,12 +213,14 @@ def _configure_auth(app: FastAPI, storage: Storage) -> None:
     identity = storage.identity
     app.state.auth_enabled = auth_enabled()
     app.state.telegram_bot = os.environ.get("DNDSHEET_TELEGRAM_BOT", "").strip().lstrip("@")
+    bot_token = os.environ.get("DNDSHEET_TELEGRAM_BOT_TOKEN", "").strip()
     app.state.auth = AuthService(
         users=identity,
         sessions=identity,
-        bot_token=os.environ.get("DNDSHEET_TELEGRAM_BOT_TOKEN", "").strip(),
+        bot_token=bot_token,
         dev_login_enabled=os.environ.get("DNDSHEET_DEV_LOGIN", "").strip() in {"1", "true", "on", "yes"},
     )
+    app.state.welcome = _welcome(identity, bot_token) if app.state.auth_enabled else None
     if not app.state.auth_enabled:
         storage.claim_unowned(LOCAL_USER.id)
         return
@@ -229,6 +234,17 @@ def _configure_auth(app: FastAPI, storage: Storage) -> None:
             storage.claim_unowned(result.user.id)
 
     app.state.on_login = on_login
+
+
+def _welcome(identity: UserStore, bot_token: str) -> WelcomeService | None:
+    """Вітання від бота новим гравцям (docs/telegram-welcome.md).
+
+    Є, коли задано токен бота і його не вимкнено `DNDSHEET_TELEGRAM_WELCOME=off` (так — у тестах).
+    """
+    switch = os.environ.get("DNDSHEET_TELEGRAM_WELCOME", "on").strip().casefold()
+    if not bot_token or switch in {"off", "0", "false", "no"}:
+        return None
+    return WelcomeService(users=identity, bot=TelegramBot(bot_token), photo=welcome_photo(), site_url=public_url())
 
 
 #: Що не для пошуковиків: протокол OAuth, MCP, вхід і чужі листи за посиланням.

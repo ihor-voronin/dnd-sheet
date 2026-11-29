@@ -63,6 +63,17 @@ class PostgresIdentityStore:
             row = connection.execute("SELECT 1 FROM users WHERE telegram_id = %s", (telegram_id,)).fetchone()
         return row is not None
 
+    def claim_welcome(self, user_id: str) -> bool:
+        with self.pool.connection() as connection:
+            row = connection.execute(
+                "UPDATE users SET welcomed_at = now() WHERE id = %s AND welcomed_at IS NULL RETURNING id", (user_id,)
+            ).fetchone()
+        return row is not None
+
+    def release_welcome(self, user_id: str) -> None:
+        with self.pool.connection() as connection:
+            connection.execute("UPDATE users SET welcomed_at = NULL WHERE id = %s", (user_id,))
+
     # --- сесії ---------------------------------------------------------------
 
     def create(self, user_id: str, token_hash: str, expires_at: float) -> None:

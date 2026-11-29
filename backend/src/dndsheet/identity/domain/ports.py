@@ -20,6 +20,21 @@ class UserStore(Protocol):
     def exists_telegram(self, telegram_id: int) -> bool:
         """Чи входив уже цей акаунт Telegram на сайт."""
 
+    def claim_welcome(self, user_id: str) -> bool:
+        """Позначити вітання від бота (`welcomed_at`); `True` — лише першому, хто позначив."""
+
+    def release_welcome(self, user_id: str) -> None:
+        """Зняти позначку: вітання не дійшло."""
+
+
+class BotCannotWrite(Exception):
+    """Telegram не дає ботові писати першим: гравець не натискав «Start» чи заблокував бота."""
+
+
+class WelcomeBot(Protocol):
+    def send_photo(self, chat_id: int, photo: bytes, caption: str, button: tuple[str, str] | None) -> None:
+        """Надіслати картинку з підписом (HTML) і кнопкою Mini App (текст, адреса); помилка — виняток."""
+
 
 class SessionStore(Protocol):
     def create(self, user_id: str, token_hash: str, expires_at: float) -> None:

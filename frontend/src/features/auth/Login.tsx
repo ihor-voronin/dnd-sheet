@@ -43,6 +43,8 @@ function TelegramButton({
     script.setAttribute("data-size", "large");
     script.setAttribute("data-radius", "6");
     script.setAttribute("data-onauth", "onTelegramAuth(user)");
+    // Галочка «дозволити боту писати»: без неї бот не зможе надіслати новому гравцеві вітання.
+    if (!existingOnly) script.setAttribute("data-request-access", "write");
     holder.current?.appendChild(script);
     const target = holder.current;
     return () => {
