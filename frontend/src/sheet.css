@@ -1863,7 +1863,7 @@ body.board {
 .note-area:focus {
   outline: none;
   border-color: var(--patina);
-  box-shadow: 0 0 0 2px var(--patina);
+  box-shadow: 0 0 0 2px var(--focus);
 }
 
 .note-card__actions {

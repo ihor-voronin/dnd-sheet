@@ -48,10 +48,8 @@ describe("outside Telegram", () => {
     const tg = await load(null);
     expect(tg.inTelegram).toBe(false);
     expect(tg.initialHash()).toBeNull();
-    expect(tg.telegramTheme()).toBeNull();
     tg.startTelegramShell();
     tg.paintTelegramChrome();
-    tg.onTelegramThemeChange(() => undefined);
     tg.telegramBackButton(true, () => undefined)();
     tg.openTelegramFile("/a.pdf", "a.pdf");
     tg.shareToTelegram("https://x", "hi");
@@ -81,7 +79,6 @@ describe("inside Telegram", () => {
     expect(app.ready).toHaveBeenCalled();
     expect(app.disableVerticalSwipes).toHaveBeenCalled();
     expect(document.documentElement).toHaveClass("in-telegram");
-    expect(tg.telegramTheme()).toBe("day");
 
     const outside = document.createElement("a");
     outside.href = "https://www.dndbeyond.com/";
@@ -97,9 +94,6 @@ describe("inside Telegram", () => {
     tg.paintTelegramChrome();
     expect(app.setHeaderColor).toHaveBeenCalledWith("#11141b");
     expect(app.setBottomBarColor).toHaveBeenCalled();
-    const handler = vi.fn();
-    tg.onTelegramThemeChange(handler);
-    expect(app.onEvent).toHaveBeenCalledWith("themeChanged", handler);
   });
 
   it("shows and hides the back button", async () => {

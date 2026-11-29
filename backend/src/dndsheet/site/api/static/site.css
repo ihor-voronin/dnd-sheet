@@ -1,12 +1,12 @@
 /* Сторінки довідника: палітра й шрифти — як у застосунку (frontend/src/theme.css), без SPA.
    Вбудовується в <head> кожної сторінки: один запит, без блокування рендеру. */
 :root {
-  --paper: #11141b;
-  --leaf: #191d27;
-  --leaf-hi: #212634;
-  --line: #2f3646;
-  --graphite: #9aa3b5;
-  --ink: #eef0f5;
+  --paper: #0c111b;
+  --leaf: #131a27;
+  --leaf-hi: #1a2333;
+  --line: #243046;
+  --graphite: #8e9ab0;
+  --ink: #e6ecf5;
   --act: #c2323d;
   --act-ink: #fff;
   --act-text: #f47c84;
@@ -15,19 +15,6 @@
   --serif: "Alegreya", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   --sans: "Alegreya Sans", "Segoe UI", "Noto Sans", system-ui, sans-serif;
   color-scheme: dark;
-}
-[data-theme="day"] {
-  --paper: #eceef2;
-  --leaf: #fff;
-  --leaf-hi: #f6f7f9;
-  --line: #d3d8e0;
-  --graphite: #5a6375;
-  --ink: #161a23;
-  --act: #b3242e;
-  --act-text: #b3242e;
-  --brass: #7f5c1c;
-  --brass-soft: #f2e8d4;
-  color-scheme: light;
 }
 * { box-sizing: border-box; }
 html { font-size: 106.25%; -webkit-text-size-adjust: 100%; }
@@ -60,8 +47,6 @@ code { font-size: .9em; }
 .topnav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .topnav a { color: var(--graphite); text-decoration: none; }
 .topnav a:hover, .topnav a[aria-current="page"] { color: var(--ink); text-decoration: underline; }
-.theme { font: inherit; color: var(--graphite); background: none; border: 0; padding: 0; cursor: pointer; }
-.theme:hover { color: var(--ink); text-decoration: underline; }
 .button {
   display: inline-block; padding: 8px 16px; border-radius: 2px; border: 1px solid var(--line);
   font-weight: 700; text-decoration: none; color: var(--ink); background: var(--leaf-hi);
