@@ -129,6 +129,8 @@ def test_guest_sees_compendium_but_not_characters(monkeypatch: pytest.MonkeyPatc
         "telegram_bot": "dndsheet_test_bot",
         "telegram_ready": True,
         "dev_login": True,
+        "login": "telegram",
+        "id_account_url": None,
     }
 
 

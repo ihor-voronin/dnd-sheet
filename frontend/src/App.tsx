@@ -12,7 +12,7 @@ import {
   loginTelegramWebApp,
   logout,
 } from "./api";
-import { LoginPanel } from "./features/auth/Login";
+import { LinkTelegramHint, LoginPanel, loginNavigation } from "./features/auth/Login";
 import { BugReport } from "./features/bugs/BugReport";
 import { CharacterView } from "./features/character/CharacterView";
 import { LevelUpWizard } from "./features/character/LevelUp";
@@ -392,15 +392,22 @@ function UserBar({ navigate }: { navigate: (next: Route) => void }) {
           type="button"
           className="link-button"
           onClick={() => {
-            void logout().finally(() => {
-              try {
-                window.localStorage.removeItem("dndsheet.draft");
-              } catch {
-                // нічого
-              }
-              queryClient.clear();
-              navigate({ name: "home" });
-            });
+            void logout()
+              .then(
+                (result) => result.end_session ?? null,
+                () => null,
+              )
+              .then((endSession) => {
+                try {
+                  window.localStorage.removeItem("dndsheet.draft");
+                } catch {
+                  // нічого
+                }
+                queryClient.clear();
+                // Вхід через id: вийти й з id.voronin.app, інакше «Увійти» мовчки впустить того самого.
+                if (endSession) loginNavigation.go(endSession);
+                else navigate({ name: "home" });
+              });
           }}
         >
           Вийти
@@ -514,6 +521,7 @@ function Shell() {
               ? "Створювати й відкривати персонажів можна після входу через Telegram. Довідник доступний і без входу."
               : undefined
           }
+          idReason="Створювати й відкривати персонажів можна після входу. Довідник доступний і без входу."
         />
       ) : null}
       {route.name === "home" ? (
@@ -522,6 +530,7 @@ function Shell() {
           account={
             user === undefined ? null : user ? (
               <>
+                <LinkTelegramHint user={user} />
                 <CharactersList navigate={navigate} />
                 <ConnectedApps />
               </>

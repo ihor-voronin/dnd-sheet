@@ -8,6 +8,10 @@
 `localhost`: BotFather не прийме такий домен. Він вмикається лише явним
 прапорцем у середовищі й створює окремих користувачів із відʼємним telegram_id,
 які ніколи не збігаються зі справжніми.
+
+Вхід через id.voronin.app (`login_id`, docs/auth.md) отримує вже перевірений id_token.
+Гравця знаходить за `subject` (`sub` акаунта id); старого гравця сайту, що ще не входив
+через id, — за claim'ом `telegram_id`, і з цього моменту він звʼязаний із акаунтом id.
 """
 
 from __future__ import annotations
@@ -20,6 +24,7 @@ from typing import Any, Mapping
 
 from dndsheet.identity.domain.ports import SessionStore, UserStore
 from dndsheet.identity.domain.user import (
+    IdProfile,
     TelegramProfile,
     User,
     verify_telegram_login,
@@ -32,6 +37,9 @@ SESSION_TTL = 30 * 24 * 60 * 60
 
 #: Відповідь на вхід «лише для наявних акаунтів», коли акаунта ще немає.
 NO_ACCOUNT = "спершу увійдіть на сайті dnd.voronin.app через Telegram, а тоді поверніться сюди"
+
+#: Те саме для входу через id.voronin.app: акаунт сайту заводить лише вхід на самому сайті.
+NO_ACCOUNT_ID = "спершу увійдіть на сайті dnd.voronin.app, а тоді поверніться сюди"
 
 #: Скільки живе посилання для завантаження (PDF з Mini App): Telegram качає файл
 #: сам, без нашої сесії, тож у посиланні — окремий короткий токен.
@@ -86,6 +94,61 @@ class AuthService:
         fake_id = -int(hashlib.sha256(cleaned.casefold().encode("utf-8")).hexdigest()[:12], 16)
         profile = TelegramProfile(telegram_id=fake_id, first_name=cleaned, last_name="", username="", photo_url="")
         return self._login(profile, now, existing_only=existing_only)
+
+    def login_id(self, profile: IdProfile, *, now: float | None = None, existing_only: bool = False) -> LoginResult:
+        """Вхід через id.voronin.app: хто це на нашому сайті.
+
+        1. `merged_subs` — акаунти, які id обʼєднав із цим: їхні гравці зливаються з гравцем `sub`,
+           а якщо його ще немає — перший із них бере новий `subject`, решта зливаються в нього.
+        2. Гравець за `subject`.
+        3. Старий гравець за `telegram_id` без `subject` (перший вхід через id того, хто входив
+           віджетом): зливається зі знайденим у кроці 2 або бере `subject` сам.
+        4. Нікого — новий гравець, але не з екрана дозволу застосунку (`existing_only`).
+        5. Імʼя, фото й `telegram_id` — як каже id; сесія памʼятає `sid` id.
+
+        Кожен крок — окрема атомарна операція сховища, і кожна лишає базу цілісною: обірваний вхід
+        повторюється з того самого місця, а повторний — нічого не дублює.
+        """
+        users = self.users
+        current = users.by_subject(profile.subject)
+        for old_subject in profile.merged_subs:
+            old = users.by_subject(old_subject)
+            if old is None or (current is not None and old.id == current.id):
+                continue
+            if current is None:
+                users.set_subject(old.id, profile.subject)
+                current = old
+            else:
+                users.merge_users(old.id, current.id)
+        if profile.telegram_id is not None:
+            legacy = users.by_telegram_id(profile.telegram_id)
+            if legacy is not None and legacy.subject is None:
+                if current is None:
+                    users.set_subject(legacy.id, profile.subject)
+                    current = legacy
+                elif legacy.id != current.id:
+                    users.merge_users(legacy.id, current.id)
+        created = False
+        if current is None:
+            # Застосунки (MCP) не заводять нових гравців: дозвіл дає лише той, хто вже був на сайті.
+            if existing_only:
+                raise ValidationError(NO_ACCOUNT_ID)
+            current, created = users.create_from_id(profile)
+        user = users.update_profile(current.id, profile)
+        token = secrets.token_urlsafe(32)
+        moment = time.time() if now is None else now
+        self.sessions.create(user.id, token_hash(token), moment + SESSION_TTL, sid=profile.sid)
+        return LoginResult(user=user, token=token, created=created)
+
+    def logout_id_session(self, sid: str | None, subject: str | None) -> int:
+        """Вихід з id.voronin.app (back-channel): сесії з цієї сесії id, а без `sid` — усі сесії акаунта."""
+        if sid:
+            return self.sessions.delete_by_sid(sid)
+        if subject:
+            user = self.users.by_subject(subject)
+            if user is not None:
+                return self.sessions.delete_for_user(user.id)
+        return 0
 
     def current(self, token: str | None, *, now: float | None = None) -> User | None:
         if not token:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import secrets
 import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -51,6 +52,7 @@ from dndsheet.identity.application.welcome import WelcomeService
 from dndsheet.identity.domain.oauth import SCOPES
 from dndsheet.identity.domain.ports import UserStore
 from dndsheet.identity.infrastructure.client_metadata import fetch_client_metadata
+from dndsheet.identity.infrastructure.id_oidc import IdClient
 from dndsheet.identity.infrastructure.telegram_bot import TelegramBot, welcome_photo
 from dndsheet.sheets.application.demo import build_demo_character, build_demo_document
 from dndsheet.site.api.router import router as site_router
@@ -235,6 +237,7 @@ def _configure_auth(app: FastAPI, storage: Storage) -> None:
         dev_login_enabled=os.environ.get("DNDSHEET_DEV_LOGIN", "").strip() in {"1", "true", "on", "yes"},
     )
     app.state.welcome = _welcome(identity, bot_token) if app.state.auth_enabled else None
+    _configure_id_login(app)
     if not app.state.auth_enabled:
         storage.claim_unowned(LOCAL_USER.id)
         return
@@ -248,6 +251,28 @@ def _configure_auth(app: FastAPI, storage: Storage) -> None:
             storage.claim_unowned(result.user.id)
 
     app.state.on_login = on_login
+
+
+def _configure_id_login(app: FastAPI) -> None:
+    """Вхід через id.voronin.app (docs/auth.md).
+
+    `DNDSHEET_LOGIN=id` міняє кнопку входу на сайті; `telegram` (типово) — сьогоднішній віджет,
+    і відкат — лише ця змінна. Клієнт id (`DNDSHEET_ID_CLIENT_ID`, публічний, з PKCE) працює, щойно
+    його задано: `/api/v1/auth/login` і back-channel logout доступні й до перемикання — так вхід
+    через id можна перевірити на продакшні, поки решта гравців бачить віджет.
+    Ключ підпису cookie входу — випадковий на процес: перезапуск посеред входу просить увійти ще раз.
+    """
+    app.state.login = os.environ.get("DNDSHEET_LOGIN", "telegram").strip().casefold() or "telegram"
+    client_id = os.environ.get("DNDSHEET_ID_CLIENT_ID", "").strip()
+    issuer = os.environ.get("DNDSHEET_ID_ISSUER", "https://id.voronin.app").strip().rstrip("/")
+    base = public_url()
+    app.state.id_client = (
+        IdClient(issuer=issuer, client_id=client_id, redirect_uri=f"{base}/api/v1/auth/callback")
+        if client_id and app.state.auth_enabled
+        else None
+    )
+    app.state.id_post_logout = f"{base}/"
+    app.state.login_key = secrets.token_bytes(32)
 
 
 def _welcome(identity: UserStore, bot_token: str) -> WelcomeService | None:
