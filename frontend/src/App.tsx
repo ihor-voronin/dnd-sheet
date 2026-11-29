@@ -12,7 +12,7 @@ import {
   loginTelegramWebApp,
   logout,
 } from "./api";
-import { LinkTelegramHint, LoginPanel, loginNavigation } from "./features/auth/Login";
+import { LinkTelegramHint, LoginPanel, loginNavigation, signInThroughId } from "./features/auth/Login";
 import { BugReport } from "./features/bugs/BugReport";
 import { CharacterView } from "./features/character/CharacterView";
 import { LevelUpWizard } from "./features/character/LevelUp";
@@ -378,8 +378,13 @@ function UserBar({ navigate }: { navigate: (next: Route) => void }) {
   const config = useQuery({ queryKey: ["auth-config"], queryFn: fetchAuthConfig, staleTime: Infinity });
   if (user === undefined) return null;
   if (!user) {
+    // Вхід через id: одразу на id.voronin.app, як і кнопка в панелі входу; інакше — на головну до віджета.
     return (
-      <button type="button" className="link-button" onClick={() => navigate({ name: "home" })}>
+      <button
+        type="button"
+        className="link-button"
+        onClick={() => (config.data?.login === "id" ? signInThroughId() : navigate({ name: "home" }))}
+      >
         Увійти
       </button>
     );
@@ -436,6 +441,7 @@ function Shell() {
   const [route, navigate] = useRoute();
   const [theme, toggleTheme] = useTheme();
   const user = useCurrentUser();
+  const authConfig = useQuery({ queryKey: ["auth-config"], queryFn: fetchAuthConfig, staleTime: Infinity });
   const needsUser = route.name === "create" || route.name === "character" || route.name === "levelup";
 
   useEffect(() => {
@@ -551,7 +557,9 @@ function Shell() {
                   type="button"
                   className="button button--primary"
                   onClick={() =>
-                    document.getElementById("login")?.scrollIntoView({ behavior: "smooth", block: "start" })
+                    authConfig.data?.login === "id"
+                      ? signInThroughId("/#/create")
+                      : document.getElementById("login")?.scrollIntoView({ behavior: "smooth", block: "start" })
                   }
                 >
                   Увійти й створити персонажа

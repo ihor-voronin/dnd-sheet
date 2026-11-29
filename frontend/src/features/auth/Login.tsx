@@ -63,6 +63,14 @@ function currentPath(): string {
   return `${window.location.pathname}${window.location.search}${window.location.hash}` || "/";
 }
 
+/**
+ * Одразу на id.voronin.app — так поводяться всі кнопки «Увійти» в режимі `id` (верхня панель,
+ * головна, панель входу); `next` — куди повернутися, типово та сама сторінка.
+ */
+export function signInThroughId(next: string = currentPath(), existingOnly = false): void {
+  loginNavigation.go(idLoginUrl(next, existingOnly));
+}
+
 declare global {
   interface Window {
     onTelegramAuth?: (user: Record<string, unknown>) => void;
@@ -161,7 +169,7 @@ export function LoginPanel({
           <button
             type="button"
             className="button button--primary"
-            onClick={() => loginNavigation.go(idLoginUrl(currentPath(), existingOnly))}
+            onClick={() => signInThroughId(currentPath(), existingOnly)}
           >
             Увійти через id.voronin.app
           </button>
