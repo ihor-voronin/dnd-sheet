@@ -184,8 +184,20 @@ function typeOf(entry: ItemSearchResult): string {
   return KNOWN_TYPES.has(raw) ? raw : OTHER;
 }
 
-function weightOf(entry: ItemSearchResult): number {
-  return Number(String(dataOf(entry).weight ?? "").replace(/[^\d.]/g, "")) || 0;
+/** «3 lb.», «1 ½ lb.», «1/4 lb.», «5 lb. (full)» → фунти. Раніше цифри зліплювались:
+ * «1/4» ставало 14, а «1 ½» — 1. */
+export function weightOf(entry: ItemSearchResult): number {
+  const text = String(dataOf(entry).weight ?? "")
+    .replace("½", " 1/2")
+    .replace("¼", " 1/4")
+    .replace("¾", " 3/4")
+    .split("lb")[0];
+  let total = 0;
+  for (const part of text.match(/\d+(?:\.\d+)?\s*\/\s*\d+|\d+(?:\.\d+)?/g) ?? []) {
+    const [top, bottom] = part.split("/").map(Number);
+    total += bottom === undefined ? top : bottom ? top / bottom : 0;
+  }
+  return Math.round(total * 1000) / 1000;
 }
 
 function draftFromEntry(entry: ItemSearchResult): Draft {

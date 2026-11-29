@@ -469,3 +469,110 @@ def test_portrait_suggestions_and_choice(site: TestClient, fighter: str) -> None
     assert "портрет" in tool_error(
         site, "set_avatar", character_id=fighter, avatar="elf-f-nobody-1", version=cleared["version"]
     )
+
+
+HEXBLADE = [
+    ("species", {"name": "Кетхар", "gender": "male", "species_key": "half-elf", "ability_choices": ["dex", "con"]}),
+    # Коротка форма ключа підкласу — так його пише асистент.
+    ("class", {"class_key": "warlock", "subclass_key": "the-hexblade"}),
+    (
+        "abilities",
+        {"method": "point_buy", "scores": {"str": 8, "dex": 13, "con": 13, "int": 11, "wis": 14, "cha": 14}},
+    ),
+    (
+        "background",
+        {
+            "background_key": "custom",
+            "alignment": "chaotic neutral",
+            "custom_background": {"name": "Шукач скарбів"},
+            "picks": [
+                {"kind": "skill", "value": "deception", "source": {"kind": "class", "key": "warlock"}},
+                {"kind": "skill", "value": "intimidation", "source": {"kind": "class", "key": "warlock"}},
+                {"kind": "skill", "value": "persuasion", "source": {"kind": "species", "key": "half-elf"}},
+                {"kind": "skill", "value": "perception", "source": {"kind": "species", "key": "half-elf"}},
+                {"kind": "skill", "value": "insight", "source": {"kind": "background", "key": "custom"}},
+                {"kind": "skill", "value": "investigation", "source": {"kind": "background", "key": "custom"}},
+            ],
+        },
+    ),
+    (
+        "equipment",
+        {
+            "items": [
+                # Лише id з довідника: тип, вага й КЗ — з книги.
+                {"entry_id": "phb-2014/item/studded-leather", "equipped": True},
+                {"name_en": "Меч угоди", "entry_id": "phb-2014/item/longsword", "equipped": True, "hex_weapon": True},
+            ],
+            "money": {},
+        },
+    ),
+]
+
+
+@pytest.fixture(scope="module")
+def hexblade(site: TestClient) -> dict[str, Any]:
+    draft_id = tool(site, "start_character")["draft_id"]
+    for step, answers in HEXBLADE:
+        result = tool(site, "set_creation_step", draft_id=draft_id, step=step, answers=answers)
+        assert result["complete"], (step, result["errors"])
+    spells = tool(site, "get_creation_step", draft_id=draft_id, step="spells")
+    finished = tool(site, "finish_character", draft_id=draft_id)
+    return {"id": finished["character_id"], "sheet": finished["sheet"], "spell_options": spells["options"]}
+
+
+def test_creation_steps_fit_a_client(site: TestClient) -> None:
+    """Варіанти кроку — короткий список; механіка обраного — у `selected`."""
+    draft_id = tool(site, "start_character")["draft_id"]
+    answered: dict[str, Any] = {}
+    for step, answers in HEXBLADE[:3]:
+        before = rpc(
+            site, "tools/call", {"name": "get_creation_step", "arguments": {"draft_id": draft_id, "step": step}}
+        )
+        assert len(before["content"][0]["text"]) < 25_000, step
+        after = answered[step] = tool(site, "set_creation_step", draft_id=draft_id, step=step, answers=answers)
+        assert len(json.dumps(after, ensure_ascii=False)) < 25_000, step
+        if step in ("species", "class"):
+            assert after["options"]["selected"]["key"] in (answers.get("species_key"), answers.get("class_key"))
+    warlock = next(item for item in answered["class"]["options"]["classes"] if item["key"] == "warlock")
+    assert {"id": "xgte/subclass/the-hexblade", "name_en": "The Hexblade", "name_uk": "Хексблейд"} in warlock[
+        "subclass"
+    ]["options"]
+    # Текст відповіді — компактний JSON, без відступів.
+    assert "\n  " not in before["content"][0]["text"]
+
+
+def test_hexblade_through_tools(site: TestClient, hexblade: dict[str, Any]) -> None:
+    sheet = hexblade["sheet"]
+    assert sheet["classes"][0]["subclass"] == "Хексблейд"
+    assert sheet["background"] == {"key": "custom", "name": "Шукач скарбів"}
+    assert sheet["armor_class"] == 14
+    sword = next(item for item in sheet["items"] if item["name"] == "Меч угоди")
+    assert sword["hex_weapon"] is True
+    attack = next(item for item in sheet["attacks"] if item["name"] == "Меч угоди")
+    assert attack == {"name": "Меч угоди", "weapon": "Longsword", "bonus": 5, "damage": "1d8+3 slashing"}
+    cantrips = {item["name_en"] for item in hexblade["spell_options"]["cantrips"]}
+    assert {"Booming Blade", "Eldritch Blast", "Toll the Dead"} <= cantrips
+
+
+def test_inventory_add_by_entry_fills_from_the_book(site: TestClient, hexblade: dict[str, Any]) -> None:
+    version = tool(site, "get_character", character_id=hexblade["id"])["version"]
+    tool(
+        site,
+        "manage_inventory",
+        character_id=hexblade["id"],
+        version=version,
+        action="add",
+        item={"entry_id": "phb-2014/item/piton", "quantity": 4},
+    )
+    full = tool(site, "get_character", character_id=hexblade["id"], detail="full")
+    piton = next(item for item in full["inventory"]["items"] if item["name_en"] == "Piton")
+    assert (piton["kind"], piton["weight_lb"], piton["quantity"]) == ("gear", 0.25, 4)
+    leather = next(item for item in full["inventory"]["items"] if item["name_en"] == "Studded leather")
+    assert (leather["kind"], leather["armor_base"], leather["weight_lb"]) == ("armor", 12, 13)
+
+
+def test_search_results_are_short(site: TestClient) -> None:
+    found = tool(site, "search_compendium", query="longsword", category="item")
+    entry = found["items"][0]
+    assert "url" not in entry and "license" not in entry
+    assert entry["data"]["damage"] == "1d8 slashing"

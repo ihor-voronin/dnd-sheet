@@ -521,7 +521,7 @@ export interface SheetCharacter {
   /** Що показати: обраний або типовий портрет. */
   portrait?: PortraitCard;
   species: { key: string; name_en: string; subspecies: string | null } | null;
-  background: { key: string; name_en: string } | null;
+  background: { key: string; name_en: string; custom_name?: string } | null;
   classes: {
     key: string;
     name_en: string;
@@ -646,6 +646,8 @@ export interface SheetViewPayload {
   background_details: BackgroundDetails | null;
   attacks: {
     name_en: string;
+    /** Книжна зброя під власною назвою предмета («Меч угоди» → Longsword). */
+    base_name_en?: string;
     attack_bonus: number;
     damage: string;
     range: string;

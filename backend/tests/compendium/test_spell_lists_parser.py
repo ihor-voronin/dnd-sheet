@@ -75,3 +75,66 @@ def test_level_from_heading(heading: str, level: int | None) -> None:
 
 def test_clean_strips_tags_and_entities() -> None:
     assert clean("<a href='#'>Fire&nbsp;Ball</a>") == "Fire Ball"
+
+
+#: XGtE: класи в `h3`, рівні — `p.List-Heading`, закляття в `<em>`/`<span>`.
+XGTE = """
+<h3 id="WarlockSpells">Warlock Spells</h3>
+<blockquote><div class="compendium-spell-lists">
+<p class="List-Styles_List-Heading"><strong>Cantrips (0 Level)</strong></p>
+<p class="List-Styles_List-Item-Hanging"><span class="Italic"><a href="#CreateBonfire">Create bonfire</a> </span>(conjuration)</p>
+<p class="List-Styles_List-Item-Hanging"><em><a href="#TolltheDead">Toll the dead</a></em> (necromancy)</p>
+<p class="List-Styles_List-Heading"><strong>1st Level</strong></p>
+<p class="List-Styles_List-Item-Hanging"><a href="#CauseFear"><em>Cause fear</em> </a>(necromancy)</p>
+</div></blockquote>
+<h2 id="SpellDescriptions">Spell Descriptions</h2>
+<p><a href="#X">Not a list</a></p>
+"""
+
+#: TCoE: «Additional <Class> Spells» на сторінці класу; «Artificer Spell List» — `h4`.
+TCOE = """
+<h3 id="AdditionalWarlockSpells">Additional Warlock Spells</h3>
+<p>The spells in the following list expand the warlock spell list in the <a href="/phb">Player's Handbook</a>.</p>
+<aside><div>
+<p><strong>Cantrip (0 Level)</strong></p>
+<p><a class="spell-tooltip" href="/spells/2410-booming-blade">Booming blade</a> *</p>
+<p><strong>5th Level</strong></p>
+<p><a class="spell-tooltip" href="/spells/2194-mislead">Mislead</a></p>
+</div></aside>
+<h3 id="PactBoonOption">Pact Boon Option</h3>
+<p><a href="/x">Not a spell</a></p>
+<h4 id="ArtificerSpellList">Artificer Spell List</h4>
+<p>Each spell is in the <a href="/phb">Player's Handbook</a>.</p>
+<h4 id="Cantrips0Level">Cantrips (0 Level)</h4>
+<p><a href="/spells/1989-acid-splash">Acid splash</a></p>
+<h4 id="AlchemistSpells">Alchemist Spells</h4>
+<p><a href="/spells/x">Healing word</a></p>
+"""
+
+
+@pytest.mark.parametrize(
+    ("markup", "expected"),
+    [
+        (XGTE, {"Warlock": {0: ["Create bonfire", "Toll the dead"], 1: ["Cause fear"]}}),
+        (
+            TCOE,
+            {
+                "Warlock": {0: ["Booming blade"], 5: ["Mislead"]},
+                "Artificer": {0: ["Acid splash"]},
+            },
+        ),
+    ],
+    ids=["xgte", "tcoe"],
+)
+def test_parse_page_reads_xgte_and_tcoe(markup: str, expected: dict) -> None:
+    path = corpus.BASE / "other.html"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(markup, encoding="utf-8")
+    assert parse_page("demo", path).lists == expected
+
+
+def test_class_headings_of_other_books() -> None:
+    assert _class_from_heading("Additional Warlock Spells") == "Warlock"
+    assert _class_from_heading("Artificer Spell List") == "Artificer"
+    assert _class_from_heading("Chapter 3: Spells") is None
+    assert _class_from_heading("Alchemist Spells") is None

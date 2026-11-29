@@ -24,11 +24,11 @@ import type { SheetViewPayload } from "../wizard/types";
 
 import { Counter, isPoolResource } from "./editing";
 import {
+  attackItemLabel,
   componentsLabel,
   featLabel,
   featureLabel,
   featureText,
-  itemLabel,
   proficiencySourceLabel,
   proficiencyText,
   spellHigher,
@@ -56,9 +56,10 @@ export function AttacksTable({ attacks }: { attacks: SheetViewPayload["attacks"]
         </tr>
       </thead>
       <tbody>
-        {attacks.map((attack) => (
-          <tr key={attack.name_en}>
-            <th scope="row">{itemLabel(attack.name_en)}</th>
+        {attacks.map((attack, index) => (
+          // Два кинджали — дві однакові назви: ключ лише з назви повторюється.
+          <tr key={`${attack.name_en}-${index}`}>
+            <th scope="row">{attackItemLabel(attack)}</th>
             <td>{modifierLabel(attack.attack_bonus)}</td>
             <td>{weaponDamage(attack.damage)}</td>
             <td>{abilityLabel(attack.ability)}</td>

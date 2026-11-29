@@ -32,6 +32,7 @@ from dndsheet.characters.domain.proficiencies import (
     SourceKind,
 )
 from dndsheet.characters.domain.spells import KnownSpell
+from dndsheet.characters.domain.subclass_key import resolve_subclass_key
 from dndsheet.characters.domain.wizard import Draft, WizardStep
 from dndsheet.shared.errors import ConflictError, NotFoundError, ValidationError
 from dndsheet.shared.ids import CharacterId
@@ -119,7 +120,7 @@ class WizardService:
         elif step is WizardStep.CLASS:
             class_key = _text(body, "class_key")
             subclass_key = _optional_text(body, "subclass_key")
-            self._check_subclass(class_key, subclass_key)
+            subclass_key = self._check_subclass(class_key, subclass_key)
             draft.apply_class(class_key=class_key, subclass_key=subclass_key)
         elif step is WizardStep.ABILITIES:
             draft.apply_abilities(
@@ -163,15 +164,14 @@ class WizardService:
             raise ValidationError(f"риса не підвищує {ability.value}")
         return ability
 
-    def _check_subclass(self, class_key: str, subclass_key: str | None) -> None:
-        """Ключ підкласу мусить існувати в довіднику — якщо довідник його знає."""
+    def _check_subclass(self, class_key: str, subclass_key: str | None) -> str | None:
+        """Id підкласу з довідника (коротке `the-hexblade` теж підходить) — якщо довідник його знає."""
         if not subclass_key:
-            return
+            return subclass_key
         known = self.subclasses.subclass_keys(class_key)
         if known is None:
-            return
-        if subclass_key.strip().casefold() not in {item.casefold() for item in known}:
-            raise ValidationError(f"невідомий підклас {subclass_key!r} для класу {class_key!r}")
+            return subclass_key
+        return resolve_subclass_key(subclass_key, known, label=class_key)
 
     # ------------------------------------------------------------------
     # створення персонажа
@@ -321,6 +321,9 @@ def _items(values: Any) -> tuple[InventoryItem, ...]:
                     dex_cap=record.get("dex_cap"),
                     notes=record.get("notes") or None,
                     damage=record.get("damage") or None,
+                    pact_weapon=bool(record.get("pact_weapon")),
+                    hex_weapon=bool(record.get("hex_weapon")),
+                    kensei_weapon=bool(record.get("kensei_weapon")),
                 )
             )
         except (KeyError, ValueError, TypeError) as exc:

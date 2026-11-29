@@ -235,7 +235,20 @@ def character_brief(character: Character) -> dict[str, Any]:
             if species is not None
             else None
         ),
-        "background": ({"key": background.key, "name_en": background.name_en} if background is not None else None),
+        "background": (
+            {
+                "key": background.key,
+                "name_en": background.name_en,
+                # Власна передісторія: її назва від гравця («Шукач скарбів»).
+                **(
+                    {"custom_name": character.custom_background["name"]}
+                    if character.custom_background and character.custom_background.get("name")
+                    else {}
+                ),
+            }
+            if background is not None
+            else None
+        ),
         "classes": [
             {
                 "key": entry.class_key,
