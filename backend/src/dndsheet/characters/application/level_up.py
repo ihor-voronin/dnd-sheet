@@ -39,6 +39,7 @@ from dndsheet.characters.domain.services.level_up import (
     SlotRow,
 )
 from dndsheet.characters.domain.spells import KnownSpell
+from dndsheet.characters.domain.subclass_key import resolve_subclass_key
 from dndsheet.shared.errors import ConflictError, NotFoundError, ValidationError
 from dndsheet.shared.kernel import Ability
 from dndsheet.shared.rules import MULTICLASS_SKILLS
@@ -272,8 +273,8 @@ class LevelUpService:
             raise ValidationError(f"підклас {plan.subclass_title!r} обирається з {plan.subclass_level} рівня")
         if self.subclasses is not None:
             known = self.subclasses.subclass_keys(plan.class_key)
-            if known is not None and key.casefold() not in {item.casefold() for item in known}:
-                raise ValidationError(f"невідомий підклас {key!r}")
+            if known is not None:
+                key = resolve_subclass_key(key, known, label=plan.class_key)
         return key
 
     def _asi_choice(self, plan: LevelPlan, payload: Mapping[str, Any]) -> tuple[dict[Ability, int], str | None]:

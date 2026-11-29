@@ -30,8 +30,9 @@ CLASSES: tuple[str, ...] = (
     "wizard",
 )
 
+#: Назви класів — ті самі, що на листі (`frontend/.../uk.ts`), лише з малої літери.
 CLASS_UK: dict[str, str] = {
-    "artificer": "винахідник",
+    "artificer": "артифіцер",
     "barbarian": "варвар",
     "bard": "бард",
     "cleric": "жрець",
@@ -40,10 +41,10 @@ CLASS_UK: dict[str, str] = {
     "monk": "монах",
     "paladin": "паладин",
     "ranger": "слідопит",
-    "rogue": "пройдисвіт",
+    "rogue": "плут",
     "sorcerer": "чародій",
-    "warlock": "чорнокнижник",
-    "wizard": "чарівник",
+    "warlock": "чаклун",
+    "wizard": "маг",
 }
 
 #: Стать персонажа: `female`, `male` або не вказано (None).

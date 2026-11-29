@@ -376,4 +376,4 @@ def test_credits_page_names_every_author(client: TestClient) -> None:
     assert "CC BY 3.0" in html or "Attribution 3.0" in html
     assert "Lorc" in html and "Delapouite" in html
     assert "game-icons.net/1x1/lorc/lyre.html" in html
-    assert "клас: чарівник" in html
+    assert "клас: маг" in html

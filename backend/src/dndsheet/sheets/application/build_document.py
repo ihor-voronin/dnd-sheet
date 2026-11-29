@@ -214,9 +214,10 @@ def _identity_fields(
         fields["identity.species"] = _text("identity.species", name, LocalizedText(uk="Вид", en="Species"))
     background = character.background
     if background is not None:
+        custom = (character.custom_background or {}).get("name")
         fields["identity.background"] = _text(
             "identity.background",
-            _n(background.name_en),
+            str(custom) if custom else _n(background.name_en),
             LocalizedText(uk="Передісторія", en="Background"),
         )
     if character.alignment:

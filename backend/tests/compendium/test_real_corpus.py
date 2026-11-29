@@ -73,9 +73,22 @@ def test_wizard_spell_list_is_complete(service: CompendiumService) -> None:
     assert result.source == "spell-lists"
     assert len(result.spells) >= 200
     cantrips = [entry for entry in result.spells if entry.spell_level == 0]
-    assert len(cantrips) == 16
+    # 16 з PHB, 9 з XGtE і 5 з розширеного списку TCoE.
+    assert len(cantrips) == 30
     names = {entry.name_en for entry in result.spells}
     assert {"Fireball", "Shield", "Magic Missile"} <= names
+    assert {"Toll the Dead", "Booming Blade", "Mind Sliver"} <= names
+
+
+def test_warlock_list_has_xgte_and_tcoe_spells(service: CompendiumService) -> None:
+    names = {entry.name_en for entry in service.class_spells("Warlock").spells}
+    assert {"Eldritch Blast", "Hex", "Booming Blade", "Toll the Dead", "Shadow of Moil"} <= names
+
+
+def test_artificer_has_a_spell_list(service: CompendiumService) -> None:
+    result = service.class_spells("Artificer")
+    assert result.source == "spell-lists"
+    assert {"Cure Wounds", "Booming Blade"} <= {entry.name_en for entry in result.spells}
 
 
 def test_known_spell_resolves_to_phb(service: CompendiumService) -> None:

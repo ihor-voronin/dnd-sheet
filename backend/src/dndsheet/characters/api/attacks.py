@@ -241,8 +241,12 @@ def _weapon_row(
     view = _class_notes(view, rules, ranged=ranged, finesse="finesse" in properties)
     if computed.armor_untrained:
         view = _note(view, "завада: броня без володіння")
-    return {
-        "name_en": view.name_en,
+    # Своя назва предмета («Меч угоди») — на рядку, книжна зброя під нею — окремо;
+    # та сама назва іншим регістром («dagger») — як у книзі.
+    own = item.name_en.strip()
+    label = own if own and own.casefold() != view.name_en.casefold() else view.name_en
+    row: dict[str, Any] = {
+        "name_en": label,
         "attack_bonus": view.attack_bonus,
         "damage": view.damage,
         "range": _range_label(profile),
@@ -251,6 +255,9 @@ def _weapon_row(
         "equipped": item.equipped,
         "kind": "weapon",
     }
+    if label.casefold() != profile.name_en.casefold():
+        row["base_name_en"] = profile.name_en
+    return row
 
 
 def _unarmed_rows(character: Character, computed: ComputedSheet, rules: _AttackRules) -> list[dict[str, Any]]:
@@ -340,7 +347,8 @@ def _shillelagh_rows(
             ability = casting
     rows = []
     for item in character.inventory.items:
-        folded = item.name_en.casefold()
+        # Перейменована палиця («Посох діда») лишається палицею за записом довідника.
+        folded = f"{item.name_en} {_slug(item.entry_id)}".casefold()
         if item.kind is not ItemKind.WEAPON or "greatclub" in folded:
             continue
         if "club" not in folded and "quarterstaff" not in folded:
@@ -470,8 +478,10 @@ def _profile(
     cache: dict[str, WeaponProfile | None],
 ) -> WeaponProfile | None:
     key = item.name_en.strip().casefold()
-    if key in cache:
-        return cache[key]
+    # Той самий запис довідника — той самий профіль; назва предмета може бути своя.
+    cache_key = f"entry:{item.entry_id}" if item.entry_id else key
+    if cache_key in cache:
+        return cache[cache_key]
     entry = None
     if item.entry_id:
         try:
@@ -496,5 +506,5 @@ def _profile(
                 properties=str(data.get("properties") or ""),
                 group=str(data.get("group") or ""),
             )
-    cache[key] = profile
+    cache[cache_key] = profile
     return profile

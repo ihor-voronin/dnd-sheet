@@ -576,7 +576,7 @@ export type CharacterRosterEntry = {
   total_level: number;
   alignment?: string | null;
   species: { key: string; name_en: string; subspecies?: string | null } | null;
-  background: { key: string; name_en: string } | null;
+  background: { key: string; name_en: string; custom_name?: string } | null;
   classes: {
     key: string;
     name_en: string;

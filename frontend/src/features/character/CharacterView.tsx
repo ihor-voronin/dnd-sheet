@@ -502,7 +502,7 @@ export function CharacterView({
     : "клас не вказано";
   const originText = [
     character.alignment ? (ALIGNMENT_LABELS[character.alignment] ?? character.alignment) : "",
-    character.background ? termLabel(character.background.name_en) : "",
+    character.background ? (character.background.custom_name ?? termLabel(character.background.name_en)) : "",
     "правила 2014",
   ]
     .filter(Boolean)
