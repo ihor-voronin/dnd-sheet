@@ -11,10 +11,7 @@ describe("App shell", () => {
     expect(await screen.findByRole("heading", { name: "Мої персонажі" })).toBeInTheDocument();
     await screen.findAllByRole("link", { name: /рівень|рівня/i });
     await user.click(screen.getByRole("button", { name: "Мої персонажі" }));
-    await user.click(screen.getByRole("button", { name: /Світла тема/ }));
-    expect(document.documentElement.dataset.theme).toBe("day");
-    await user.click(screen.getByRole("button", { name: /Темна тема/ }));
-    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(screen.queryByRole("button", { name: /Світла тема/ })).not.toBeInTheDocument();
   });
 
   it("asks a guest to sign in before opening a character", async () => {
