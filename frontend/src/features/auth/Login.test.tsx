@@ -169,6 +169,20 @@ describe("sign-in through id.voronin.app", () => {
     await renderApp("#/");
     expect(await screen.findByRole("button", { name: "Вийти" })).toBeInTheDocument();
     expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    // Імʼя вгорі — посилання на сторінку акаунта id (способи входу, обʼєднання).
+    expect(screen.getByRole("link", { name: "Ігор" })).toHaveAttribute("href", "https://id.voronin.app/account");
+  });
+
+  it("shows the name as plain text while the server says telegram", async () => {
+    override("GET", "/api/v1/auth/me", {
+      status: 200,
+      body: { user: { id: "u1", name: "Ігор", username: null, photo_url: null, telegram: true } },
+    });
+    override("GET", "/api/v1/auth/config", config({ login: "telegram" }));
+    override("GET", "/api/v1/characters", { status: 200, body: { items: [] } });
+    await renderApp("#/");
+    expect(await screen.findByRole("button", { name: "Вийти" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ігор" })).not.toBeInTheDocument();
   });
 
   it("signs out of id.voronin.app too", async () => {
