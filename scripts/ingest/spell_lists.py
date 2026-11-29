@@ -4,9 +4,12 @@
 доступні волшебнику з 1 рівня» з самих записів не видно. У книзі ж є окрема
 сторінка зі списками по класах і рівнях — з неї й беремо.
 
-Сторінка (mirror dndbeyond) має стабільну структуру: `h2` = «Bard Spells»,
-`h4` = «Cantrips (0 Level)» / «1st Level», далі `<p><a>Назва</a></p>`. Тому
-розбір — це один прохід по заголовках, без HTML-парсера й без залежностей.
+Сторінки (mirror dndbeyond) бувають трьох видів, але будова в них одна:
+заголовок класу («Bard Spells», «Additional Warlock Spells»), заголовок рівня
+(`h4`, `<p><strong>1st Level</strong></p>` або `p.List-Heading`), далі абзаци
+з посиланням на закляття. PHB — `__spells.html` з `h2`/`h4`; XGtE — той самий
+файл з `h3` і `List-Heading`; TCoE — розширені списки на сторінках класів.
+Тому розбір — це один прохід по токенах, без HTML-парсера й без залежностей.
 
 Запуск:
     python -m scripts.ingest.spell_lists --write     # записати індекс
@@ -31,8 +34,15 @@ CONTENT = ROOT / "content"
 RAW = CONTENT / "raw"
 TARGET = CONTENT / "index" / "spell-lists.json"
 
-_HEADING_RE = re.compile(r"<h(?P<level>[24])\b[^>]*>(?P<inner>.*?)</h(?P=level)>", re.S)
-_ANCHOR_RE = re.compile(r"<p\b[^>]*>\s*<a\b[^>]*>(?P<text>.*?)</a>\s*</p>", re.S)
+_HEADING_RE = re.compile(r"<h(?P<level>[234])\b[^>]*>(?P<inner>.*?)</h(?P=level)>", re.S)
+# Абзац-заголовок рівня: `<p><strong>1st Level</strong></p>` (TCoE, XGtE).
+_LEVEL_PARA_RE = re.compile(r"<p\b[^>]*>\s*<strong>(?P<inner>[^<]*?level[^<]*?)</strong>\s*</p>", re.S | re.I)
+# Абзац-закляття: посилання на початку абзацу, можливо в `<em>`/`<span>`.
+_ANCHOR_RE = re.compile(r"<p\b[^>]*>\s*(?:<(?:em|span|i)\b[^>]*>\s*)*<a\b[^>]*>(?P<text>.*?)</a>", re.S)
+#: Класи, чиї списки шукаємо; інші заголовки на «Spells» (розділи книги) — не список.
+CLASSES = ("Artificer", "Bard", "Cleric", "Druid", "Paladin", "Ranger", "Sorcerer", "Warlock", "Wizard")
+#: Сторінки класів у TCoE: «Additional <Class> Spells» розширює список PHB.
+TCOE_CLASS_PAGES = tuple(f"sources__tcoe__{name.lower()}.html" for name in CLASSES)
 _TAG_RE = re.compile(r"<[^>]+>")
 _LEVEL_RE = re.compile(r"(?P<ordinal>cantrip|\d+)(?:st|nd|rd|th)?\s*(?:-\s*)?level", re.IGNORECASE)
 _ORDINALS = {"0": 0, "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9}
@@ -66,20 +76,29 @@ def parse_page(book: str, path: Path) -> ExtractResult:
     # Заголовки й абзаци-посилання в порядку появи: один прохід, без вкладених циклів.
     tokens: list[tuple[int, str, str]] = []
     for match in _HEADING_RE.finditer(page):
-        tokens.append((match.start(), f"h{match.group('level')}", match.group("inner")))
+        level = match.group("level")
+        tokens.append((match.start(), "h4" if level == "4" else "class", match.group("inner")))
+    for match in _LEVEL_PARA_RE.finditer(page):
+        tokens.append((match.start(), "h4", match.group("inner")))
     for match in _ANCHOR_RE.finditer(page):
         tokens.append((match.start(), "link", match.group("text")))
     tokens.sort(key=lambda item: item[0])
 
     for _, kind, payload in tokens:
-        if kind == "h2":
+        if kind == "class":
             title = clean(payload)
             current_class = _class_from_heading(title)
             current_level = None
             anchors = []
             continue
         if kind == "h4":
-            current_level = _level_from_heading(clean(payload))
+            title = clean(payload)
+            # «Artificer Spell List» (TCoE) — заголовок класу того ж рівня, що й рівні.
+            named = _class_from_heading(title) if title.lower().endswith(" spell list") else None
+            if named:
+                current_class, current_level, anchors = named, None, []
+                continue
+            current_level = _level_from_heading(title)
             continue
         if kind == "link":
             if current_class is None or current_level is None:
@@ -104,11 +123,15 @@ def parse_page(book: str, path: Path) -> ExtractResult:
 
 
 def _class_from_heading(title: str) -> str | None:
-    """«Bard Spells» → `Bard`; заголовок без «Spells» — не список класу."""
-    if not title.lower().endswith(" spells"):
+    """«Bard Spells» / «Additional Warlock Spells» / «Artificer Spell List» → клас; інше — не список."""
+    lowered = title.lower()
+    suffix = next((tail for tail in (" spells", " spell list") if lowered.endswith(tail)), None)
+    if suffix is None:
         return None
-    name = title[: -len(" spells")].strip()
-    return name or None
+    name = title[: -len(suffix)].strip()
+    if name.lower().startswith("additional "):
+        name = name[len("additional ") :].strip()
+    return next((known for known in CLASSES if known.casefold() == name.casefold()), None)
 
 
 def _level_from_heading(title: str) -> int | None:
@@ -131,6 +154,8 @@ def discover_pages() -> list[tuple[str, Path]]:
     for book_dir in sorted(path for path in RAW.iterdir() if path.is_dir()):
         for file in sorted(book_dir.glob("*__spells.html")):
             pages.append((book_dir.name, file))
+        if book_dir.name == "tcoe":
+            pages.extend(("tcoe", book_dir / name) for name in TCOE_CLASS_PAGES if (book_dir / name).is_file())
     return pages
 
 
@@ -147,20 +172,23 @@ def build_index() -> dict:
         result = parse_page(book, path)
         if not result.lists:
             # Сторінка із закляттями, але без класових списків — це не помилка.
-            skipped.append(book)
+            if book not in skipped:
+                skipped.append(book)
             continue
         problems.extend(f"{book}: {message}" for message in result.problems)
-        sources[book] = result.page
-        lists[book] = {
-            class_name: {str(level): names for level, names in per_level.items()}
-            for class_name, per_level in result.lists.items()
-        }
+        sources[book] = ", ".join(filter(None, [sources.get(book), result.page]))
+        per_book = lists.setdefault(book, {})
+        for class_name, per_level in result.lists.items():
+            bucket = per_book.setdefault(class_name, {})
+            for level, names in sorted(per_level.items()):
+                current = bucket.setdefault(str(level), [])
+                current.extend(name for name in names if name not in current)
 
     return {
         "schema": SCHEMA,
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "sources": sources,
-        "skipped": skipped,
+        "skipped": [book for book in skipped if book not in lists],
         "problems": problems,
         "lists": lists,
         "stats": {
@@ -193,14 +221,14 @@ def report(payload: dict) -> None:
         counts = ", ".join(f"{name} {count}" for name, count in per_class.items())
         print(f"  {book}: {counts}")
 
-    known = load_corpus_spells()
+    # Розширені списки TCoE згадують і закляття PHB, тож звіряємо з усім корпусом.
+    corpus_names = {name.replace("’", "'") for names in load_corpus_spells().values() for name in names}
     unknown: list[str] = []
     for book, per_class in payload["lists"].items():
-        corpus_names = known.get(book, set())
         for class_name, per_level in per_class.items():
             for names in per_level.values():
                 for name in names:
-                    if corpus_names and name.casefold() not in corpus_names:
+                    if corpus_names and name.casefold().replace("’", "'") not in corpus_names:
                         unknown.append(f"{book}/{class_name}: {name}")
     if unknown:
         print(f"немає в корпусі ({len(unknown)}):")

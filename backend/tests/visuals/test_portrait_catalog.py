@@ -31,8 +31,8 @@ def test_ids_are_stable() -> None:
 
 
 def test_label_describes_the_portrait() -> None:
-    assert catalog.portrait("elf-f-wizard-2").label == "Портрет: ельф, жіночий, чарівник (2)"
-    assert catalog.portrait("kenku-x-rogue-1").label == "Портрет: кенку, пройдисвіт"
+    assert catalog.portrait("elf-f-wizard-2").label == "Портрет: ельф, жіночий, маг (2)"
+    assert catalog.portrait("kenku-x-rogue-1").label == "Портрет: кенку, плут"
     assert catalog.portrait("human-m-cleric-1").as_dict()["class"] == "cleric"
 
 

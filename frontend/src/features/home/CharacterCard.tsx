@@ -26,7 +26,11 @@ function hpState(current: number, maximum: number): "fine" | "bloodied" | "down"
 export function CharacterCard({ entry }: { entry: CharacterRosterEntry }) {
   const speciesKey = entry.species?.subspecies ?? entry.species?.name_en;
   const [speciesUk, speciesEn] = speciesKey ? splitLabel(speciesLabel(speciesKey)) : ["вид не вказано", null];
-  const [backgroundUk] = entry.background ? splitLabel(termLabel(entry.background.name_en)) : [""];
+  const [backgroundUk] = entry.background
+    ? entry.background.custom_name
+      ? [entry.background.custom_name]
+      : splitLabel(termLabel(entry.background.name_en))
+    : [""];
   const hp = entry.hit_points;
   const state = hp ? hpState(hp.current, hp.maximum) : "fine";
   const share = hp && hp.maximum > 0 ? Math.max(0, Math.min(1, hp.current / hp.maximum)) : 0;

@@ -88,8 +88,8 @@ describe("portrait on the sheet", () => {
         { key: "kenku", label: "кенку" },
       ],
       classes: [
-        { key: "wizard", label: "чарівник" },
-        { key: "rogue", label: "пройдисвіт" },
+        { key: "wizard", label: "маг" },
+        { key: "rogue", label: "плут" },
       ],
       items: [
         ...Array.from({ length: 60 }, (_, n) => [`elf-f-wizard-${n}`, "elf", "f", "wizard"]),
@@ -105,15 +105,15 @@ describe("portrait on the sheet", () => {
     const panel = await screen.findByRole("region", { name: /Портрет/ });
     await user.click(within(panel).getByRole("button", { name: "Усі портрети" }));
     expect(await within(panel).findByText(/знайдено 62/)).toBeInTheDocument();
-    expect(within(panel).getAllByRole("button", { name: /Портрет: ельф, жіночий, чарівник/ })).toHaveLength(48);
+    expect(within(panel).getAllByRole("button", { name: /Портрет: ельф, жіночий, маг/ })).toHaveLength(48);
 
     await user.click(within(panel).getByRole("button", { name: "Показати ще 14" }));
-    expect(within(panel).getByRole("button", { name: "Портрет: кенку, пройдисвіт" })).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Портрет: кенку, плут" })).toBeInTheDocument();
 
     await user.selectOptions(within(panel).getByRole("combobox", { name: "Клас" }), "rogue");
     expect(within(panel).getByText(/знайдено 2/)).toBeInTheDocument();
     await user.selectOptions(within(panel).getByRole("combobox", { name: "Стать" }), "m");
-    expect(within(panel).getByRole("button", { name: "Портрет: ельф, чоловічий, пройдисвіт (2)" })).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Портрет: ельф, чоловічий, плут (2)" })).toBeInTheDocument();
     await user.selectOptions(within(panel).getByRole("combobox", { name: "Вид" }), "kenku");
     expect(within(panel).getByText(/знайдено 0/)).toBeInTheDocument();
   });

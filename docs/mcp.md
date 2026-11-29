@@ -48,6 +48,19 @@ them as the player says, the sheet marks them «власне» and computes noth
 sheet summary lists them (`custom_features`, and `custom: true` on spells) with their text
 cut to 200 characters.
 
+Answers are kept small for clients that cut long tool output:
+
+- the text of every tool result is compact JSON;
+- a creation step lists its options briefly (key, name, a little mechanics), and once a
+  species, class or background is picked, `options.selected` carries its full mechanics. Book
+  texts come from `get_compendium_entry`.
+
+Item ids go further than on the site: an item added with just an `entry_id` (in
+`manage_inventory` or the equipment step) gets its kind, weight and armor AC from the book,
+as in the SPA. Its `name_en` may be the item's own name («Меч угоди») while `entry_id` points
+at the book weapon; attacks then show that name, with the book weapon as `base_name_en`.
+A subclass may be given as its id (`xgte/subclass/the-hexblade`) or briefly (`the-hexblade`).
+
 Also a resource, `character://<id>` (the sheet as Markdown), and three prompts: a character
 from an idea, level-up advice, applying a session recap to the sheet.
 

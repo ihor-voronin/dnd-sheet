@@ -72,7 +72,7 @@ def test_catalog_lists_every_portrait(client: TestClient) -> None:
     assert body["base"] == f"/assets/avatars/{avatars.VERSION}/"
     assert body["total"] == len(body["items"]) >= 1000
     assert ["elf-f-wizard-1", "elf", "f", "wizard"] in body["items"]
-    assert {"key": "wizard", "label": "чарівник"} in body["classes"]
+    assert {"key": "wizard", "label": "маг"} in body["classes"]
     assert {group["key"] for group in body["groups"]} >= {"human", "dragonborn", "tabaxi"}
 
 

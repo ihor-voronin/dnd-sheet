@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 #: Поля з прозою книг: у відповіді лишається початок.
@@ -28,6 +29,13 @@ def compact(value: Any, limit: int = TEXT_LIMIT) -> Any:  # noqa: ANN401 — д�
     return value
 
 
+def _background(background: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Передісторія: власна — під своєю назвою, а не «Custom Background»."""
+    if not background:
+        return background
+    return {"key": background.get("key"), "name": background.get("custom_name") or background.get("name_en")}
+
+
 def summary(sheet: dict[str, Any]) -> dict[str, Any]:
     """Короткий лист: усе, що потрібно за столом, без текстів книг."""
     character = sheet.get("character") or {}
@@ -45,7 +53,7 @@ def summary(sheet: dict[str, Any]) -> dict[str, Any]:
         "gender": character.get("gender"),
         "portrait": (character.get("portrait") or {}).get("id"),
         "species": character.get("species"),
-        "background": character.get("background"),
+        "background": _background(character.get("background")),
         "classes": [
             {
                 "key": entry.get("key"),
@@ -77,7 +85,12 @@ def summary(sheet: dict[str, Any]) -> dict[str, Any]:
             if item.get("proficient")
         },
         "attacks": [
-            {"name": item.get("name_en"), "bonus": item.get("attack_bonus"), "damage": item.get("damage")}
+            {
+                "name": item.get("name_en"),
+                **({"weapon": item["base_name_en"]} if item.get("base_name_en") else {}),
+                "bonus": item.get("attack_bonus"),
+                "damage": item.get("damage"),
+            }
             for item in sheet.get("attacks") or []
         ],
         "spellcasting": [
@@ -140,6 +153,9 @@ def summary(sheet: dict[str, Any]) -> dict[str, Any]:
                 "quantity": item.get("quantity"),
                 "equipped": item.get("equipped"),
                 "attuned": item.get("attuned"),
+                # Звʼязки зброї й нотатка гравця — інакше їх не видно і не перевірити.
+                **{flag: True for flag in ("pact_weapon", "hex_weapon", "kensei_weapon") if item.get(flag)},
+                **({"notes": compact(item["notes"])} if item.get("notes") else {}),
             }
             for index, item in enumerate(inventory.get("items") or [])
         ],
@@ -157,3 +173,264 @@ def summary(sheet: dict[str, Any]) -> dict[str, Any]:
         ],
         "warnings": sheet.get("warnings") or [],
     }
+
+
+# --- кроки візарда -----------------------------------------------------------
+
+#: Проза книг і оформлення: у кроці візарда моделі потрібні ключі й механіка, а
+#: тексти — через `get_compendium_entry`.
+_PROSE = frozenset(
+    {
+        "description",
+        "description_uk",
+        "traits",
+        "feature_texts",
+        "features",
+        "feature_text",
+        "feature_text_uk",
+        "text",
+        "text_uk",
+        "text_lang",
+        "text_from",
+        "url",
+        "emblem",
+        "portrait",
+        "page",
+        "license",
+        "status",
+        "translated",
+        "edition",
+        "display_name",
+        "at_higher_levels",
+    }
+)
+#: Дані запису довідника, які варто бачити у списку (закляття, предмет).
+_ENTRY_DATA = ("level", "school", "casting_time", "range", "concentration", "ritual", "item_type", "weight")
+
+
+def _entry_brief(entry: dict[str, Any]) -> dict[str, Any]:
+    """Запис довідника у списку варіантів: id, назви, кілька полів механіки."""
+    data = entry.get("data") or {}
+    brief = {key: entry.get(key) for key in ("id", "name_en", "name_uk")}
+    brief.update({key: data[key] for key in _ENTRY_DATA if data.get(key) not in (None, "", False)})
+    return {key: value for key, value in brief.items() if value not in (None, "")}
+
+
+def slim(value: Any) -> Any:  # noqa: ANN401 — довільний JSON
+    """Без прози й порожніх полів; записи довідника — коротко (`_entry_brief`)."""
+    if isinstance(value, dict):
+        if "id" in value and "category" in value and "source_id" in value:
+            return _entry_brief(value)
+        return {
+            key: slim(item)
+            for key, item in value.items()
+            if key not in _PROSE and item is not None and item not in ("", [], {})
+        }
+    if isinstance(value, list):
+        return [slim(item) for item in value]
+    return value
+
+
+def _named(item: dict[str, Any], *extra: str) -> dict[str, Any]:
+    """Ключ, назва (якщо не повторює ключ), джерело й ненульова механіка."""
+    keys = ("key", "name_en", "name_uk", "source_id", *extra)
+    shaped = {key: item[key] for key in keys if item.get(key) not in (None, "", [], {}, 0, False)}
+    if str(shaped.get("name_en", "")).casefold() == str(shaped.get("key", "")).casefold():
+        shaped.pop("name_en", None)
+    return shaped
+
+
+def _species_options(options: dict[str, Any], answers: dict[str, Any]) -> dict[str, Any]:
+    species = options.get("species") or []
+    chosen = answers.get("species_key")
+    shaped: dict[str, Any] = {
+        "species": [
+            {
+                **_named(item, "ability_bonuses", "ability_choice", "subspecies_required"),
+                **({"subspecies": [_named(sub) for sub in item["subspecies"]]} if item.get("subspecies") else {}),
+            }
+            for item in species
+        ],
+    }
+    selected = next((item for item in species if item.get("key") == chosen), None)
+    if selected is not None:
+        trait_names = [trait.get("name_en") for trait in selected.get("traits") or []]
+        shaped["selected"] = {**slim(selected), "traits": trait_names}
+        # Заговір на вибір (високий ельф) — лише тоді потрібен список заговорів класу.
+        sub = next(
+            (item for item in selected.get("subspecies") or [] if item.get("key") == answers.get("subspecies_key")),
+            None,
+        )
+        choice = (sub or {}).get("cantrip_choice") or selected.get("cantrip_choice")
+        if choice and options.get("class_cantrips"):
+            shaped["class_cantrips"] = slim(options["class_cantrips"])
+        # Риса виду (варіантна людина): які характеристики вона може підняти.
+        if chosen in (options.get("species_with_feat") or []) and options.get("feat_abilities"):
+            shaped["feat_abilities"] = options["feat_abilities"]
+    if options.get("species_with_feat"):
+        shaped["species_with_feat"] = options["species_with_feat"]
+    if options.get("hint"):
+        shaped["hint"] = options["hint"]
+    return shaped
+
+
+def _class_options(options: dict[str, Any], answers: dict[str, Any]) -> dict[str, Any]:
+    classes = options.get("classes") or []
+    chosen = answers.get("class_key")
+
+    def subclass(item: dict[str, Any]) -> dict[str, Any] | None:
+        block = item.get("subclass") or {}
+        if not block:
+            return None
+        return {
+            "title": block.get("title"),
+            "level": block.get("level"),
+            # Ключ підкласу — id з довідника; коротке «the-hexblade» сайт теж прийме.
+            "options": [
+                {key: option.get(key) for key in ("id", "name_en", "name_uk") if option.get(key)}
+                for option in block.get("options") or []
+            ],
+        }
+
+    shaped: dict[str, Any] = {
+        "classes": [
+            {
+                **_named(item, "hit_die", "saving_throws", "skill_limit", "skill_options"),
+                **(
+                    {"spellcasting": (item.get("spellcasting") or {}).get("ability")}
+                    if item.get("spellcasting")
+                    else {}
+                ),
+                **({"subclass": block} if (block := subclass(item)) else {}),
+            }
+            for item in classes
+        ]
+    }
+    selected = next((item for item in classes if item.get("key") == chosen), None)
+    if selected is not None:
+        details = slim({key: value for key, value in selected.items() if key != "subclass"})
+        details["feature_names"] = [feature.get("name_en") for feature in selected.get("feature_texts") or []]
+        shaped["selected"] = details
+    if options.get("hint"):
+        shaped["hint"] = options["hint"]
+    return shaped
+
+
+def _background_options(options: dict[str, Any], answers: dict[str, Any]) -> dict[str, Any]:
+    backgrounds = options.get("backgrounds") or []
+    chosen = answers.get("background_key")
+    shaped: dict[str, Any] = {
+        "backgrounds": [
+            _named(
+                item, "skill_proficiencies", "skill_any", "tool_proficiencies", "tools_any", "languages_any_standard"
+            )
+            for item in backgrounds
+        ]
+    }
+    selected = next((item for item in backgrounds if item.get("key") == chosen), None)
+    if selected is not None:
+        shaped["selected"] = slim(selected)
+    for key in ("alignments", "class_skills", "species_skills"):
+        if options.get(key):
+            shaped[key] = options[key]
+    return shaped
+
+
+_STEP_OPTIONS = {"species": _species_options, "class": _class_options, "background": _background_options}
+
+
+def step_options(step: str, options: dict[str, Any] | None, answers: dict[str, Any] | None) -> dict[str, Any]:
+    """Варіанти кроку візарда: короткий список з ключами й механіка обраного (`selected`).
+
+    Повні варіанти — сотні КБ (риси видів, тексти вмінь класів), а клієнт MCP
+    обрізає відповідь задовго до того. Тексти — `get_compendium_entry`.
+    """
+    options = options or {}
+    shaper = _STEP_OPTIONS.get(step)
+    shaped = shaper(options, answers or {}) if shaper else slim(options)
+    return compact(shaped, 160)
+
+
+#: Службові поля запису довідника, без яких модель обійдеться.
+_ENTRY_NOISE = frozenset({"url", "license", "status", "translated", "edition", "display_name", "page"})
+
+
+def search_results(page: dict[str, Any]) -> dict[str, Any]:
+    """Результати пошуку: id, назви й непорожня механіка; без службових полів."""
+    items = []
+    for entry in page.get("items") or []:
+        shaped = {key: value for key, value in entry.items() if key not in _ENTRY_NOISE and value not in (None, "")}
+        data = {
+            key: value for key, value in (entry.get("data") or {}).items() if value not in (None, "", [], {}, False)
+        }
+        if data:
+            shaped["data"] = data
+        else:
+            shaped.pop("data", None)
+        items.append(shaped)
+    return compact({**{key: page.get(key) for key in ("total", "limit", "offset", "has_more")}, "items": items})
+
+
+# --- предмет із довідника ------------------------------------------------------
+
+#: Базовий КЗ броні PHB (те саме, що `ARMOR_BASE` у frontend/.../inventory.tsx).
+_ARMOR_BASE = {
+    "padded": 11,
+    "leather": 11,
+    "studded leather": 12,
+    "hide": 12,
+    "chain shirt": 13,
+    "scale mail": 14,
+    "breastplate": 14,
+    "half plate": 15,
+    "ring mail": 14,
+    "chain mail": 16,
+    "splint": 17,
+    "plate": 18,
+}
+_ARMOR_DEX_CAP = {"Light Armor": None, "Medium Armor": 2, "Heavy Armor": 0}
+
+
+def weight_lb(raw: Any) -> float:  # noqa: ANN401
+    """Вага з довідника: «3 lb.», «1 ½ lb.», «1/4 lb.», «5 lb. (full)» → фунти."""
+    text = str(raw or "").replace("½", " 1/2").replace("¼", " 1/4").replace("¾", " 3/4")
+    total = 0.0
+    parts = re.findall(r"\d+(?:\.\d+)?\s*/\s*\d+|\d+(?:\.\d+)?", text.split("lb")[0])
+    for part in parts:
+        if "/" in part:
+            numerator, denominator = (float(value) for value in part.split("/"))
+            total += numerator / denominator if denominator else 0
+        else:
+            total += float(part)
+    return round(total, 3)
+
+
+def item_from_entry(item: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
+    """Дописати предмету тип, вагу й броню з запису довідника — лише те, чого немає.
+
+    Те саме робить SPA (`draftFromEntry`): без цього предмет із MCP мав би вагу 0,
+    а броня — помилку «без базового КЗ».
+    """
+    data = entry.get("data") or {}
+    item_type = str(data.get("item_type") or "gear").casefold()
+    group = str(data.get("group") or "")
+    name = str(entry.get("name_en") or item.get("name_en") or "")
+    if item_type == "shield" or group == "Shield" or (item_type == "armor" and "shield" in name.casefold()):
+        kind = "shield"
+    elif item_type in ("weapon", "armor", "tool"):
+        kind = item_type
+    else:
+        kind = "gear"
+    filled = dict(item)
+    filled.setdefault("name_en", name)
+    filled.setdefault("kind", kind)
+    if "weight_lb" not in filled and data.get("weight"):
+        filled["weight_lb"] = weight_lb(data["weight"])
+    if filled.get("kind") == "armor":
+        if filled.get("armor_base") is None:
+            filled["armor_base"] = _ARMOR_BASE.get(
+                name.strip().casefold(), 13 if group == "Medium Armor" else 16 if group == "Heavy Armor" else 11
+            )
+        if "dex_cap" not in filled:
+            filled["dex_cap"] = _ARMOR_DEX_CAP.get(group)
+    return filled
