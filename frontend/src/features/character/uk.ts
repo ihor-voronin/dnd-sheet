@@ -856,6 +856,13 @@ export function itemLabel(nameEn: string): string {
   return withEnglish(nameEn, ukItem(nameEn));
 }
 
+/** Атака власною назвою предмета: «Меч угоди (довгий меч)». */
+export function attackItemLabel(attack: { name_en: string; base_name_en?: string }): string {
+  if (!attack.base_name_en) return itemLabel(attack.name_en);
+  const base = ukItem(attack.base_name_en) ?? attack.base_name_en;
+  return `${itemLabel(attack.name_en)} (${base.toLocaleLowerCase("uk")})`;
+}
+
 export function termLabel(nameEn: string): string {
   return withEnglish(nameEn, ukTerm(nameEn));
 }

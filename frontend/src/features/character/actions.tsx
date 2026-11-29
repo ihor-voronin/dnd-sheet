@@ -16,6 +16,7 @@ import type { SheetFeatureResource, SheetSpell, SheetViewPayload } from "../wiza
 import { Counter, isPoolResource } from "./editing";
 import { RuleText } from "./panels";
 import {
+  attackItemLabel,
   componentsLabel,
   featureLabel,
   featureText,
@@ -44,7 +45,7 @@ function attackName(attack: SheetViewPayload["attacks"][number]): string {
   if (attack.kind === "unarmed") return withEnglish(attack.name_en, UNARMED_LABELS[attack.name_en]);
   const shillelagh = attack.name_en.match(/^(.*) \(Shillelagh\)$/);
   if (shillelagh) return `${itemLabel(shillelagh[1])} — Дубинка (Shillelagh)`;
-  return itemLabel(attack.name_en);
+  return attackItemLabel(attack);
 }
 
 const UNARMED_HINT =

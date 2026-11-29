@@ -22,7 +22,7 @@ from dndsheet.compendium.application.service import CompendiumService
 from dndsheet.compendium.domain.entry import Category
 from dndsheet.compendium.domain.query import EntryQuery
 from dndsheet.shared.errors import NotFoundError
-from dndsheet.shared.translations import SPELL_HEADER, spell_body, text_uk
+from dndsheet.shared.translations import SPELL_HEADER, entry_name_uk, spell_body, text_uk
 
 #: Кубик урону разом із типом: «1d6 acid», «2d8 + 3 fire».
 DAMAGE = re.compile(
@@ -90,6 +90,7 @@ def _meta_for(service: CompendiumService, spell: dict[str, Any]) -> dict[str, An
     save = SAVE.search(text)
     return {
         "book_name": entry.name_en,
+        "name_uk": entry.name_uk or entry_name_uk(entry.category.value, entry.name_en),
         "casting_time": _text(data.get("casting_time")),
         "range": _text(data.get("range")),
         "duration": _text(data.get("duration")),

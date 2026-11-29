@@ -10,6 +10,9 @@
 
 from __future__ import annotations
 
+import functools
+import json
+from collections.abc import Awaitable, Callable
 from typing import Annotated, Any, Literal
 
 from mcp.server import MCPServer
@@ -17,12 +20,12 @@ from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.auth.provider import OAuthAuthorizationServerProvider
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver.exceptions import ResourceError, ToolError
-from mcp.types import ToolAnnotations
+from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import Field
 from starlette.types import ASGIApp
 
 from dndsheet.assistant.inprocess import Reply, call, segment
-from dndsheet.assistant.shaping import compact, summary
+from dndsheet.assistant.shaping import compact, item_from_entry, search_results, step_options, summary
 from dndsheet.identity.api.router import LOCAL_USER
 from dndsheet.identity.domain.user import User
 
@@ -77,6 +80,18 @@ def build_server(
         auth_server_provider=provider,
     )
 
+    def tool(**options: Any) -> Callable[[Callable[..., Awaitable[Any]]], Any]:  # noqa: ANN401
+        """`server.tool`, але текст відповіді — компактний JSON (див. `_compact_result`)."""
+
+        def register(func: Callable[..., Awaitable[Any]]) -> Any:  # noqa: ANN401
+            @functools.wraps(func)
+            async def wrapper(*args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
+                return _compact_result(await func(*args, **kwargs))
+
+            return server.tool(**options)(wrapper)
+
+        return register
+
     def user() -> User:
         state = getattr(app, "state", None)
         if state is None or not state.auth_enabled:
@@ -91,6 +106,13 @@ def build_server(
         reply = await call(app, user(), method, path, body=body, query=query)
         return _checked(reply)
 
+    async def from_entry(item: dict[str, Any]) -> dict[str, Any]:
+        """Предмет з `entry_id`: тип, вага й броня — з довідника, як у SPA."""
+        entry_id = item.get("entry_id")
+        if not entry_id:
+            return item
+        return item_from_entry(item, await api("GET", f"/api/v1/compendium/entries/{entry_id}"))
+
     async def changed(method: str, path: str, body: dict[str, Any]) -> dict[str, Any]:
         result = await api(method, path, body=body)
         shaped = {"sheet": summary(result["sheet"]), "version": result.get("version")}
@@ -101,12 +123,12 @@ def build_server(
 
     # --- персонажі -------------------------------------------------------------
 
-    @server.tool(title="List my characters", annotations=READ_ONLY)
+    @tool(title="List my characters", annotations=READ_ONLY)
     async def list_characters() -> dict[str, Any]:
         """The player's characters (newest first) and the id of an unfinished creation draft, if any."""
         return await api("GET", _API)
 
-    @server.tool(title="Read a character sheet", annotations=READ_ONLY)
+    @tool(title="Read a character sheet", annotations=READ_ONLY)
     async def get_character(
         character_id: CharacterId,
         detail: Annotated[
@@ -119,7 +141,7 @@ def build_server(
         sheet = result["sheet"]
         return compact(sheet, 600) if detail == "full" else summary(sheet)
 
-    @server.tool(title="Update the sheet", annotations=IDEMPOTENT)
+    @tool(title="Update the sheet", annotations=IDEMPOTENT)
     async def update_character(
         character_id: CharacterId,
         version: Version,
@@ -140,7 +162,7 @@ def build_server(
         exhaustion, inspiration, notes, equipped items. Returns the recomputed sheet."""
         return await changed("PATCH", f"{_API}/{segment(character_id)}", {**changes, "version": version})
 
-    @server.tool(title="Choose a portrait", annotations=IDEMPOTENT)
+    @tool(title="Choose a portrait", annotations=IDEMPOTENT)
     async def set_avatar(
         character_id: CharacterId,
         avatar: Annotated[
@@ -188,18 +210,19 @@ def build_server(
 
     # --- створення -----------------------------------------------------------
 
-    @server.tool(title="Start creating a character", annotations=CHANGES)
+    @tool(title="Start creating a character", annotations=CHANGES)
     async def start_character() -> dict[str, Any]:
         """Open a new creation draft. Returns its id and the first step (species) with its options."""
         return _step(await api("POST", f"{_API}/wizard"))
 
-    @server.tool(title="Read a creation step", annotations=READ_ONLY)
+    @tool(title="Read a creation step", annotations=READ_ONLY)
     async def get_creation_step(draft_id: str, step: Step) -> dict[str, Any]:
-        """A wizard step: the allowed `options` (keys and names), current `answers`, and whether it
-        is locked (the previous step isn't done) or complete."""
+        """A wizard step: the allowed `options` (a short list of keys and names), current `answers`,
+        and whether it is locked (the previous step isn't done) or complete. Once a species, class or
+        background is chosen, `options.selected` holds its mechanics; book texts: get_compendium_entry."""
         return _step(await api("GET", f"{_API}/wizard/{segment(draft_id)}/steps/{step}"))
 
-    @server.tool(title="Answer a creation step", annotations=IDEMPOTENT)
+    @tool(title="Answer a creation step", annotations=IDEMPOTENT)
     async def set_creation_step(
         draft_id: str,
         step: Step,
@@ -208,10 +231,17 @@ def build_server(
             Field(
                 description=(
                     'species: {"name", "gender"?, "species_key", "subspecies_key", "ability_choices", "spell_choices"}; '
-                    'class: {"class_key", "subclass_key"}; '
+                    'class: {"class_key", "subclass_key" (an id from options, e.g. "xgte/subclass/the-hexblade"; '
+                    '"the-hexblade" works too)}; '
                     'abilities: {"method": "standard_array"|"point_buy"|"manual", "scores": {"str": 15, ...}}; '
-                    'background: {"background_key", "alignment", "picks": [{"kind", "value", "source"}]}; '
-                    'equipment: {"items": [...], "money": {"gp": 10}}; '
+                    'background: {"background_key", "alignment", "picks": [{"kind": "skill"|"tool"|"language", '
+                    '"value", "source": {"kind": "class"|"species"|"background", "key"}}] (every free choice of '
+                    'class, species and background; {"kind": "manual", "key": "manually-added"} for extras the '
+                    "table allows), "
+                    '"custom_background"? (with background_key "custom": {"name", "description"?, '
+                    '"feature_name"?, "feature_text"?})}; '
+                    'equipment: {"items": [{"name_en", "entry_id"?, "quantity"?, "equipped"?, "hex_weapon"?, ...}] '
+                    '(same item fields as manage_inventory add), "money": {"gp": 10}}; '
                     'spells: {"spells": [{"name_en", "level", "class_key", "entry_id"}]}. '
                     "Take keys from get_creation_step options."
                 )
@@ -219,9 +249,11 @@ def build_server(
         ],
     ) -> dict[str, Any]:
         """Save the answers of one wizard step; the site validates them against the rules."""
+        if step == "equipment" and isinstance(answers.get("items"), list):
+            answers = {**answers, "items": [await from_entry(dict(item)) for item in answers["items"]]}
         return _step(await api("PUT", f"{_API}/wizard/{segment(draft_id)}/steps/{step}", body=answers))
 
-    @server.tool(title="Finish creating a character", annotations=CHANGES)
+    @tool(title="Finish creating a character", annotations=CHANGES)
     async def finish_character(draft_id: str) -> dict[str, Any]:
         """Build the character from a complete draft and save it. Returns the new sheet."""
         result = await api("POST", f"{_API}/wizard/{segment(draft_id)}/finish")
@@ -229,7 +261,7 @@ def build_server(
 
     # --- гра ---------------------------------------------------------------
 
-    @server.tool(title="Manage inventory", annotations=DESTRUCTIVE)
+    @tool(title="Manage inventory", annotations=DESTRUCTIVE)
     async def manage_inventory(
         character_id: CharacterId,
         version: Version,
@@ -238,8 +270,12 @@ def build_server(
             dict[str, Any] | None,
             Field(
                 description=(
-                    'add: {"name_en", "kind": "weapon"|"armor"|"gear"|..., "quantity", "entry_id"?}; '
-                    "update: the fields to change (quantity, equipped, attuned, notes)"
+                    'add: {"name_en", "kind": "weapon"|"armor"|"shield"|"gear"|"tool"|"magic", "quantity", '
+                    '"entry_id"? (from search_compendium: kind, weight and armor AC are then filled from the book), '
+                    '"equipped"?, "notes"?, "pact_weapon"?/"hex_weapon"? (bool, a warlock bonded weapon)}. '
+                    'name_en may be the item\'s own name ("Pact sword") while entry_id points at the book weapon. '
+                    "update: the fields to change (quantity, equipped, attuned, notes, name_en, weight_lb, "
+                    "pact_weapon, hex_weapon, kensei_weapon)"
                 )
             ),
         ] = None,
@@ -248,14 +284,14 @@ def build_server(
         """Add, change or remove an inventory item. `remove` drops the item from the sheet."""
         base = f"{_API}/{segment(character_id)}/items"
         if action == "add":
-            return await changed("POST", base, {"item": item or {}, "version": version})
+            return await changed("POST", base, {"item": await from_entry(item or {}), "version": version})
         if index is None:
             raise ToolError("вкажіть index предмета")
         if action == "update":
             return await changed("PATCH", f"{base}/{index}", {"fields": item or {}, "version": version})
         return await changed("DELETE", f"{base}/{index}", {"version": version})
 
-    @server.tool(title="Manage spells", annotations=CHANGES)
+    @tool(title="Manage spells", annotations=CHANGES)
     async def manage_spells(
         character_id: CharacterId,
         version: Version,
@@ -298,7 +334,7 @@ def build_server(
             return await changed("PATCH", base, body)
         return await changed("POST" if action == "learn" else "DELETE", base, body)
 
-    @server.tool(title="Manage custom features", annotations=DESTRUCTIVE)
+    @tool(title="Manage custom features", annotations=DESTRUCTIVE)
     async def manage_custom_features(
         character_id: CharacterId,
         version: Version,
@@ -331,12 +367,12 @@ def build_server(
             )
         return await changed("DELETE", f"{base}/{segment(feature_id)}", {"version": version})
 
-    @server.tool(title="Rest", annotations=CHANGES)
+    @tool(title="Rest", annotations=CHANGES)
     async def rest(character_id: CharacterId, kind: Literal["short", "long"]) -> dict[str, Any]:
         """Take a short or long rest: the site restores what the rules restore and reports it."""
         return await changed("POST", f"{_API}/{segment(character_id)}/rest", {"kind": kind})
 
-    @server.tool(title="Spend a hit die", annotations=CHANGES)
+    @tool(title="Spend a hit die", annotations=CHANGES)
     async def spend_hit_dice(
         character_id: CharacterId,
         die: Annotated[int, Field(description="Die size: 6, 8, 10 or 12")],
@@ -345,7 +381,7 @@ def build_server(
         """Spend one hit die during a short rest; the site adds the Constitution modifier."""
         return await changed("POST", f"{_API}/{segment(character_id)}/hit-dice", {"die": die, "roll": roll})
 
-    @server.tool(title="Level-up options", annotations=READ_ONLY)
+    @tool(title="Level-up options", annotations=READ_ONLY)
     async def level_up_options(
         character_id: CharacterId,
         class_key: Annotated[
@@ -357,7 +393,7 @@ def build_server(
         plus which other classes could be added and why not."""
         return _level_up_plans(await api("GET", f"{_API}/{segment(character_id)}/level-up"), class_key)
 
-    @server.tool(title="Level up", annotations=CHANGES)
+    @tool(title="Level up", annotations=CHANGES)
     async def level_up(
         character_id: CharacterId,
         version: Version,
@@ -376,7 +412,7 @@ def build_server(
         """Take a level in a class with the choices that level needs."""
         return await changed("POST", f"{_API}/{segment(character_id)}/level-up", {**choices, "version": version})
 
-    @server.tool(title="Choose a class option", annotations=IDEMPOTENT)
+    @tool(title="Choose a class option", annotations=IDEMPOTENT)
     async def set_class_choice(
         character_id: CharacterId,
         version: Version,
@@ -392,7 +428,7 @@ def build_server(
             {"group": group, "values": values, "version": version},
         )
 
-    @server.tool(title="Choose expertise", annotations=IDEMPOTENT)
+    @tool(title="Choose expertise", annotations=IDEMPOTENT)
     async def set_expertise(
         character_id: CharacterId,
         version: Version,
@@ -403,7 +439,7 @@ def build_server(
             "POST", f"{_API}/{segment(character_id)}/expertise", {"expertise": skills, "version": version}
         )
 
-    @server.tool(title="Delete a character", annotations=DESTRUCTIVE)
+    @tool(title="Delete a character", annotations=DESTRUCTIVE)
     async def delete_character(
         character_id: CharacterId,
         name: Annotated[
@@ -430,7 +466,7 @@ def build_server(
 
     # --- посилання ---------------------------------------------------------
 
-    @server.tool(title="Share link", annotations=DESTRUCTIVE)
+    @tool(title="Share link", annotations=DESTRUCTIVE)
     async def share_link(
         character_id: CharacterId,
         action: Annotated[
@@ -443,7 +479,7 @@ def build_server(
         result = await api(method, f"{_API}/{segment(character_id)}/share")
         return {"url": public_url + result["path"] if result.get("path") else None}
 
-    @server.tool(title="PDF of the sheet", annotations=READ_ONLY)
+    @tool(title="PDF of the sheet", annotations=READ_ONLY)
     async def export_pdf(character_id: CharacterId) -> dict[str, Any]:
         """A download link for the sheet as PDF. The link works for 5 minutes."""
         await api("GET", f"{_API}/{segment(character_id)}/version")
@@ -454,7 +490,7 @@ def build_server(
 
     # --- довідник ----------------------------------------------------------
 
-    @server.tool(title="Search the compendium", annotations=READ_ONLY)
+    @tool(title="Search the compendium", annotations=READ_ONLY)
     async def search_compendium(
         query: Annotated[str, Field(description="Words of the name, English or Ukrainian")],
         category: Literal["class", "subclass", "species", "background", "feat", "optionalfeature", "spell", "item"]
@@ -465,9 +501,9 @@ def build_server(
         params: dict[str, Any] = {"q": query, "limit": limit}
         if category:
             params["category"] = category
-        return compact(await api("GET", "/api/v1/compendium/entries", query=params))
+        return search_results(await api("GET", "/api/v1/compendium/entries", query=params))
 
-    @server.tool(title="Read a compendium entry", annotations=READ_ONLY)
+    @tool(title="Read a compendium entry", annotations=READ_ONLY)
     async def get_compendium_entry(
         entry_id: Annotated[str, Field(description='e.g. "phb-2014/spell/fireball"')],
     ) -> dict[str, Any]:
@@ -555,6 +591,18 @@ def _level_up_plans(result: dict[str, Any], class_key: str | None) -> dict[str, 
     return shaped
 
 
+def _compact_result(result: Any) -> Any:  # noqa: ANN401
+    """Словник → той самий `structuredContent`, а текст — JSON без відступів.
+
+    SDK друкує текст з відступами в 2 пробіли: на варіантах кроку візарда це +40%
+    символів, а клієнти обрізають відповідь за довжиною тексту.
+    """
+    if not isinstance(result, dict):
+        return result
+    text = json.dumps(result, ensure_ascii=False, separators=(",", ":"), default=str)
+    return CallToolResult(content=[TextContent(type="text", text=text)], structured_content=result)
+
+
 def _step(result: dict[str, Any]) -> dict[str, Any]:
     draft = result.get("draft") or {}
     return {
@@ -564,7 +612,7 @@ def _step(result: dict[str, Any]) -> dict[str, Any]:
         "locked": result.get("locked"),
         "complete": result.get("complete"),
         "answers": result.get("answers"),
-        "options": compact(result.get("options"), 160),
+        "options": step_options(str(result.get("step") or ""), result.get("options"), result.get("answers")),
         "steps": draft.get("steps"),
         "errors": result.get("errors"),
     }
