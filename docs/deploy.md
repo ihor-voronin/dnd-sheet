@@ -180,7 +180,12 @@ docker exec pg pg_dump -U postgres -Fc dndsheet > /opt/pg/backups/dndsheet-$(dat
 
 The bot is `@DnD_Sheet_VoroninAppBot`; its name and token are in `deploy/secrets/prod.env`
 (`DNDSHEET_TELEGRAM_BOT`, `DNDSHEET_TELEGRAM_BOT_TOKEN`). There is no separate bot
-server: both the site widget and the Mini App work without one.
+server: the site widget and the Mini App work without one, and the bot's replies to `/start`
+come through a webhook into the app itself.
+
+A new player gets one welcome message from the bot (picture, what works in Telegram, a button
+that opens the Mini App), and `/start` in the bot sends it again: [telegram-welcome.md](telegram-welcome.md).
+The app registers the webhook itself on startup. `DNDSHEET_TELEGRAM_WELCOME=off` turns both off.
 
 **On the site** — the "Log in with Telegram" widget. In @BotFather: `/setdomain` →
 `dnd.voronin.app`.

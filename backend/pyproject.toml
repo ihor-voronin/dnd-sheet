@@ -50,6 +50,8 @@ where = ["src"]
 "dndsheet.visuals.application" = ["*.json"]
 # SQL migrations are read at runtime (python -m dndsheet.db migrate).
 "dndsheet.db" = ["migrations/*.sql"]
+# The picture the bot sends a new player (scripts/make_telegram_welcome.py).
+"dndsheet.identity.infrastructure" = ["*.png"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src", "tests/characters"]

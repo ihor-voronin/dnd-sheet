@@ -25,6 +25,9 @@ describe("sign-in panel", () => {
     override("POST", "/api/v1/auth/telegram", { status: 200, body: { user: { id: "1", name: "Т" } } });
     await renderApp("#/");
     await waitFor(() => expect(document.querySelector("script[data-telegram-login='dnd_bot']")).not.toBeNull());
+    // Новий гравець дозволяє ботові писати: інакше вітання від бота не дійде.
+    const widget = document.querySelector("script[data-telegram-login='dnd_bot']");
+    expect(widget?.getAttribute("data-request-access")).toBe("write");
     window.onTelegramAuth?.({ id: 1, hash: "x" });
     await waitFor(() => expect(requests.some((item) => item.url === "/api/v1/auth/telegram")).toBe(true));
   });

@@ -19,7 +19,8 @@ CREATE TABLE IF NOT EXISTS users (
     username TEXT NOT NULL DEFAULT '',
     photo_url TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    last_login_at TEXT
+    last_login_at TEXT,
+    welcomed_at TEXT
 );
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
@@ -60,6 +61,10 @@ class SqliteIdentityStore:
     def __post_init__(self) -> None:
         with closing(_connect(self.path)) as connection, connection:
             connection.executescript(_SCHEMA)
+            # Бази, створені до вітання від бота, не мають стовпця: `CREATE TABLE IF NOT EXISTS` його не додасть.
+            columns = {row[1] for row in connection.execute("PRAGMA table_info(users)")}
+            if "welcomed_at" not in columns:
+                connection.execute("ALTER TABLE users ADD COLUMN welcomed_at TEXT")
 
     # --- користувачі ---------------------------------------------------------
 
@@ -82,6 +87,17 @@ class SqliteIdentityStore:
             stored = connection.execute(f"SELECT {_COLUMNS} FROM users WHERE id = ?", (user_id,)).fetchone()
         return _user(stored), created
 
+    def ensure_telegram(self, profile: TelegramProfile) -> tuple[User, bool]:
+        with closing(_connect(self.path)) as connection, connection:
+            cursor = connection.execute(
+                "INSERT OR IGNORE INTO users (id, telegram_id, first_name, last_name, username) VALUES (?, ?, ?, ?, ?)",
+                (uuid.uuid4().hex, profile.telegram_id, profile.first_name, profile.last_name, profile.username),
+            )
+            row = connection.execute(
+                f"SELECT {_COLUMNS} FROM users WHERE telegram_id = ?", (profile.telegram_id,)
+            ).fetchone()
+        return _user(row), cursor.rowcount == 1
+
     def get(self, user_id: str) -> User | None:
         with closing(_connect(self.path)) as connection:
             row = connection.execute(f"SELECT {_COLUMNS} FROM users WHERE id = ?", (user_id,)).fetchone()
@@ -95,6 +111,19 @@ class SqliteIdentityStore:
         with closing(_connect(self.path)) as connection:
             row = connection.execute("SELECT 1 FROM users WHERE telegram_id = ?", (telegram_id,)).fetchone()
         return row is not None
+
+    def claim_welcome(self, user_id: str) -> bool:
+        with closing(_connect(self.path)) as connection, connection:
+            cursor = connection.execute(
+                "UPDATE users SET welcomed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')"
+                " WHERE id = ? AND welcomed_at IS NULL",
+                (user_id,),
+            )
+        return cursor.rowcount == 1
+
+    def release_welcome(self, user_id: str) -> None:
+        with closing(_connect(self.path)) as connection, connection:
+            connection.execute("UPDATE users SET welcomed_at = NULL WHERE id = ?", (user_id,))
 
     # --- сесії ---------------------------------------------------------------
 

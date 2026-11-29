@@ -61,6 +61,7 @@ TABLES: tuple[Table, ...] = (
             ("photo_url", TEXT),
             ("created_at", TIME),
             ("last_login_at", TIME),
+            ("welcomed_at", TIME),
         ),
     ),
     Table(

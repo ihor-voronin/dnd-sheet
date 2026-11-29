@@ -48,6 +48,19 @@ class PostgresIdentityStore:
         assert stored is not None  # рядок щойно вставлено або він уже був
         return _user(stored), inserted is not None
 
+    def ensure_telegram(self, profile: TelegramProfile) -> tuple[User, bool]:
+        with self.pool.connection() as connection:
+            inserted = connection.execute(
+                "INSERT INTO users (id, telegram_id, first_name, last_name, username) VALUES (%s, %s, %s, %s, %s)"
+                " ON CONFLICT (telegram_id) DO NOTHING RETURNING id",
+                (uuid.uuid4().hex, profile.telegram_id, profile.first_name, profile.last_name, profile.username),
+            ).fetchone()
+            row = connection.execute(
+                f"SELECT {_COLUMNS} FROM users WHERE telegram_id = %s", (profile.telegram_id,)
+            ).fetchone()
+        assert row is not None  # рядок щойно вставлено або він уже був
+        return _user(row), inserted is not None
+
     def get(self, user_id: str) -> User | None:
         with self.pool.connection() as connection:
             row = connection.execute(f"SELECT {_COLUMNS} FROM users WHERE id = %s", (user_id,)).fetchone()
@@ -62,6 +75,17 @@ class PostgresIdentityStore:
         with self.pool.connection() as connection:
             row = connection.execute("SELECT 1 FROM users WHERE telegram_id = %s", (telegram_id,)).fetchone()
         return row is not None
+
+    def claim_welcome(self, user_id: str) -> bool:
+        with self.pool.connection() as connection:
+            row = connection.execute(
+                "UPDATE users SET welcomed_at = now() WHERE id = %s AND welcomed_at IS NULL RETURNING id", (user_id,)
+            ).fetchone()
+        return row is not None
+
+    def release_welcome(self, user_id: str) -> None:
+        with self.pool.connection() as connection:
+            connection.execute("UPDATE users SET welcomed_at = NULL WHERE id = %s", (user_id,))
 
     # --- сесії ---------------------------------------------------------------
 
