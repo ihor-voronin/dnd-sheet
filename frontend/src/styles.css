@@ -1273,6 +1273,17 @@ body {
   gap: 8px;
 }
 
+/* Вхід через id: імʼя — посилання на сторінку акаунта id.voronin.app. */
+.userbar__account {
+  color: inherit;
+  text-decoration: none;
+}
+
+.userbar__account:hover,
+.userbar__account:focus-visible {
+  text-decoration: underline;
+}
+
 .login {
   margin-top: 18px;
   padding: 20px 22px 26px;
