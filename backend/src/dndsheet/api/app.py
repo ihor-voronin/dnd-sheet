@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -43,6 +44,7 @@ from dndsheet.identity.api.oauth_provider import SiteOAuthProvider
 from dndsheet.identity.api.oauth_router import router as oauth_router
 from dndsheet.identity.api.router import LOCAL_USER, auth_enabled
 from dndsheet.identity.api.router import router as auth_router
+from dndsheet.identity.api.telegram_webhook import router as telegram_router
 from dndsheet.identity.application.auth import AuthService, LoginResult
 from dndsheet.identity.application.oauth import OAuthService
 from dndsheet.identity.application.welcome import WelcomeService
@@ -76,6 +78,7 @@ def public_url() -> str:
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     # MCP у режимі без стану, але менеджеру сесій SDK потрібна своя група задач.
     server = getattr(app.state, "mcp", None)
+    _register_bot(app)
     try:
         if server is None:  # pragma: no cover — create_app завжди збирає MCP
             yield
@@ -85,6 +88,16 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     finally:
         # Пул зʼєднань PostgreSQL (для SQLite — нічого).
         app.state.storage.close()
+
+
+def _register_bot(app: FastAPI) -> None:
+    """Вебхук і меню команд бота — у фоні: старт не чекає на Telegram і не падає через нього."""
+    welcome = getattr(app.state, "welcome", None)
+    if welcome is None:
+        return
+    threading.Thread(
+        target=welcome.register, args=(app.state.auth.bot_token,), name="telegram-webhook", daemon=True
+    ).start()
 
 
 def create_app() -> FastAPI:
@@ -143,6 +156,7 @@ def create_app() -> FastAPI:
 
     app.include_router(auth_router)
     app.include_router(oauth_router)
+    app.include_router(telegram_router)
     app.include_router(compendium_router)
     app.include_router(knowledge_router)
     app.include_router(sharing_router)
@@ -237,9 +251,10 @@ def _configure_auth(app: FastAPI, storage: Storage) -> None:
 
 
 def _welcome(identity: UserStore, bot_token: str) -> WelcomeService | None:
-    """Вітання від бота новим гравцям (docs/telegram-welcome.md).
+    """Вітання від бота новим гравцям і відповіді на /start (docs/telegram-welcome.md).
 
-    Є, коли задано токен бота і його не вимкнено `DNDSHEET_TELEGRAM_WELCOME=off` (так — у тестах).
+    Є, коли задано токен бота і його не вимкнено `DNDSHEET_TELEGRAM_WELCOME=off` (так — у тестах):
+    тоді ж на старті реєструється вебхук, а без цього `/api/v1/telegram/webhook` відповідає 404.
     """
     switch = os.environ.get("DNDSHEET_TELEGRAM_WELCOME", "on").strip().casefold()
     if not bot_token or switch in {"off", "0", "false", "no"}:
@@ -256,6 +271,7 @@ _DISALLOW = (
     "/mcp",
     "/api/v1/auth/",
     "/api/v1/oauth/",
+    "/api/v1/telegram/",
     "/api/v1/shared/",
 )
 

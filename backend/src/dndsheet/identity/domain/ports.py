@@ -11,6 +11,9 @@ class UserStore(Protocol):
     def upsert_telegram(self, profile: TelegramProfile) -> tuple[User, bool]:
         """Знайти чи створити користувача за telegram_id; `True` — щойно створений."""
 
+    def ensure_telegram(self, profile: TelegramProfile) -> tuple[User, bool]:
+        """Створити користувача, якщо його ще немає; наявного не змінювати (імʼя, фото). `True` — створено."""
+
     def get(self, user_id: str) -> User | None:
         """Користувач за id."""
 
@@ -32,8 +35,19 @@ class BotCannotWrite(Exception):
 
 
 class WelcomeBot(Protocol):
+    """Bot API. Кнопка — (текст, адреса Mini App); будь-яка помилка — виняток."""
+
     def send_photo(self, chat_id: int, photo: bytes, caption: str, button: tuple[str, str] | None) -> None:
-        """Надіслати картинку з підписом (HTML) і кнопкою Mini App (текст, адреса); помилка — виняток."""
+        """Надіслати картинку з підписом (HTML)."""
+
+    def send_message(self, chat_id: int, text: str, button: tuple[str, str] | None) -> None:
+        """Надіслати текст (HTML)."""
+
+    def set_webhook(self, url: str, secret: str) -> None:
+        """Куди Telegram надсилає оновлення (лише повідомлення) і з яким секретом у заголовку."""
+
+    def set_commands(self, commands: list[tuple[str, str]]) -> None:
+        """Меню команд бота: (команда, опис)."""
 
 
 class SessionStore(Protocol):

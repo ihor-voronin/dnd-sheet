@@ -1,4 +1,4 @@
-"""Бот пише гравцеві: `sendPhoto` Bot API через `urllib` (без окремого сервера бота й нових залежностей).
+"""Bot API через `urllib`: повідомлення гравцеві, вебхук, меню команд (без бібліотек бота).
 
 Картинку Telegram зберігає в себе: після першого надсилання відповідь дає її `file_id`, і далі
 шлемо лише його, а не 200 КБ файлу на кожного нового гравця (кеш — у памʼяті процесу).
@@ -53,12 +53,7 @@ class TelegramBot:
     _photo_id: str | None = field(default=None, init=False)
 
     def send_photo(self, chat_id: int, photo: bytes, caption: str, button: tuple[str, str] | None) -> None:
-        fields = {"chat_id": str(chat_id), "caption": caption, "parse_mode": "HTML"}
-        if button is not None:
-            text, url = button
-            fields["reply_markup"] = json.dumps(
-                {"inline_keyboard": [[{"text": text, "web_app": {"url": url}}]]}, ensure_ascii=False
-            )
+        fields = {"chat_id": str(chat_id), "caption": caption, "parse_mode": "HTML", **_keyboard(button)}
         if self._photo_id:
             body = json.dumps({**fields, "photo": self._photo_id}, ensure_ascii=False).encode("utf-8")
             result = self._call("sendPhoto", body, "application/json")
@@ -68,6 +63,19 @@ class TelegramBot:
         sizes = result.get("photo") if isinstance(result, dict) else None
         if isinstance(sizes, list) and sizes:
             self._photo_id = str(sizes[-1].get("file_id") or "") or None
+
+    def send_message(self, chat_id: int, text: str, button: tuple[str, str] | None) -> None:
+        self._json("sendMessage", {"chat_id": chat_id, "text": text, "parse_mode": "HTML", **_keyboard(button)})
+
+    def set_webhook(self, url: str, secret: str) -> None:
+        self._json("setWebhook", {"url": url, "secret_token": secret, "allowed_updates": ["message"]})
+
+    def set_commands(self, commands: list[tuple[str, str]]) -> None:
+        listed = [{"command": command, "description": description} for command, description in commands]
+        self._json("setMyCommands", {"commands": listed})
+
+    def _json(self, method: str, payload: dict[str, Any]) -> Any:  # noqa: ANN401 — довільний JSON
+        return self._call(method, json.dumps(payload, ensure_ascii=False).encode("utf-8"), "application/json")
 
     def _call(self, method: str, body: bytes, content_type: str) -> Any:  # noqa: ANN401 — довільний JSON
         request = urllib.request.Request(
@@ -90,6 +98,15 @@ class TelegramBot:
         if not answer.get("ok"):
             raise BotError(f"{method}: {answer.get('description') or 'ok=false'}")
         return answer.get("result")
+
+
+def _keyboard(button: tuple[str, str] | None) -> dict[str, str]:
+    """Кнопка під повідомленням, що відкриває Mini App (`reply_markup` — рядок JSON)."""
+    if button is None:
+        return {}
+    text, url = button
+    markup = {"inline_keyboard": [[{"text": text, "web_app": {"url": url}}]]}
+    return {"reply_markup": json.dumps(markup, ensure_ascii=False)}
 
 
 def _error_body(exc: urllib.error.HTTPError) -> dict[str, Any]:

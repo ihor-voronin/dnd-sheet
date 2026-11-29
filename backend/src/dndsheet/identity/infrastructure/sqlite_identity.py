@@ -87,6 +87,17 @@ class SqliteIdentityStore:
             stored = connection.execute(f"SELECT {_COLUMNS} FROM users WHERE id = ?", (user_id,)).fetchone()
         return _user(stored), created
 
+    def ensure_telegram(self, profile: TelegramProfile) -> tuple[User, bool]:
+        with closing(_connect(self.path)) as connection, connection:
+            cursor = connection.execute(
+                "INSERT OR IGNORE INTO users (id, telegram_id, first_name, last_name, username) VALUES (?, ?, ?, ?, ?)",
+                (uuid.uuid4().hex, profile.telegram_id, profile.first_name, profile.last_name, profile.username),
+            )
+            row = connection.execute(
+                f"SELECT {_COLUMNS} FROM users WHERE telegram_id = ?", (profile.telegram_id,)
+            ).fetchone()
+        return _user(row), cursor.rowcount == 1
+
     def get(self, user_id: str) -> User | None:
         with closing(_connect(self.path)) as connection:
             row = connection.execute(f"SELECT {_COLUMNS} FROM users WHERE id = ?", (user_id,)).fetchone()

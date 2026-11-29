@@ -218,6 +218,18 @@ def test_users_and_sessions(stores: Stores) -> None:
     assert stores.identity.claim_welcome(user.id)
     assert not stores.identity.claim_welcome("missing")
 
+    # /start у боті: наявного не змінює, нового заводить без фото.
+    same, created_now = stores.identity.ensure_telegram(
+        TelegramProfile(telegram_id=5_000_000_001, first_name="Інше", last_name="", username="", photo_url="")
+    )
+    assert not created_now
+    assert same == again
+    fresh, created_fresh = stores.identity.ensure_telegram(
+        TelegramProfile(telegram_id=5_000_000_002, first_name="Новий", last_name="Г", username="n", photo_url="x")
+    )
+    assert created_fresh
+    assert (fresh.first_name, fresh.last_name, fresh.username, fresh.photo_url) == ("Новий", "Г", "n", "")
+
     stores.identity.create(user.id, "hash-1", expires_at=2000.5)
     assert stores.identity.user_id("hash-1", now=1000.0) == user.id
     assert stores.identity.user_id("hash-1", now=2000.5) is None  # прострочена

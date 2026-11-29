@@ -14,7 +14,15 @@ from typing import Any
 
 import pytest
 from dndsheet.api.app import create_app
-from dndsheet.identity.application.welcome import CAPTION_LIMIT, WelcomeService, welcome_caption
+from dndsheet.identity.application.welcome import (
+    BUTTON,
+    CAPTION_LIMIT,
+    HELP,
+    WEBHOOK_PATH,
+    WelcomeService,
+    webhook_secret,
+    welcome_caption,
+)
 from dndsheet.identity.domain.ports import BotCannotWrite
 from dndsheet.identity.domain.user import TelegramProfile, User
 from dndsheet.identity.infrastructure import telegram_bot
@@ -35,12 +43,27 @@ def _cleanup() -> None:
 class FakeBot:
     def __init__(self, error: Exception | None = None) -> None:
         self.sent: list[dict[str, Any]] = []
+        self.texts: list[dict[str, Any]] = []
+        self.registered: list[tuple[str, Any]] = []
         self.error = error
 
     def send_photo(self, chat_id: int, photo: bytes, caption: str, button: tuple[str, str] | None) -> None:
         self.sent.append({"chat_id": chat_id, "photo": photo, "caption": caption, "button": button})
         if self.error is not None:
             raise self.error
+
+    def send_message(self, chat_id: int, text: str, button: tuple[str, str] | None) -> None:
+        self.texts.append({"chat_id": chat_id, "text": text, "button": button})
+        if self.error is not None:
+            raise self.error
+
+    def set_webhook(self, url: str, secret: str) -> None:
+        if self.error is not None:
+            raise self.error
+        self.registered.append(("webhook", (url, secret)))
+
+    def set_commands(self, commands: list[tuple[str, str]]) -> None:
+        self.registered.append(("commands", commands))
 
 
 def _app(monkeypatch: pytest.MonkeyPatch, name: str, **env: str) -> TestClient:
@@ -263,3 +286,160 @@ def test_bot_errors_hide_the_token(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_welcome_photo_ships_with_the_package() -> None:
     photo = welcome_photo()
     assert photo[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+# --- вебхук і /start ------------------------------------------------------------
+
+SECRET = {"X-Telegram-Bot-Api-Secret-Token": webhook_secret(BOT_TOKEN)}
+SITE_BUTTON = (BUTTON, "https://dnd.example.test/")
+
+
+def _update(text: str, telegram_id: int = 42, chat_type: str = "private", **sender: object) -> dict:
+    return {
+        "update_id": 1,
+        "message": {
+            "message_id": 7,
+            "date": 0,
+            "chat": {"id": telegram_id, "type": chat_type},
+            "from": {"id": telegram_id, "is_bot": False, "first_name": "Ігор", **sender},
+            "text": text,
+        },
+    }
+
+
+def test_webhook_needs_the_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    bot = FakeBot()
+    client = _client(monkeypatch, "secret", bot)
+    assert client.post(WEBHOOK_PATH, json=_update("/start")).status_code == 403
+    wrong = {"X-Telegram-Bot-Api-Secret-Token": webhook_secret("999:OTHER")}
+    assert client.post(WEBHOOK_PATH, json=_update("/start"), headers=wrong).status_code == 403
+    assert bot.sent == []
+    assert bot.texts == []
+
+
+def test_webhook_is_off_with_the_welcome(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DNDSHEET_TELEGRAM_WELCOME", "off")
+    client = _app(monkeypatch, "webhook-off")
+    assert client.post(WEBHOOK_PATH, json=_update("/start"), headers=SECRET).status_code == 404
+
+
+def test_start_from_a_stranger_creates_the_account_and_welcomes_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    bot = FakeBot()
+    client = _client(monkeypatch, "start-new", bot)
+    response = client.post(WEBHOOK_PATH, json=_update("/start", username="igor"), headers=SECRET)
+    assert response.status_code == 200
+    assert [message["chat_id"] for message in bot.sent] == [42]
+    assert bot.sent[0]["button"] == SITE_BUTTON
+
+    # Далі гравець відкриває Mini App: акаунт уже є — другого вітання немає.
+    response = client.post("/api/v1/auth/telegram-webapp", json={"init_data": _init_data()})
+    assert response.status_code == 200, response.text
+    assert len(bot.sent) == 1
+
+
+def test_start_always_answers_even_after_the_welcome(monkeypatch: pytest.MonkeyPatch) -> None:
+    bot = FakeBot()
+    client = _client(monkeypatch, "start-again", bot)
+    _login(client)  # вітання при створенні акаунта
+    client.post(WEBHOOK_PATH, json=_update("/start"), headers=SECRET)
+    client.post(WEBHOOK_PATH, json=_update("/start@dndsheet_test_bot payload"), headers=SECRET)
+    assert [message["chat_id"] for message in bot.sent] == [42, 42, 42]
+
+
+def test_start_does_not_overwrite_the_profile(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = _client(monkeypatch, "start-profile", FakeBot())
+    _login(client)
+    client.post(WEBHOOK_PATH, json=_update("/start", first_name="Інше"), headers=SECRET)
+    assert client.get("/api/v1/auth/me").json()["user"]["name"] == "Ігор"
+
+
+def test_blocked_welcome_is_delivered_on_start(monkeypatch: pytest.MonkeyPatch) -> None:
+    bot = FakeBot(error=BotCannotWrite("Forbidden: bot can't initiate conversation with a user"))
+    client = _client(monkeypatch, "blocked-then-start", bot)
+    _login(client)  # Telegram не дав написати першим
+    bot.error = None  # гравець натиснув «Start»
+    client.post(WEBHOOK_PATH, json=_update("/start"), headers=SECRET)
+    assert len(bot.sent) == 2
+    users = client.app.state.welcome.users
+    user_id = client.get("/api/v1/auth/me").json()["user"]["id"]
+    assert not users.claim_welcome(user_id)  # тепер позначено: автоматично більше не надішле
+
+
+def test_other_messages_get_a_hint(monkeypatch: pytest.MonkeyPatch) -> None:
+    bot = FakeBot()
+    client = _client(monkeypatch, "hint", bot)
+    assert client.post(WEBHOOK_PATH, json=_update("привіт"), headers=SECRET).status_code == 200
+    assert bot.texts == [{"chat_id": 42, "text": HELP, "button": SITE_BUTTON}]
+    assert bot.sent == []
+
+
+@pytest.mark.parametrize(
+    "update",
+    [
+        {"update_id": 1},
+        {"update_id": 1, "edited_message": {"text": "/start"}},
+        _update("/start", chat_type="group"),
+        _update("/start", is_bot=True),
+        {"update_id": 1, "message": {"chat": {"type": "private"}, "from": {"id": 42}, "sticker": {}}},
+    ],
+)
+def test_webhook_ignores_what_is_not_a_private_text(monkeypatch: pytest.MonkeyPatch, update: dict) -> None:
+    bot = FakeBot()
+    client = _client(monkeypatch, "ignore", bot)
+    assert client.post(WEBHOOK_PATH, json=update, headers=SECRET).json() == {"ok": True}
+    assert bot.sent == []
+    assert bot.texts == []
+
+
+def test_failed_hint_is_only_logged() -> None:
+    service, _ = _service("hint-fail", FakeBot(error=RuntimeError("мережа")))
+    service.help(77)  # не кидає
+
+
+def test_register_sets_webhook_and_commands() -> None:
+    bot = FakeBot()
+    service, _ = _service("register", bot)
+    assert service.register(BOT_TOKEN)
+    assert bot.registered == [
+        ("webhook", (f"https://dnd.example.test{WEBHOOK_PATH}", webhook_secret(BOT_TOKEN))),
+        ("commands", [("start", "Привітання й кнопка листа персонажа")]),
+    ]
+
+
+def test_register_skips_local_and_survives_errors() -> None:
+    bot = FakeBot()
+    local, _ = _service("register-local", bot, site_url="http://localhost:8000")
+    assert not local.register(BOT_TOKEN)
+    assert bot.registered == []
+    failing, _ = _service("register-fail", FakeBot(error=RuntimeError("мережа")))
+    assert not failing.register(BOT_TOKEN)
+
+
+def test_webhook_secret_is_stable_and_allowed_by_telegram() -> None:
+    secret = webhook_secret(BOT_TOKEN)
+    assert secret == webhook_secret(BOT_TOKEN)
+    assert secret != webhook_secret("999:OTHER")
+    assert 1 <= len(secret) <= 256
+    assert all(char in "0123456789abcdef" for char in secret)
+
+
+def test_bot_json_methods(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[Any] = []
+
+    def fake_urlopen(request: Any, timeout: float) -> _Response:  # noqa: ANN401
+        calls.append(request)
+        return _Response(json.dumps({"ok": True, "result": True}).encode())
+
+    monkeypatch.setattr(telegram_bot.urllib.request, "urlopen", fake_urlopen)
+    bot = TelegramBot("123:SECRET")
+    bot.send_message(5, "текст", ("Відкрити", "https://dnd.example.test/"))
+    bot.set_webhook("https://dnd.example.test/hook", "abc")
+    bot.set_commands([("start", "Привітання")])
+    assert [call.full_url.rsplit("/", 1)[1] for call in calls] == ["sendMessage", "setWebhook", "setMyCommands"]
+    message, hook, commands = (json.loads(call.data) for call in calls)
+    assert message["text"] == "текст"
+    assert message["parse_mode"] == "HTML"
+    keyboard = json.loads(message["reply_markup"])["inline_keyboard"]
+    assert keyboard[0][0]["web_app"] == {"url": "https://dnd.example.test/"}
+    assert hook == {"url": "https://dnd.example.test/hook", "secret_token": "abc", "allowed_updates": ["message"]}
+    assert commands == {"commands": [{"command": "start", "description": "Привітання"}]}
