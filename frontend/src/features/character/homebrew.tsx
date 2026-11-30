@@ -1,0 +1,150 @@
+/**
+ * «Додати з homebrew»: запис з бібліотеки гравця на homebrew.voronin.app стає копією в персонажі
+ * (docs/homebrew.md). Бібліотека вантажиться лише після натискання: homebrew може не відповідати,
+ * і лист не має на нього чекати.
+ *
+ * Що куди потрапляє, вирішує сервер: закляття — у власні закляття, предмет — в інвентар, решта —
+ * у власні вміння (і їхні «N разів до відпочинку» — лічильниками).
+ */
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { fetchHomebrew } from "../../api";
+import type { HomebrewEntry } from "../../api";
+import { LoadError } from "../../components/StatusNotes";
+
+const HOMEBREW_SITE = "https://homebrew.voronin.app";
+const REST_UK = { short: "короткого", long: "тривалого" } as const;
+
+/** «homebrew · в. 3» біля рядка, взятого з homebrew. */
+export function HomebrewTag({ value }: { value?: string | null }) {
+  const version = value ? /@(\d+)$/.exec(value)?.[1] : undefined;
+  if (!version) return null;
+  return (
+    <span className="spell-tag spell-tag--homebrew" title={`З homebrew.voronin.app, версія ${version}`}>
+      homebrew · в. {version}
+    </span>
+  );
+}
+
+export function HomebrewAdd({
+  characterId,
+  categories,
+  busy,
+  onAdd,
+}: {
+  characterId: string;
+  /** Які категорії показувати на цій вкладці: `spell`, `item` або вміння. */
+  categories: readonly string[];
+  busy: boolean;
+  onAdd: (key: string) => Promise<boolean>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const library = useQuery({
+    queryKey: ["homebrew", characterId],
+    queryFn: () => fetchHomebrew(characterId),
+    enabled: open,
+    retry: false,
+  });
+
+  if (!open) {
+    return (
+      <button type="button" className="button homebrew-add__open" onClick={() => setOpen(true)}>
+        + Додати з homebrew
+      </button>
+    );
+  }
+
+  const entries = (library.data?.entries ?? []).filter((entry) => categories.includes(entry.category));
+
+  async function add(entry: HomebrewEntry) {
+    setError(null);
+    try {
+      if (await onAdd(entry.key)) await queryClient.invalidateQueries({ queryKey: ["homebrew", characterId] });
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    }
+  }
+
+  return (
+    <section className="homebrew-add" aria-label="Homebrew з вашої бібліотеки">
+      <div className="homebrew-add__head">
+        <h4>Ваш homebrew</h4>
+        <button type="button" className="link-button" onClick={() => setOpen(false)}>
+          Сховати
+        </button>
+      </div>
+      {library.isPending ? <p className="status">Читаємо вашу бібліотеку homebrew…</p> : null}
+      {library.error ? (
+        <LoadError what="прочитати бібліотеку homebrew" error={library.error} onRetry={() => void library.refetch()} />
+      ) : null}
+      {library.data?.status === "off" ? <p className="hint">Homebrew на сайті ще не підключено.</p> : null}
+      {library.data?.status === "no_id" ? (
+        <p className="hint">
+          Бібліотека homebrew привʼязана до акаунта id.voronin.app: увійдіть через id, і тут зʼявиться все, що ви
+          створили або зберегли.
+        </p>
+      ) : null}
+      {library.data?.status === "unavailable" ? (
+        <LoadError
+          what="прочитати бібліотеку homebrew"
+          error={new Error("homebrew.voronin.app зараз не відповідає.")}
+          onRetry={() => void library.refetch()}
+        />
+      ) : null}
+      {library.data?.status === "ok" && !entries.length ? (
+        <p className="hint">
+          Тут поки нічого.{" "}
+          <a href={HOMEBREW_SITE} target="_blank" rel="noopener noreferrer">
+            Створіть або збережіть запис на homebrew.voronin.app
+          </a>
+          , і він зʼявиться тут.
+        </p>
+      ) : null}
+      {entries.length ? (
+        <ul className="homebrew-add__list">
+          {entries.map((entry) => (
+            <li key={entry.key} className="homebrew-add__item">
+              <div className="homebrew-add__title">
+                <strong>{entry.name}</strong>{" "}
+                <span className="meta">
+                  {entry.category_uk} · в. {entry.version}
+                </span>
+              </div>
+              {entry.features.length ? (
+                <ul className="homebrew-add__features">
+                  {entry.features.map((feature) => (
+                    <li key={feature.name}>
+                      {feature.name}: {feature.uses} раз(и) до {REST_UK[feature.per]} відпочинку, з {feature.level}{" "}
+                      рівня
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {entry.text ? (
+                <details>
+                  <summary>Текст автора</summary>
+                  <p className="homebrew-add__text">{entry.text}</p>
+                </details>
+              ) : null}
+              {entry.taken ? (
+                <span className="meta">Уже в персонажа</span>
+              ) : (
+                <button type="button" className="button" disabled={busy} onClick={() => void add(entry)}>
+                  Додати
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {error ? (
+        <p className="status status--error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </section>
+  );
+}

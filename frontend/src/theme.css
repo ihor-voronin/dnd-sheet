@@ -2186,3 +2186,63 @@ textarea:focus-visible {
 .load-error p {
   margin: 0;
 }
+
+/* Homebrew на листі (features/character/homebrew.tsx). Латунь — колір homebrew у сім'ї voronin.app. */
+.spell-tag--homebrew {
+  border-color: var(--brass);
+  color: var(--brass);
+}
+
+.homebrew-add__open {
+  margin-top: var(--space-3);
+}
+
+.homebrew-add {
+  margin-top: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+
+.homebrew-add__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.homebrew-add__head h4 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: var(--t-lg);
+}
+
+.homebrew-add__list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.homebrew-add__item {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.homebrew-add__features {
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--ink-muted);
+}
+
+.homebrew-add__text {
+  margin: var(--space-2) 0 0;
+  white-space: pre-wrap;
+  color: var(--ink-muted);
+}

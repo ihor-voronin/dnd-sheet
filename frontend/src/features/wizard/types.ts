@@ -282,6 +282,8 @@ export interface SheetSpell {
   source: string;
   /** Власне закляття: у довіднику його немає, текст дав гравець. */
   custom?: boolean;
+  /** Власне закляття з homebrew.voronin.app: `hb:<id>@<n>`. */
+  homebrew?: string | null;
   /** Як чарується поза класом або що змінює виклик (Болісний розряд). */
   note?: string;
   /** Короткі дані з довідника — для вкладки «Дії». */
@@ -354,6 +356,8 @@ export interface SheetCustomFeature {
   used: number;
   /** Ключ лічильника в `feature_used` (той самий, що в ресурсах). */
   resource_key: string | null;
+  /** Узято з homebrew.voronin.app: `hb:<id>@<n>`. */
+  homebrew?: string | null;
 }
 
 export interface SheetFeatureResource {
@@ -402,6 +406,8 @@ export interface SheetItem {
   pact_weapon?: boolean;
   hex_weapon?: boolean;
   kensei_weapon?: boolean;
+  /** Предмет з homebrew.voronin.app: `hb:<id>@<n>`. */
+  homebrew?: string | null;
 }
 
 export interface SpeciesAnswers {
