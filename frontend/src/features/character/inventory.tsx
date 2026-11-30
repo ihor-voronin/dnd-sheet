@@ -20,6 +20,7 @@ import { ITEM_KIND_LABELS, SOURCE_SHORT } from "../../labels";
 import type { SheetItem } from "../wizard/types";
 
 import { NumberField } from "./editing";
+import { HomebrewTag } from "./homebrew";
 import { RuleText } from "./panels";
 import { itemKey, itemLabel, weaponDamage, weaponNotes } from "./uk";
 
@@ -1032,6 +1033,7 @@ export function InventoryPanel({
                       <span className="item-name__caret">{isOpen ? "▴" : "▾"}</span>
                     </button>
                     <span className="item-meta">{meta.join(" · ")}</span>
+                    <HomebrewTag value={item.homebrew} />
                   </span>
                   <span className="inv-row__actions">
                     {showAttune ? (

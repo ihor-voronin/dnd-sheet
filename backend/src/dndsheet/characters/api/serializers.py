@@ -186,6 +186,7 @@ def computed_sheet(
                     "dex_cap": item.dex_cap,
                     "notes": item.notes,
                     "damage": item.damage,
+                    "homebrew": item.homebrew,
                 }
                 for item in character.inventory.items
             ],
@@ -319,6 +320,8 @@ def custom_features(character: Character) -> list[dict[str, Any]]:
             "used": row.used,
             # Ключ для `feature_used` у PATCH листа (той самий лічильник, що в ресурсах).
             "resource_key": row.resource_key,
+            # Узято з homebrew.voronin.app: `hb:<id>@<n>`, інакше null.
+            "homebrew": row.homebrew,
         }
         for row in custom_feature_rows(character)
     ]
@@ -338,6 +341,7 @@ def spells(character: Character, computed: ComputedSheet) -> list[dict[str, Any]
             "source": row.source,
             # Власне закляття: лист має позначити його, а не вдавати книжкове.
             "custom": row.custom,
+            "homebrew": row.homebrew,
             # Текст власного закляття йде як опис; книжковим його допише
             # довідник (див. `spell_meta.enrich_spells`).
             "description": row.description,

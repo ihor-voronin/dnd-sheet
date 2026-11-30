@@ -56,6 +56,8 @@ class SpellRow:
     ritual: bool = False
     #: Примітка: як чарується (від виклику, риси) або що змінює (Болісний розряд).
     note: str = ""
+    #: Власне закляття з homebrew.voronin.app: `hb:<id>@<n>`.
+    homebrew: str | None = None
 
     @property
     def is_cantrip(self) -> bool:
@@ -83,6 +85,7 @@ class CustomFeatureRow:
     recharge: str | None
     used: int
     resource_key: str | None
+    homebrew: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -139,6 +142,7 @@ def custom_feature_rows(character: Character) -> tuple[CustomFeatureRow, ...]:
                 else 0
             ),
             resource_key=feature.resource_key,
+            homebrew=feature.homebrew,
         )
         for feature in character.custom_features
     )
@@ -187,6 +191,7 @@ def spell_rows(character: Character, computed: ComputedSheet) -> tuple[SpellRow,
             concentration=spell.concentration,
             ritual=spell.ritual,
             note=computed.spell_notes.get(spell.name_en.casefold(), ""),
+            homebrew=spell.homebrew,
         )
         for spell in character.spells
     ]

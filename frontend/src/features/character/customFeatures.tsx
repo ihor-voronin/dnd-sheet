@@ -10,6 +10,7 @@ import { useState } from "react";
 import type { CustomFeatureBody } from "../../api";
 import type { SheetCustomFeature } from "../wizard/types";
 
+import { HomebrewTag } from "./homebrew";
 import { RuleText } from "./panels";
 
 function messageOf(error: unknown): string {
@@ -71,7 +72,11 @@ export function CustomFeaturesPanel({
                 <details className="feature feature--custom">
                   <summary className="feature__summary">
                     <span className="feature-name">{feature.name}</span>
-                    <span className="spell-tag spell-tag--custom">власне</span>
+                    {feature.homebrew ? (
+                      <HomebrewTag value={feature.homebrew} />
+                    ) : (
+                      <span className="spell-tag spell-tag--custom">власне</span>
+                    )}
                     <span className="feature-meta">{customFeatureMeta(feature)}</span>
                     <span className="feature__chevron" aria-hidden>
                       ▾

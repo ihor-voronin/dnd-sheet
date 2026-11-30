@@ -23,6 +23,7 @@ import {
 import type { SheetViewPayload } from "../wizard/types";
 
 import { Counter, isPoolResource } from "./editing";
+import { HomebrewTag } from "./homebrew";
 import {
   attackItemLabel,
   componentsLabel,
@@ -358,7 +359,11 @@ export function SpellsKnownList({
                             {spell.custom ? spell.name_en : spellLabel(spell.name_en)}
                           </span>
                           <span className="spell__tags">
-                            {spell.custom ? <span className="spell-tag spell-tag--custom">власне</span> : null}
+                            {spell.homebrew ? (
+                              <HomebrewTag value={spell.homebrew} />
+                            ) : spell.custom ? (
+                              <span className="spell-tag spell-tag--custom">власне</span>
+                            ) : null}
                             {spell.school ? <span className="spell-tag">{schoolLabel(spell.school)}</span> : null}
                             {spell.always_prepared ? (
                               <span className="spell-tag spell-tag--gold">завжди</span>

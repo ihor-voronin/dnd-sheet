@@ -19,6 +19,7 @@ import {
   addCharacterItem,
   addCharacterSpell,
   addCustomFeature,
+  addHomebrew,
   deleteCharacter,
   exportUrl,
   fetchCharacter,
@@ -63,6 +64,7 @@ import { ClassChoices, SpeciesFeat, SpeciesSource } from "./classChoices";
 import { CustomFeaturesPanel } from "./customFeatures";
 import { EditableNumber, NumberField, Pips } from "./editing";
 import { ExpertisePicker } from "./expertise";
+import { HomebrewAdd } from "./homebrew";
 import { HitDiceBlock, HitPointsBlock } from "./hp";
 import { InventoryPanel } from "./inventory";
 import { NotesPanel, downloadNotes } from "./notes";
@@ -181,6 +183,9 @@ function telegramFile(path: string, fileName?: string, needsLink = true) {
     void (needsLink ? linkWithToken(path) : Promise.resolve(path)).then((url) => openTelegramFile(url, fileName));
   };
 }
+
+/** Що з homebrew лягає у «Власні вміння»: усе, крім заклять і предметів. */
+const HOMEBREW_FEATURES = ["class", "subclass", "species", "background", "feat", "optionalfeature"] as const;
 
 export function CharacterView({
   initial,
@@ -324,6 +329,12 @@ export function CharacterView({
   // Власні вміння: як закляття, помилку показує форма (а не загальне «не вдалося»).
   async function addFeature(feature: CustomFeatureBody): Promise<boolean> {
     await applySpellChange(addCustomFeature(id, feature, versionRef.current));
+    return true;
+  }
+
+  // Запис з бібліотеки homebrew: сервер сам вирішує, куди він ляже (вміння, закляття, предмет).
+  async function addFromHomebrew(key: string): Promise<boolean> {
+    await applySpellChange(addHomebrew(id, key, versionRef.current));
     return true;
   }
 
@@ -578,6 +589,9 @@ export function CharacterView({
             <span className="short">натисніть, щоб читати</span>
           </h3>
           <AddSpellForm casting={casting} busy={busy} onAdd={addSpell} />
+          {readOnly ? null : (
+            <HomebrewAdd characterId={id} categories={["spell"]} busy={busy} onAdd={addFromHomebrew} />
+          )}
           <SpellsKnownList
             spells={sheet.spells}
             casting={sheet.spellcasting.classes}
@@ -608,17 +622,20 @@ export function CharacterView({
     }
     if (tab === "inventory") {
       return (
-        <InventoryPanel
-          items={sheet.inventory.items}
-          money={sheet.inventory.money}
-          carrying={sheet.carrying}
-          disabled={busy}
-          onAdd={addItem}
-          onUpdate={updateItem}
-          onRemove={removeItem}
-          bonds={sheet.weapon_bonds}
-          attunementLimit={sheet.attunement_limit}
-        />
+        <>
+          <InventoryPanel
+            items={sheet.inventory.items}
+            money={sheet.inventory.money}
+            carrying={sheet.carrying}
+            disabled={busy}
+            onAdd={addItem}
+            onUpdate={updateItem}
+            onRemove={removeItem}
+            bonds={sheet.weapon_bonds}
+            attunementLimit={sheet.attunement_limit}
+          />
+          {readOnly ? null : <HomebrewAdd characterId={id} categories={["item"]} busy={busy} onAdd={addFromHomebrew} />}
+        </>
       );
     }
     if (tab === "features") {
@@ -675,6 +692,9 @@ export function CharacterView({
             onUpdate={updateFeature}
             onRemove={removeFeature}
           />
+          {readOnly ? null : (
+            <HomebrewAdd characterId={id} categories={HOMEBREW_FEATURES} busy={busy} onAdd={addFromHomebrew} />
+          )}
           {sheet.feat_details?.length ? (
             <>
               <h3 className="sheet-work__title">

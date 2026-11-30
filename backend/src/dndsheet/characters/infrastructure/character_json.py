@@ -127,6 +127,8 @@ def inventory_to_record(inventory: Inventory) -> dict[str, Any]:
                 "pact_weapon": item.pact_weapon,
                 "hex_weapon": item.hex_weapon,
                 "kensei_weapon": item.kensei_weapon,
+                # Лише в предметів з homebrew.voronin.app: старі записи не змінюються.
+                **({"homebrew": item.homebrew} if item.homebrew else {}),
             }
             for item in inventory.items
         ],
@@ -154,6 +156,7 @@ def inventory_from_record(record: Mapping[str, Any] | None) -> Inventory:
                     pact_weapon=bool(raw.get("pact_weapon")),
                     hex_weapon=bool(raw.get("hex_weapon")),
                     kensei_weapon=bool(raw.get("kensei_weapon")),
+                    homebrew=raw.get("homebrew") or None,
                 )
             )
         except (KeyError, ValueError, TypeError) as exc:
@@ -235,6 +238,7 @@ def spells_to_record(spells: tuple[KnownSpell, ...]) -> list[dict[str, Any]]:
                     **{key: getattr(spell, key) for key in CUSTOM_META},
                     "concentration": spell.concentration,
                     "ritual": spell.ritual,
+                    **({"homebrew": spell.homebrew} if spell.homebrew else {}),
                 }
                 if spell.custom
                 else {}
@@ -261,6 +265,7 @@ def spells_from_record(records: list[Mapping[str, Any]] | None) -> tuple[KnownSp
                     **{key: record.get(key) or None for key in CUSTOM_META},
                     concentration=bool(record.get("concentration")),
                     ritual=bool(record.get("ritual")),
+                    homebrew=record.get("homebrew") or None,
                 )
             )
         except (KeyError, ValueError, TypeError) as exc:
@@ -278,6 +283,7 @@ def custom_features_to_record(features: tuple[CustomFeature, ...]) -> list[dict[
             "level": feature.level,
             "uses": feature.uses,
             "recharge": feature.recharge,
+            **({"homebrew": feature.homebrew} if feature.homebrew else {}),
         }
         for feature in features
     ]
@@ -296,6 +302,7 @@ def custom_features_from_record(records: list[Mapping[str, Any]] | None) -> tupl
                     level=None if record.get("level") is None else int(record["level"]),
                     uses=None if record.get("uses") is None else int(record["uses"]),
                     recharge=record.get("recharge") or None,
+                    homebrew=record.get("homebrew") or None,
                 )
             )
         except (KeyError, ValueError, TypeError) as exc:

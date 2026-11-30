@@ -797,3 +797,39 @@ export function fetchItemsUk(): Promise<ItemUkPayload["items"]> {
   })();
   return itemsUk;
 }
+
+// ---------------------------------------------------------------------------
+// homebrew.voronin.app: бібліотека гравця для персонажа (docs/homebrew.md)
+// ---------------------------------------------------------------------------
+
+export interface HomebrewEntry {
+  /** `hb:<id>@<n>` — запис і версія, копію якої візьме персонаж. */
+  key: string;
+  id: string;
+  version: number;
+  category: string;
+  category_uk: string;
+  name: string;
+  text: string;
+  /** Вміння «N разів до відпочинку» — стануть лічильниками на листі. */
+  features: { name: string; level: number; uses: number; per: "short" | "long" }[];
+  /** Цей запис (будь-якої версії) уже є в персонажа. */
+  taken: boolean;
+}
+
+export interface HomebrewLibrary {
+  /** ok; off — homebrew на сайті не підключено; no_id — гравець не входив через id; unavailable — не відповідає. */
+  status: "ok" | "off" | "no_id" | "unavailable";
+  entries: HomebrewEntry[];
+}
+
+export function fetchHomebrew(id: string): Promise<HomebrewLibrary> {
+  return request<HomebrewLibrary>(`/api/v1/characters/${encodeURIComponent(id)}/homebrew`);
+}
+
+export function addHomebrew(id: string, key: string, version: number): Promise<SheetMutation> {
+  return request<SheetMutation>(`/api/v1/characters/${encodeURIComponent(id)}/homebrew`, {
+    method: "POST",
+    body: JSON.stringify({ key, version }),
+  });
+}
