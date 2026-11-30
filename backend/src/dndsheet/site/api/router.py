@@ -29,6 +29,7 @@ from dndsheet.characters.api import knowledge
 from dndsheet.characters.api.router import class_features, subclass_details
 from dndsheet.compendium.application.service import CompendiumService
 from dndsheet.compendium.domain.entry import Category, CompendiumEntry
+from dndsheet.compendium.domain.homebrew import HOMEBREW
 from dndsheet.compendium.domain.query import MAX_LIMIT, EntryQuery
 from dndsheet.shared.errors import DomainError
 from dndsheet.site.api import pages, visuals
@@ -132,11 +133,13 @@ def _font_faces(assets: str) -> str:
 
 
 def _all_entries(service: CompendiumService, category: Category) -> list[CompendiumEntry]:
+    """Записи категорії для сторінок довідника. Homebrew гравців (license homebrew) сюди не потрапляє
+    ніколи: ні в /kb, ні в мапи сайту, ні в пошук (contract/compendium-format.json → homebrew)."""
     items: list[CompendiumEntry] = []
     offset = 0
     while True:
         page = service.entries(EntryQuery(category=category, limit=MAX_LIMIT, offset=offset))
-        items.extend(page.items)
+        items.extend(entry for entry in page.items if entry.license != HOMEBREW)
         if not page.has_more:
             return items
         offset += MAX_LIMIT
