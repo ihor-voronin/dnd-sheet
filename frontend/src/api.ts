@@ -5,6 +5,7 @@ import type {
   DraftView,
   FeatEntry,
   FinishedCharacter,
+  HomebrewCreditInfo,
   LevelUpReport,
   LevelUpView,
   RestReport,
@@ -817,6 +818,8 @@ export interface HomebrewEntry {
   features: { name: string; level: number; uses: number; per: "short" | "long" }[];
   /** Цей запис (будь-якої версії) уже є в персонажа. */
   taken: boolean;
+  /** Подяка за відкритий матеріал; у звичайного запису гравця — null. */
+  credit: HomebrewCreditInfo | null;
 }
 
 export interface HomebrewLibrary {

@@ -22,6 +22,7 @@ from dndsheet.characters.domain.services.derived_stats import ComputedSheet
 from dndsheet.characters.domain.services.feature_resources import resources_for
 from dndsheet.characters.domain.services.spell_slots import Spellcasting
 from dndsheet.characters.domain.wizard import STEP_ORDER, Draft, WizardStep
+from dndsheet.compendium.domain.homebrew import HomebrewCredit
 from dndsheet.shared.kernel import SKILL_ABILITY, Ability, Skill
 from dndsheet.shared.rules import stealth_disadvantage
 from dndsheet.visuals.application import avatars
@@ -187,6 +188,7 @@ def computed_sheet(
                     "notes": item.notes,
                     "damage": item.damage,
                     "homebrew": item.homebrew,
+                    "homebrew_credit": homebrew_credit(item.homebrew_credit),
                 }
                 for item in character.inventory.items
             ],
@@ -322,9 +324,21 @@ def custom_features(character: Character) -> list[dict[str, Any]]:
             "resource_key": row.resource_key,
             # Узято з homebrew.voronin.app: `hb:<id>@<n>`, інакше null.
             "homebrew": row.homebrew,
+            "homebrew_credit": homebrew_credit(row.homebrew_credit),
         }
         for row in custom_feature_rows(character)
     ]
+
+
+def homebrew_credit(credit: HomebrewCredit | None) -> dict[str, Any] | None:
+    """Подяка за відкритий матеріал (OGL, CC-BY): поля homebrew і готові рядки для показу.
+
+    `line` — «Джерело: Deep Magic, Kobold Press · OGL 1.0a»; `system` — «Інша система: …» або null.
+    Ліцензії вимагають показувати її скрізь, де є текст запису: на листі, у PDF і через MCP.
+    """
+    if credit is None:
+        return None
+    return {**credit.to_json(), "line": credit.line, "system": credit.system_note}
 
 
 def spells(character: Character, computed: ComputedSheet) -> list[dict[str, Any]]:
@@ -342,6 +356,7 @@ def spells(character: Character, computed: ComputedSheet) -> list[dict[str, Any]
             # Власне закляття: лист має позначити його, а не вдавати книжкове.
             "custom": row.custom,
             "homebrew": row.homebrew,
+            "homebrew_credit": homebrew_credit(row.homebrew_credit),
             # Текст власного закляття йде як опис; книжковим його допише
             # довідник (див. `spell_meta.enrich_spells`).
             "description": row.description,

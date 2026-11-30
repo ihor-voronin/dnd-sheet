@@ -12,7 +12,7 @@
 from __future__ import annotations
 
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Mapping
 
 from dndsheet.characters.application.homebrew import additions as homebrew_additions
@@ -27,6 +27,7 @@ from dndsheet.characters.domain.services.rest import RestReport, RestService
 from dndsheet.characters.domain.spells import CUSTOM_META, KnownSpell
 from dndsheet.characters.domain.state import DeathSaves
 from dndsheet.compendium.domain.entry import CompendiumEntry
+from dndsheet.compendium.domain.homebrew import HomebrewCredit
 from dndsheet.shared.errors import ConflictError, NotFoundError, ValidationError
 from dndsheet.shared.kernel import Ability
 
@@ -236,7 +237,9 @@ class SheetService:
         if unknown:
             raise ValidationError(f"невідомі поля закляття: {', '.join(sorted(unknown))}")
         merged = {**_spell_record(known), **fields, "custom": True}
-        character.update_custom_spell(name, class_key, _spell(merged))
+        # Закляття з homebrew лишається копією і після правок: позначка версії й подяка за матеріал.
+        updated = replace(_spell(merged), homebrew=known.homebrew, homebrew_credit=known.homebrew_credit)
+        character.update_custom_spell(name, class_key, updated)
         self.characters.save(character)
         return character
 
@@ -349,6 +352,7 @@ class SheetService:
         entry: CompendiumEntry,
         key: str,
         *,
+        credit: HomebrewCredit | None = None,
         expected_version: int | None = None,
     ) -> Character:
         """Копія запису з бібліотеки гравця на homebrew.voronin.app (characters/application/homebrew.py)."""
@@ -370,7 +374,7 @@ class SheetService:
             used.add(feature_id)
             return feature_id
 
-        added = homebrew_additions(entry, key, new_id)
+        added = homebrew_additions(entry, key, new_id, credit)
         for feature in added.features:
             character.add_custom_feature(feature)
         for spell in added.spells:
@@ -404,7 +408,11 @@ class SheetService:
         }
         if "uses" in payload and payload["uses"] is None and "recharge" not in payload:
             merged["recharge"] = None
-        character.update_custom_feature(_custom_feature(current.id, merged))
+        # Копія з homebrew лишається копією і після правок: позначка версії й подяка за матеріал.
+        updated = replace(
+            _custom_feature(current.id, merged), homebrew=current.homebrew, homebrew_credit=current.homebrew_credit
+        )
+        character.update_custom_feature(updated)
         self.characters.save(character)
         return character
 

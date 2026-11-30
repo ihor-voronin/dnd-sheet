@@ -271,6 +271,26 @@ export interface SpellPayload {
   always_prepared?: boolean;
 }
 
+/**
+ * Подяка за відкритий матеріал (OGL 1.0a, CC-BY-4.0, ORC), на якому збудовано запис homebrew:
+ * `source` — сам матеріал, `based_on` — копія гравця на його основі. Ліцензія вимагає показувати її
+ * скрізь, де видно текст запису.
+ */
+export interface HomebrewCreditInfo {
+  kind: "source" | "based_on";
+  document_key: string | null;
+  document_title: string;
+  publisher: string | null;
+  authors: string | null;
+  game_system: string | null;
+  license: string;
+  url: string | null;
+  /** «Джерело: Deep Magic, Kobold Press · OGL 1.0a» — готовий рядок від сервера. */
+  line: string;
+  /** «Інша система: Advanced 5th Edition», якщо матеріал не для 5e 2014; інакше null. */
+  system: string | null;
+}
+
 export interface SheetSpell {
   name_en: string;
   level: number;
@@ -284,6 +304,7 @@ export interface SheetSpell {
   custom?: boolean;
   /** Власне закляття з homebrew.voronin.app: `hb:<id>@<n>`. */
   homebrew?: string | null;
+  homebrew_credit?: HomebrewCreditInfo | null;
   /** Як чарується поза класом або що змінює виклик (Болісний розряд). */
   note?: string;
   /** Короткі дані з довідника — для вкладки «Дії». */
@@ -358,6 +379,7 @@ export interface SheetCustomFeature {
   resource_key: string | null;
   /** Узято з homebrew.voronin.app: `hb:<id>@<n>`. */
   homebrew?: string | null;
+  homebrew_credit?: HomebrewCreditInfo | null;
 }
 
 export interface SheetFeatureResource {
@@ -408,6 +430,7 @@ export interface SheetItem {
   kensei_weapon?: boolean;
   /** Предмет з homebrew.voronin.app: `hb:<id>@<n>`. */
   homebrew?: string | null;
+  homebrew_credit?: HomebrewCreditInfo | null;
 }
 
 export interface SpeciesAnswers {

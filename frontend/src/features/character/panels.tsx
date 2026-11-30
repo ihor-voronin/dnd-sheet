@@ -23,7 +23,7 @@ import {
 import type { SheetViewPayload } from "../wizard/types";
 
 import { Counter, isPoolResource } from "./editing";
-import { HomebrewTag } from "./homebrew";
+import { HomebrewCredit, HomebrewTag } from "./homebrew";
 import {
   attackItemLabel,
   componentsLabel,
@@ -451,6 +451,7 @@ export function SpellsKnownList({
                               />
                             </div>
                           ) : null}
+                          <HomebrewCredit credit={spell.homebrew_credit} />
                         </div>
                       </details>
                     </li>

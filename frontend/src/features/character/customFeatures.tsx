@@ -10,7 +10,7 @@ import { useState } from "react";
 import type { CustomFeatureBody } from "../../api";
 import type { SheetCustomFeature } from "../wizard/types";
 
-import { HomebrewTag } from "./homebrew";
+import { HomebrewCredit, HomebrewTag } from "./homebrew";
 import { RuleText } from "./panels";
 
 function messageOf(error: unknown): string {
@@ -83,6 +83,7 @@ export function CustomFeaturesPanel({
                     </span>
                   </summary>
                   {feature.text ? <RuleText text={feature.text} /> : <p className="hint">Без тексту.</p>}
+                  <HomebrewCredit credit={feature.homebrew_credit} />
                   <div className="custom-features__actions">
                     <button
                       type="button"

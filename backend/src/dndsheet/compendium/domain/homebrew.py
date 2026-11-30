@@ -7,6 +7,10 @@ Markdown) не розбирається на скелет книги.
 
 Для чого у форматах dnd-sheet ключа нема, лежить у `data.homebrew`. Зараз це лише вміння з
 використаннями: `features: [{name, level, uses: {count, per: short|long}}]`.
+
+Відкриті матеріали (Open5e: Kobold Press, Tal'dorei, A5E…) homebrew імпортує українською під OGL 1.0a,
+CC-BY-4.0 або ORC. Ці ліцензії вимагають подяки скрізь, де показано текст, тож запис бібліотеки має
+`source` (сам відкритий матеріал) або `based_on` (копія гравця на його основі) — `HomebrewCredit`.
 """
 
 from __future__ import annotations
@@ -25,6 +29,17 @@ ID_PATTERN = re.compile(
 VERSION_KEY = re.compile(r"^hb:(hb-[a-z0-9]{10})@([1-9][0-9]*)$")
 RESTS = frozenset({"short", "long"})
 
+#: «Джерело» — сам відкритий матеріал, «На основі» — копія гравця на його основі.
+CREDIT_KINDS = {"source": "Джерело", "based_on": "На основі"}
+#: Ліцензії відкритих матеріалів (homebrew: authoring/domain/entry.py `LICENSES`) і як їх писати.
+LICENSES = {"CC-BY-4.0": "CC BY 4.0", "OGL-1.0a": "OGL 1.0a", "ORC": "ORC"}
+#: Ігрові системи, відмінні від 5e 2014 (на ній збудовано лист): як їх позначає homebrew.
+SYSTEMS = {"a5e": "Інша система: Advanced 5th Edition", "5e-2024": "Правила 2024"}
+CREDIT_FIELDS = ("document_key", "document_title", "publisher", "authors", "game_system", "license", "url")
+#: Посилання на оригінал — лише http(s): лист показує його як посилання.
+SOURCE_URL = re.compile(r"^https?://[^\s/?#]+\S*$")
+MAX_CREDIT = 300
+
 
 @dataclass(frozen=True, slots=True)
 class HomebrewFeature:
@@ -34,6 +49,79 @@ class HomebrewFeature:
     level: int
     uses: int
     per: str
+
+
+@dataclass(frozen=True, slots=True)
+class HomebrewCredit:
+    """Подяка за відкритий матеріал: книга, видавець, автори, ліцензія, оригінал, ігрова система.
+
+    Персонаж тримає її разом із копією запису: подяка має лишатися, доки показано текст.
+    """
+
+    kind: str
+    document_title: str
+    license: str
+    document_key: str = ""
+    publisher: str = ""
+    authors: str = ""
+    game_system: str | None = None
+    url: str | None = None
+
+    @classmethod
+    def from_json(cls, kind: str, raw: Any) -> HomebrewCredit:  # noqa: ANN401 — довільний JSON
+        """`source` / `based_on` з бібліотеки homebrew (або збережене в персонажі); інакше ValueError."""
+        if kind not in CREDIT_KINDS:
+            raise ValueError(f"невідомий вид подяки {kind!r}")
+        if not isinstance(raw, Mapping):
+            raise ValueError(f"{kind}: має бути обʼєктом")
+        values: dict[str, str | None] = {}
+        for field in CREDIT_FIELDS:
+            value = raw.get(field)
+            if value is not None and not isinstance(value, str):
+                raise ValueError(f"{kind}.{field}: має бути рядком")
+            value = (value or "").strip()
+            if len(value) > MAX_CREDIT:
+                raise ValueError(f"{kind}.{field}: довше за {MAX_CREDIT} символів")
+            values[field] = value or None
+        if not values["document_title"] or not values["license"]:
+            raise ValueError(f"{kind}: без назви книги чи ліцензії подяка неповна")
+        if values["url"] and not SOURCE_URL.match(values["url"]):
+            raise ValueError(f"{kind}.url: лише http(s)")
+        return cls(
+            kind=kind,
+            document_title=values["document_title"],
+            license=values["license"],
+            document_key=values["document_key"] or "",
+            publisher=values["publisher"] or "",
+            authors=values["authors"] or "",
+            game_system=values["game_system"],
+            url=values["url"],
+        )
+
+    def to_json(self) -> dict[str, Any]:
+        return {"kind": self.kind, **{field: getattr(self, field) for field in CREDIT_FIELDS}}
+
+    @property
+    def line(self) -> str:
+        """«Джерело: Deep Magic, Kobold Press · OGL 1.0a» (з авторами, якщо вони відомі)."""
+        book = ", ".join(part for part in (self.document_title, self.publisher) if part)
+        authors = f" · Автори: {self.authors}" if self.authors else ""
+        return f"{CREDIT_KINDS[self.kind]}: {book}{authors} · {LICENSES.get(self.license, self.license)}"
+
+    @property
+    def system_note(self) -> str | None:
+        """«Інша система: Advanced 5th Edition», якщо матеріал не для 5e 2014; інакше None."""
+        if not self.game_system or self.game_system == "5e-2014":
+            return None
+        return SYSTEMS.get(self.game_system, f"Інша система: {self.game_system}")
+
+
+def library_credit(item: Mapping[str, Any]) -> HomebrewCredit | None:
+    """Подяка запису бібліотеки: `source` відкритого матеріалу, інакше `based_on` копії; звичайний запис — None."""
+    for kind in CREDIT_KINDS:
+        if item.get(kind) is not None:
+            return HomebrewCredit.from_json(kind, item[kind])
+    return None
 
 
 def is_homebrew(record: Mapping[str, Any]) -> bool:

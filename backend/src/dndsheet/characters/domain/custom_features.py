@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from dndsheet.compendium.domain.homebrew import VERSION_KEY
+from dndsheet.compendium.domain.homebrew import VERSION_KEY, HomebrewCredit
 from dndsheet.shared.errors import ValidationError
 from dndsheet.shared.kernel import MAX_LEVEL
 
@@ -32,10 +32,15 @@ RECHARGES = ("short", "long")
 RESOURCE_PREFIX = "custom:"
 
 
-def check_homebrew_key(owner: str, key: str | None) -> None:
-    """`hb:<id>@<n>` — з якого запису homebrew.voronin.app і якої версії взято (копія в персонажі)."""
+def check_homebrew_key(owner: str, key: str | None, credit: HomebrewCredit | None = None) -> None:
+    """`hb:<id>@<n>` — з якого запису homebrew.voronin.app і якої версії взято (копія в персонажі).
+
+    `credit` — подяка за відкритий матеріал, на якому запис збудовано; буває лише в копії з homebrew.
+    """
     if key is not None and not VERSION_KEY.match(key):
         raise ValidationError(f"{owner}: ключ homebrew має бути hb:<id>@<n>")
+    if credit is not None and key is None:
+        raise ValidationError(f"{owner}: подяка за відкритий матеріал буває лише в записі з homebrew")
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,6 +59,8 @@ class CustomFeature:
     recharge: str | None = None
     #: Узято з homebrew.voronin.app: `hb:<id>@<n>` (персонаж тримає копію саме цієї версії).
     homebrew: str | None = None
+    #: Подяка за відкритий матеріал (OGL, CC-BY), якщо запис з нього: лишається разом із текстом.
+    homebrew_credit: HomebrewCredit | None = None
 
     def __post_init__(self) -> None:
         key = (self.id or "").strip()
@@ -79,7 +86,7 @@ class CustomFeature:
         ):
             raise ValidationError(f"{name}: рівень має бути від 1 до {MAX_LEVEL}")
         self._validate_uses(name)
-        check_homebrew_key(name, self.homebrew)
+        check_homebrew_key(name, self.homebrew, self.homebrew_credit)
 
     def _validate_uses(self, name: str) -> None:
         if self.uses is None:

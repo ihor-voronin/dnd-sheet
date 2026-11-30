@@ -18,6 +18,7 @@ from dndsheet.characters.domain.character import Character
 from dndsheet.characters.domain.inventory import InventoryItem
 from dndsheet.characters.domain.proficiencies import Proficiencies, ProficiencyKind
 from dndsheet.characters.domain.services.derived_stats import ComputedSheet
+from dndsheet.compendium.domain.homebrew import HomebrewCredit
 
 #: Звідки взялося закляття: від класу (вибір гравця), виду або підкласу.
 SpellSource = Literal[
@@ -58,6 +59,7 @@ class SpellRow:
     note: str = ""
     #: Власне закляття з homebrew.voronin.app: `hb:<id>@<n>`.
     homebrew: str | None = None
+    homebrew_credit: HomebrewCredit | None = None
 
     @property
     def is_cantrip(self) -> bool:
@@ -86,6 +88,7 @@ class CustomFeatureRow:
     used: int
     resource_key: str | None
     homebrew: str | None = None
+    homebrew_credit: HomebrewCredit | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,6 +146,7 @@ def custom_feature_rows(character: Character) -> tuple[CustomFeatureRow, ...]:
             ),
             resource_key=feature.resource_key,
             homebrew=feature.homebrew,
+            homebrew_credit=feature.homebrew_credit,
         )
         for feature in character.custom_features
     )
@@ -192,6 +196,7 @@ def spell_rows(character: Character, computed: ComputedSheet) -> tuple[SpellRow,
             ritual=spell.ritual,
             note=computed.spell_notes.get(spell.name_en.casefold(), ""),
             homebrew=spell.homebrew,
+            homebrew_credit=spell.homebrew_credit,
         )
         for spell in character.spells
     ]

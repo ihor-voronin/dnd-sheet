@@ -5,7 +5,8 @@
 кешуються за `ETag` на гравця: незмінна бібліотека — `304` без тіла.
 
 Записи, що суперечать контракту (compendium/domain/homebrew.py), відкидаються з попередженням у
-журналі: краще без одного запису, ніж зламаний лист.
+журналі: краще без одного запису, ніж зламаний лист. Так само й відкритий матеріал без чинної
+подяки (`source` / `based_on`): показати його текст без подяки ліцензія не дозволяє.
 """
 
 from __future__ import annotations
@@ -54,6 +55,8 @@ class HomebrewEntry:
     version: int
     compendium: CompendiumEntry
     mechanics: Mapping[str, Any] | None
+    #: Подяка за відкритий матеріал: `source` (сам матеріал) або `based_on` (копія на його основі).
+    credit: homebrew.HomebrewCredit | None = None
 
     @property
     def key(self) -> str:
@@ -145,6 +148,7 @@ class HomebrewLibrary:
                     version=int(item["version"]),
                     compendium=CompendiumEntry.from_record(record),
                     mechanics=item.get("mechanics"),
+                    credit=homebrew.library_credit(item),
                 )
             except (KeyError, TypeError, ValueError, ValidationError) as exc:
                 log.warning(

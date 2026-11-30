@@ -587,7 +587,7 @@ def _features(
             "title": feature.get("name") or "",
             "en": "",
             "meta": _custom_feature_meta(feature),
-            "blocks": rule_blocks(feature.get("text")),
+            "blocks": rule_blocks(feature.get("text")) + credit_blocks(feature),
         }
         for feature in sheet.get("custom_features", [])
     ]
@@ -606,6 +606,17 @@ def _features(
     if choices:
         result.append({"title": "Вибори класу", "items": choices})
     return result
+
+
+def credit_lines(row: Mapping[str, Any]) -> list[str]:
+    """Подяка за відкритий матеріал з homebrew: «Джерело: … · OGL 1.0a» і, якщо треба, «Інша система: …»."""
+    credit = row.get("homebrew_credit") or {}
+    return [str(text) for text in (credit.get("line"), credit.get("system")) if text]
+
+
+def credit_blocks(row: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Ті самі рядки абзацами під текстом запису: ліцензія вимагає подяки там, де надруковано текст."""
+    return [{"kind": "p", "text": text, "muted": True} for text in credit_lines(row)]
 
 
 def _custom_feature_meta(feature: Mapping[str, Any]) -> str:
@@ -725,7 +736,7 @@ def _spellcasting(
                     else ""
                 ),
                 "group": spell.get("class_key") or f"src:{spell.get('source') or 'other'}",
-                "blocks": rule_blocks(spell.get("description_uk") or spell.get("description")),
+                "blocks": rule_blocks(spell.get("description_uk") or spell.get("description")) + credit_blocks(spell),
                 "higher": rule_blocks(
                     re.sub(
                         r"^\s*(?:\*\*)?(?:At Higher Levels|На вищих рівнях)\.(?:\*\*)?\s*",
@@ -807,6 +818,7 @@ def _inventory(sheet: Mapping[str, Any], item_name: Callable[..., dict[str, str]
             marks.append("зброя угоди")
         notes = str(item.get("notes") or "")
         notes = re.sub(r"^від (класу|передісторії)( · )?", "", notes).strip()
+        notes = " · ".join([notes, *credit_lines(item)]) if notes else " · ".join(credit_lines(item))
         items.append(
             {
                 **(

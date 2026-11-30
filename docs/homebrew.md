@@ -52,6 +52,17 @@ the JWKS when it sees an unknown `kid` (at most once a minute).
         («N разів до відпочинку», restored by rests).
       Like a player's own entries, homebrew adds no numbers to the sheet. A player who never signed
       in through id.voronin.app sees why there's no library.
+- [x] Credit for open materials. homebrew imports open-licensed books from Open5e (Kobold Press,
+      Tal'dorei, A5E…) under OGL 1.0a, CC-BY-4.0 or ORC, and those licenses require credit wherever
+      the text is shown. A library entry of such a material has `source`; a player's fork of one has
+      `based_on` (`document_key`, `document_title`, `publisher`, `authors`, `game_system`, `license`,
+      `url`). An entry whose credit is broken (no title or license, a non-http(s) link) is dropped like
+      any record that breaks the contract. The copy in the character keeps the credit
+      (`homebrew_credit` on every row it adds, also after the player edits the text), and the sheet
+      shows it under the text: «Джерело: Deep Magic, Kobold Press · OGL 1.0a», a link to the original,
+      and «Інша система: Advanced 5th Edition» / «Правила 2024» when the material isn't for 5e 2014.
+      The same lines go into the PDF and the sheet API (`homebrew_credit.line`, `.system`), so MCP
+      clients see them too.
 - [ ] Homebrew classes, species and backgrounds in the wizard and on level-up.
 - [ ] «A newer version exists» hints (`/api/v1/versions/latest`).
 
