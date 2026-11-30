@@ -247,6 +247,25 @@ What keeps it at that size: python:3.12-slim (~120 MB), WeasyPrint with fontTool
 (~46 MB). Python dependencies are installed in a separate stage without `.pyc` and
 without backend sources; uvicorn without `[standard]`.
 
+## Memory
+
+The container's `mem_limit` is in [deploy/compose.yml](../deploy/compose.yml); the VPS budget for all
+projects is in vps-infra's `docs/platform.md` § 3. Measured on 2026-11-30 in the production image
+(Python 3.12, heavy PDFs: multiclass 14, wizard 4, cleric 5, warlock 5, short and detailed, two rounds):
+
+| Stage | RSS |
+| --- | --- |
+| app created | 98 MB |
+| compendium loaded (3 818 entries, on first use) | 155 MB |
+| during a PDF | peak 240 MB (cgroup peak 221 MB) |
+| after PDFs | ~230 MB: WeasyPrint stays loaded; more renders don't add |
+
+In production the idle process is ~190 MB (server, threads, caches), so the worst case is ~270 MB:
+`mem_limit: 512m`. `MALLOC_ARENA_MAX=2` showed no difference in this probe and stays as cheap insurance
+for the threadpool. Next step: render PDFs in a short-lived child process (forkserver, HTML in,
+PDF out) — the child peaks at 80–100 MB and gives it back, the main process never loads WeasyPrint;
+then 384m.
+
 ## Pitfalls (already worked around)
 
 - **Terraform `local-exec` on Windows**: the `external` provider can't reach Docker

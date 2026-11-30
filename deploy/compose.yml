@@ -12,9 +12,14 @@ services:
       DNDSHEET_DATA_DIR: /app/var
       DNDSHEET_CONTENT_DIR: /app/content
       DNDSHEET_SPA_DIST: /app/frontend/dist
+      # Fewer glibc malloc arenas for the threadpool: less fragmentation, no measurable cost.
+      MALLOC_ARENA_MAX: "2"
     volumes:
       - /opt/dndsheet/var:/app/var # DNDSHEET_DATA_DIR; the data itself is in PostgreSQL
-    mem_limit: 768m # WeasyPrint peaks; swap absorbs the rest
+    # Measured 2026-11-30 in the prod image (heavy PDFs: multiclass 14, casters, detailed):
+    # 155 MB after the compendium loads, peak 240 MB during a PDF, ~230 MB after (WeasyPrint stays).
+    # In prod the baseline is ~190 MB, so the worst case is ~270 MB. docs/deploy.md § Memory.
+    mem_limit: 512m
     logging: # json-file, rotated: at most 3 × 10 MB, the oldest is dropped (about 2 MB a day now)
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
