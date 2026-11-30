@@ -26,8 +26,8 @@ from dndsheet.identity.domain.user import TelegramProfile, User
 
 log = logging.getLogger(__name__)
 
-#: Текст кнопки, що відкриває сайт як Mini App.
-BUTTON = "🎲 Відкрити лист персонажа"
+#: Текст кнопки, що відкриває сайт як Mini App. Без емодзі: голос сім'ї voronin.app.
+BUTTON = "Відкрити лист персонажа"
 
 #: Підпис до картинки: Telegram приймає до 1024 символів (без HTML-розмітки).
 CAPTION_LIMIT = 1024
