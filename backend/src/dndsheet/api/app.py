@@ -107,12 +107,12 @@ def _register_bot(app: FastAPI) -> None:
 
 
 def _configure_errors() -> None:
-    """Помилки 5xx бекенда — у GlitchTip на stats.voronin.app (проєкт dnd-api, Sentry SDK).
+    """Помилки 5xx бекенда — у Sentry (EU, проєкт dnd-api).
 
     Лише в продакшні: `DNDSHEET_SENTRY_DSN` у deploy/secrets/prod.env; без нього SDK не вмикається.
     `DNDSHEET_RELEASE` — git sha образу, щоб було видно, після якого деплою зʼявилася помилка.
-    Без персональних даних (`send_default_pii=False`) і без трасування; що просочиться, GlitchTip
-    вирізає сам (voronin.app.stats docs/errors.md).
+    Без персональних даних (`send_default_pii=False`) і без трасування; що просочиться, вирізає
+    Data Scrubber організації (voronin.app.stats docs/errors.md).
     """
     dsn = os.environ.get("DNDSHEET_SENTRY_DSN", "").strip()
     if not dsn:

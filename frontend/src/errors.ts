@@ -1,5 +1,5 @@
 /**
- * Помилки фронтенду — у GlitchTip на stats.voronin.app (проєкт dnd-web, Sentry SDK).
+ * Помилки фронтенду — у Sentry (EU, проєкт dnd-web).
  *
  * Лише на dnd.voronin.app: DSN дає сервер у `/api/v1/auth/config` (`errors_dsn`, із секретів продакшну),
  * тож локально й у тестах нічого не надсилається. SDK вантажиться окремим шматком після старту

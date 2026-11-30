@@ -1,7 +1,8 @@
 # Error reporting
 
-Errors go to GlitchTip on stats.voronin.app through the Sentry SDK (voronin.app.stats
-`docs/errors.md`). Grafana shows them on «Помилки» and «Нові помилки за 24 год».
+Errors go to Sentry (SaaS, EU region, organization voronin-app; owner's decision 2026-11-30, rules in
+voronin.app.brand `docs/guide/analytics.md`, setup in voronin.app.stats `docs/errors.md`). They don't
+depend on analytics consent: technical data, no cookies, no data of people.
 
 | Part | Project | Where it's set up | When it reports |
 | --- | --- | --- | --- |
@@ -10,8 +11,12 @@ Errors go to GlitchTip on stats.voronin.app through the Sentry SDK (voronin.app.
 
 - No personal data: `send_default_pii` / `sendDefaultPii` false, no tracing, no Replay. Don't put
   names, emails, id `sub`, Telegram ids or character names into contexts, tags or exception texts;
-  GlitchTip strips what leaks anyway.
+  the organization's Data Scrubber (IPs not stored, emails and our keys like `telegram_id`,
+  `character_name`, `sub` stripped, Enhanced Privacy) removes what leaks anyway; dnd-web also drops
+  errors from localhost, browser extensions and bots.
 - Release = the git sha of the build: `Dockerfile` takes `ARG GIT_SHA` (→ `VITE_RELEASE`,
   `DNDSHEET_RELEASE`); deploy.yml asks vps-infra's deploy-app.yml (v1) for it with `git-sha: true`.
 - Locally and in tests nothing is sent (no DSN, not the production host). DSNs live only in the
   encrypted `prod.env` (the secrets scanner rejects them in plain files).
+- The site sends no Content-Security-Policy; if one appears, `connect-src` needs
+  `https://o4512520735293440.ingest.de.sentry.io`.
