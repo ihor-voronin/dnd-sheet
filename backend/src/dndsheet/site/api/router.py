@@ -102,14 +102,20 @@ _UNICODE = {
 
 @lru_cache(maxsize=4)
 def _font_faces(assets: str) -> str:
-    """Alegreya з тієї самої збірки SPA (`/assets/*`, кеш на рік): сторінки виглядають як застосунок.
+    """Onest, Alegreya і JetBrains Mono з тієї самої збірки SPA (`/assets/*`, кеш на рік): сторінки
+    виглядають як застосунок — Onest в інтерфейсі, Alegreya в заголовках, моноширинний для адрес.
 
     Назви файлів із хешем, тож шукаємо їх у теці; немає збірки — системні шрифти з `site.css`.
     """
     faces = []
     folder = Path(assets)
-    for family, prefix in (("Alegreya", "alegreya"), ("Alegreya Sans", "alegreya-sans")):
-        for weight in (400, 700):
+    families = (
+        ("Onest", "onest", (400, 500, 600)),
+        ("Alegreya", "alegreya", (400, 700)),
+        ("JetBrains Mono", "jetbrains-mono", (400,)),
+    )
+    for family, prefix, weights in families:
+        for weight in weights:
             for subset, ranges in _UNICODE.items():
                 found = sorted(folder.glob(f"{prefix}-{subset}-{weight}-normal-*.woff2"))
                 if found:
