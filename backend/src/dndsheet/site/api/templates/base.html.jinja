@@ -80,14 +80,18 @@
     var counter = document.querySelector("[data-count]");
     var norm = function (value) { return value.toLocaleLowerCase("uk").replace(/[’ʼ']/g, "'").trim(); };
     input.hidden = false;
-    var searched = false;
+    // search (GA4, лише зі згоди — VoConsent.event сам перевіряє): що шукають у довіднику. Текст —
+    // коли людина перестала друкувати, до 100 знаків; схоже на email чи телефон — не надсилаємо.
+    var sent = "", timer = 0;
+    var report = function () {
+      var term = input.value.trim().slice(0, 100);
+      if (term.length < 2 || term === sent || /@|\d[\d\s()+-]{6,}/.test(term)) return;
+      sent = term;
+      if (window.VoConsent) window.VoConsent.event("search", { search_term: term });
+    };
     input.addEventListener("input", function () {
-      // kb_search: що пошуком у довіднику користуються — один раз на сторінку, без тексту запиту,
-      // лише зі згоди на аналітику.
-      if (!searched && input.value.trim().length >= 2 && window.VoConsent && window.VoConsent.get() === "granted" && window.gtag) {
-        searched = true;
-        window.gtag("event", "kb_search");
-      }
+      clearTimeout(timer);
+      timer = setTimeout(report, 1500);
       var wanted = norm(input.value);
       var shown = 0;
       rows.forEach(function (row) {

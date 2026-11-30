@@ -19,11 +19,16 @@ voronin.app family's consent banner (owner's decision, 2026-11-30; rules: voroni
   hash routes carry character ids, share tokens and Telegram's launch data, so the app runs with
   `data-pageview="manual"` and sends its own page views: `page_location` is the origin plus a path
   template, `page_title` a generic name (`document.title` holds character names) —
-  `frontend/src/analytics.ts`, `analyticsPath` in `App.tsx`.
+  `frontend/src/analytics.ts` (through consent.js's `VoConsent.page()` / `VoConsent.event()`, which also
+  reset the defaults every later GA4 event inherits), `analyticsPath` in `App.tsx`.
+- **Enhanced measurement** is on for the stream (owner's decision): scrolls, outbound links, site
+  search, forms, downloads. Nothing of ours leaks through it: no query strings anywhere; the PDF links
+  (`/export/pdf`) have no file extension, so GA doesn't count them as downloads (`pdf_export` does);
+  the only `<form>` is the local dev login.
 
 | Where | What |
 | --- | --- |
-| Compendium pages (`/kb`, guides) | page view from consent.js (path without query; paths have no ids of people); `kb_search` once per page when someone types in the section filter (no text) |
+| Compendium pages (`/kb`, guides) | page view from consent.js (path without query; paths have no ids of people); `search` `{search_term}` when someone stops typing in the section filter (1.5 s): up to 100 characters, never anything that looks like an email or a phone number |
 | The app (SPA) | `page_view` with templates `/`, `/create`, `/character/:id`, `/character/:id/level-up`, `/s/:token`, `/bugs`, `/mcp`, `/404`; again for the current page when consent comes mid-session (`vo:consent`) |
 | Wizard | `wizard_step` `{step}` on every step shown (the funnel), `character_create` on finish |
 | Sheet | `pdf_export` (owner and shared view), `share_create` |

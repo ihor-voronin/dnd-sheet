@@ -2,14 +2,16 @@
  *
  *   <script defer src="/static/consent.js" data-ga="G-XXXXXXX" data-privacy="https://id.voronin.app/privacy"></script>
  *   optional: data-voice="ty" (lol: «ти»), data-domain="voronin.app" (shared choice, default on *.voronin.app),
- *             data-path="/characters/:id" (page template instead of the real path), data-pageview="manual"
+ *             data-path="/characters/:id" + data-title="Лист персонажа" (template instead of the real path and
+ *             title, for pages with ids or names in them), data-pageview="manual"
  *             (no automatic page view: the SPA sends page_view itself on every route, see docs/guide/analytics.md)
  *
  * Until the person chooses «Дозволити аналітику», gtag.js is NOT loaded: no request goes to Google.
  * The choice is a cookie `vo_consent=granted|denied` on .voronin.app for 365 days, so one answer
  * covers every site of the family. «Лише необхідні» after a grant removes the _ga cookies.
  * Any element with [data-consent-open] reopens the banner (the footer link «Налаштування cookies»).
- * Styles: css/components.css («Consent»). window.VoConsent = { get, open, set }.
+ * Styles: css/components.css («Consent»). window.VoConsent = { get, open, set, page, event }:
+ * SPAs call VoConsent.page("/e/:id", "Картка") on every route and VoConsent.event("entry_publish", {kind}).
  */
 (function () {
   "use strict";
@@ -51,12 +53,18 @@
     window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
     window.gtag("consent", "default", { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied", analytics_storage: "granted" });
     window.gtag("js", new Date());
-    // The first page view goes without the query string; data-path gives a template for paths with ids
-    // («/characters/:id»); data-pageview="manual" leaves page views to the service (SPA routes).
+    // gtag keeps page_location / page_title / page_referrer from config as defaults for EVERY later event,
+    // so they must never carry ids or names. data-path / data-title give a template («/characters/:id»,
+    // «Лист персонажа»); in manual mode (SPA) the defaults are «/» and the site's name until the service
+    // calls VoConsent.page(template, title). The referrer is cut to its origin.
     var manual = cfg.pageview === "manual";
+    var ref = "";
+    try { ref = document.referrer ? new URL(document.referrer).origin + "/" : ""; } catch (e) { ref = ""; }
     window.gtag("config", cfg.ga, {
       allow_google_signals: false, allow_ad_personalization_signals: false, send_page_view: !manual,
-      page_location: location.origin + (cfg.path || location.pathname)
+      page_location: location.origin + (cfg.path || (manual ? "/" : location.pathname)),
+      page_title: cfg.title || (manual || cfg.path ? location.hostname : document.title),
+      page_referrer: ref
     });
     var s = document.createElement("script");
     s.async = true;
@@ -120,7 +128,21 @@
     close();
   }
 
-  window.VoConsent = { get: read, open: open, set: set };
+  // SPA helpers: page() re-sets the defaults every later event inherits (template path + generic title)
+  // and sends page_view; event() sends only after consent. Both do nothing before consent.
+  function page(path, title) {
+    if (read() !== "granted" || !cfg.ga || typeof window.gtag !== "function") return;
+    window.gtag("config", cfg.ga, {
+      allow_google_signals: false, allow_ad_personalization_signals: false, send_page_view: false,
+      page_location: location.origin + path, page_title: title || location.hostname, page_referrer: ""
+    });
+    window.gtag("event", "page_view");
+  }
+  function event(name, params) {
+    if (read() !== "granted" || typeof window.gtag !== "function") return;
+    window.gtag("event", name, params || {});
+  }
+  window.VoConsent = { get: read, open: open, set: set, page: page, event: event };
   function init() {
     document.addEventListener("click", function (e) {
       var el = e.target.closest && e.target.closest("[data-consent-open]");
