@@ -4,8 +4,9 @@
 
 * `render_html` — Jinja-шаблон заповнюється документом. Працює завжди й
   перевіряється тестами: саме тут видно, чи потрапив розділ на сторінку.
-* `render` — HTML перетворюється в PDF через WeasyPrint. Він імпортується
-  ліниво: на Windows без GTK його може не бути, і тоді адаптер кидає
+* `render` — HTML перетворюється в PDF через WeasyPrint в окремому короткоживучому
+  процесі (pdf_process.py): пік памʼяті рендеру не лишається в сервері, а сам сервер
+  WeasyPrint не імпортує. На Windows без GTK його може не бути, і тоді адаптер кидає
   `RendererUnavailable`, а не ламає застосунок на старті.
 """
 
@@ -26,6 +27,7 @@ from dndsheet.export.domain.renderer import (
     RenderResult,
     check_contract,
 )
+from dndsheet.export.infrastructure.pdf_process import PDF_PROCESS, PdfFailed, PdfProcess, PdfUnavailable
 from dndsheet.sheets.domain.document import SheetDocument
 
 DEFAULT_TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
@@ -44,8 +46,9 @@ def _font_urls() -> dict[str, str]:
 class PdfRenderer:
     format = RenderFormat.PDF
 
-    def __init__(self, templates_dir: Path | None = None) -> None:
+    def __init__(self, templates_dir: Path | None = None, process: PdfProcess | None = None) -> None:
         self._templates_dir = templates_dir or DEFAULT_TEMPLATES_DIR
+        self._process = process or PDF_PROCESS
         self._env = Environment(
             loader=FileSystemLoader(str(self._templates_dir)),
             autoescape=select_autoescape(["html", "jinja"]),
@@ -70,16 +73,7 @@ class PdfRenderer:
         return template.render(doc=document, o=opts)
 
     def render(self, document: SheetDocument, options: RenderOptions | None = None) -> RenderResult:
-        html = self.render_html(document, options)
-        try:
-            from weasyprint import HTML
-        except ImportError as exc:
-            raise RendererUnavailable("WeasyPrint не встановлено (потрібен extra `pdf` і GTK на Windows)") from exc
-        try:
-            pdf_bytes = HTML(string=html, base_url=str(self._templates_dir)).write_pdf()
-        except Exception as exc:  # noqa: BLE001 - помилки WeasyPrint різнорідні
-            raise RendererError(f"Не вдалося згенерувати PDF: {exc}") from exc
-
+        pdf_bytes = self._write_pdf(self.render_html(document, options))
         return RenderResult(
             format=self.format,
             content=pdf_bytes,
@@ -110,13 +104,15 @@ class PdfRenderer:
         detailed: bool = True,
         filename: str = "character-sheet.pdf",
     ) -> RenderResult:
-        html = self.character_html(view, options, detailed=detailed)
-        try:
-            from weasyprint import HTML
-        except ImportError as exc:
-            raise RendererUnavailable("WeasyPrint не встановлено (потрібен extra `pdf` і GTK на Windows)") from exc
-        try:
-            pdf_bytes = HTML(string=html, base_url=str(self._templates_dir)).write_pdf()
-        except Exception as exc:  # noqa: BLE001 - помилки WeasyPrint різнорідні
-            raise RendererError(f"Не вдалося згенерувати PDF: {exc}") from exc
+        pdf_bytes = self._write_pdf(self.character_html(view, options, detailed=detailed))
         return RenderResult(format=self.format, content=pdf_bytes, media_type="application/pdf", filename=filename)
+
+    def _write_pdf(self, html: str) -> bytes:
+        if not self.available():
+            raise RendererUnavailable("WeasyPrint не встановлено (потрібен extra `pdf` і GTK на Windows)")
+        try:
+            return self._process.write_pdf(html, str(self._templates_dir))
+        except PdfUnavailable as exc:  # pragma: no cover — бібліотека є, а системних залежностей нема
+            raise RendererUnavailable(f"WeasyPrint недоступний: {exc}") from exc
+        except PdfFailed as exc:
+            raise RendererError(f"Не вдалося згенерувати PDF: {exc}") from exc

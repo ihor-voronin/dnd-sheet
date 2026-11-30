@@ -261,11 +261,23 @@ projects is in vps-infra's `docs/platform.md` § 3. Measured on 2026-11-30 in th
 | during a PDF | peak 240 MB (cgroup peak 221 MB) |
 | after PDFs | ~230 MB: WeasyPrint stays loaded; more renders don't add |
 
-In production the idle process is ~190 MB (server, threads, caches), so the worst case is ~270 MB:
-`mem_limit: 512m`. `MALLOC_ARENA_MAX=2` showed no difference in this probe and stays as cheap insurance
-for the threadpool. Next step: render PDFs in a short-lived child process (forkserver, HTML in,
-PDF out) — the child peaks at 80–100 MB and gives it back, the main process never loads WeasyPrint;
-then 384m.
+In production the idle process is ~190 MB (server, threads, caches). `MALLOC_ARENA_MAX=2` showed no
+difference in this probe and stays as cheap insurance for the threadpool.
+
+**PDFs render in a short-lived child process** (`export/infrastructure/pdf_process.py`): the server
+builds the HTML, a fresh `forkserver` process (no preloaded modules) imports WeasyPrint, writes the PDF
+and exits. The server never imports WeasyPrint; renders queue one at a time; a render that takes
+longer than 60 s is killed and the next one gets a new process. Measured with uvicorn in the image
+(5 PDFs, then 3 at once):
+
+| | before | after |
+| --- | --- | --- |
+| server RSS after PDFs | 225–246 MB, grows with parallel PDFs | 178 MB, flat |
+| cgroup anon after PDFs | +50 MB over idle | +21 MB (forkserver + resource tracker) |
+| heavy PDF (multiclass 14, detailed) | peak 240 MB in the server | server 165 MB + child 80–100 MB, given back |
+| time per PDF | ~0.4 s | ~1.0 s (the child imports WeasyPrint) |
+
+Worst case in production ≈ 190 + 100 ≈ 290 MB → `mem_limit` can go to 384m after a week of real numbers.
 
 ## Pitfalls (already worked around)
 
