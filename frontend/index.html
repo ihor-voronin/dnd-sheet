@@ -64,18 +64,22 @@
       })();
     </script>
     <!--
-      Analytics of the voronin.app family: Umami on stats.voronin.app, no cookies, no IP, Do Not Track
-      respected, no query strings. Views are sent by the app with path templates (src/analytics.ts):
-      the hash routes carry character ids and share tokens. data-domains: production only.
+      Analytics of the voronin.app family: Google Analytics 4 only after «Дозволити аналітику» in the
+      brand's consent banner (static/consent.js, a copy of voronin.app.brand components/consent.js).
+      Until then gtag.js isn't loaded at all. data-pageview="manual": the app sends page views itself
+      with path templates and generic titles (src/analytics.ts) — the hash routes carry character ids,
+      share tokens and Telegram's launch data. Off the production domain GA's opt-out flag is set.
     -->
+    <link rel="stylesheet" href="/static/consent.css" />
+    <script>
+      if (location.hostname !== "dnd.voronin.app") window["ga-disable-G-R4FJXTZ27P"] = true;
+    </script>
     <script
       defer
-      src="https://stats.voronin.app/script.js"
-      data-website-id="0daa3a42-deef-4b01-ab3c-39855abe2c78"
-      data-domains="dnd.voronin.app"
-      data-do-not-track="true"
-      data-exclude-search="true"
-      data-auto-track="false"
+      src="/static/consent.js"
+      data-ga="G-R4FJXTZ27P"
+      data-privacy="https://id.voronin.app/privacy"
+      data-pageview="manual"
     ></script>
   </head>
   <body>

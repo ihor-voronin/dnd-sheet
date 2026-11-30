@@ -1,0 +1,91 @@
+/* The analytics consent banner (consent.js) in dnd's look: voronin.app.brand css/components.css
+ * «Consent» with dnd's buttons. Bottom of the screen, not a modal; both choices look the same. */
+.vo-consent {
+  position: fixed;
+  z-index: 60;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  box-sizing: border-box;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 16px 24px;
+  display: grid;
+  gap: 12px;
+  border: 1px solid var(--line, #243046);
+  border-radius: var(--r-card, 2px);
+  background: var(--surface-raised, #1a2333);
+  color: var(--ink, #e6ecf5);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  font-family: inherit;
+}
+.vo-consent[hidden] {
+  display: none;
+}
+.vo-consent-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.vo-consent .vo-link {
+  color: var(--accent-text, #f47c84);
+}
+.vo-consent .vo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.vo-consent .vo-btn {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--field-line, #66738c);
+  border-radius: var(--r-field, 2px);
+  background: transparent;
+  color: var(--ink, #e6ecf5);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.vo-consent .vo-btn:hover {
+  border-color: var(--accent-text, #f47c84);
+}
+.vo-consent .vo-btn:focus-visible,
+.vo-consent .vo-link:focus-visible,
+.vo-footer-btn:focus-visible {
+  outline: 2px solid var(--focus-ring, #f47c84);
+  outline-offset: 2px;
+}
+@media (max-width: 480px) {
+  .vo-consent .vo-actions > * {
+    flex: 1 1 100%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vo-consent:not([hidden]) {
+    animation: vo-rise 200ms ease-out;
+  }
+}
+@keyframes vo-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media print {
+  .vo-consent {
+    display: none;
+  }
+}
+.vo-footer-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.vo-footer-btn:hover {
+  color: var(--ink, #e6ecf5);
+}

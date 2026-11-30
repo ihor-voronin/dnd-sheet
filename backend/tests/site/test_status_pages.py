@@ -82,10 +82,13 @@ def test_every_code_has_a_page_and_sign_in_goes_to_our_login() -> None:
     assert 'href="/api/v1/auth/login"' in page and 'href="/login"' not in page
 
 
-def test_compendium_pages_carry_the_family_analytics_and_error_pages_do_not(client: TestClient) -> None:
+def test_compendium_pages_carry_the_consent_banner_and_error_pages_do_not(client: TestClient) -> None:
     page = client.get("/kb", headers=HTML).text
-    assert 'src="https://stats.voronin.app/script.js"' in page
-    assert 'data-website-id="0daa3a42-deef-4b01-ab3c-39855abe2c78"' in page
-    assert 'data-exclude-search="true"' in page and 'data-do-not-track="true"' in page
-    assert 'window.umami.track("kb-search")' in page
-    assert "stats.voronin.app" not in client.get("/boom", headers=HTML).text
+    assert '<script defer src="/static/consent.js" data-ga="G-R4FJXTZ27P"' in page
+    assert 'data-privacy="https://id.voronin.app/privacy"' in page
+    # GA4 лише після згоди: у сторінці немає gtag.js, лише consent.js, який його вантажить.
+    assert "googletagmanager.com" not in page and "stats.voronin.app" not in page
+    assert 'window["ga-disable-G-R4FJXTZ27P"] = true' in page
+    assert "data-consent-open" in page
+    assert 'window.VoConsent.get() === "granted"' in page and 'window.gtag("event", "kb_search")' in page
+    assert "consent.js" not in client.get("/boom", headers=HTML).text

@@ -573,7 +573,11 @@ function Shell() {
         ·{" "}
         <a href="/mcp" onClick={inApp(navigate, { name: "mcp" })}>
           ІІ-асистент (MCP)
-        </a>
+        </a>{" "}
+        · {/* Банер згоди на аналітику знову (static/consent.js ловить [data-consent-open]). */}
+        <button type="button" className="vo-footer-btn" data-consent-open="">
+          Налаштування cookies
+        </button>
         <span className="site-footer__note">
           {" "}
           · неофіційний некомерційний фанатський проєкт ·{" "}
