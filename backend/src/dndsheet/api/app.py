@@ -37,6 +37,8 @@ from dndsheet.characters.infrastructure.compendium_rules import (
 )
 from dndsheet.compendium.api.router import router as compendium_router
 from dndsheet.compendium.infrastructure.factory import build_service
+from dndsheet.compendium.infrastructure.homebrew_library import HomebrewLibrary
+from dndsheet.compendium.infrastructure.homebrew_signing import HomebrewSigner
 from dndsheet.export.application.registry import RendererRegistry
 from dndsheet.export.domain.renderer import RendererError, RendererUnavailable, RenderOptions
 from dndsheet.export.infrastructure.markdown_renderer import MarkdownRenderer
@@ -210,6 +212,7 @@ def create_app() -> FastAPI:
     _configure_mcp(app, storage, dist / "index.html")
     _configure_crawlers(app)
     app.include_router(site_router)
+    _configure_homebrew(app)
     _configure_spa_paths(app, dist / "index.html")
     # Помилки: сторінки сім'ї voronin.app для браузера, problem+json для /api (site/api/status_pages.py).
     status_pages.install(app)
@@ -328,6 +331,24 @@ def _configure_crawlers(app: FastAPI) -> None:
 
 #: Сторінки SPA зі справжньою адресою (решта — `#/…`): їх віддає той самий index.html.
 SPA_PATHS = ("/bugs",)
+
+
+def _configure_homebrew(app: FastAPI) -> None:
+    """Бібліотека гравця на homebrew.voronin.app (compendium/infrastructure/homebrew_*.py).
+
+    `DNDSHEET_HOMEBREW_SIGNING_KEYS` — ключі підпису (без них homebrew вимкнено: ні JWKS, ні запитів),
+    `DNDSHEET_HOMEBREW_URL` — адреса API (у продакшні http://homebrew-app:8000 у мережі edge).
+    `/.well-known/jwks.json` — відкриті ключі, якими homebrew перевіряє наші токени.
+    """
+    signer = HomebrewSigner.from_env(os.environ.get("DNDSHEET_HOMEBREW_SIGNING_KEYS", ""))
+    base_url = os.environ.get("DNDSHEET_HOMEBREW_URL", "").strip()
+    app.state.homebrew = HomebrewLibrary(base_url, signer) if signer and base_url else None
+    if signer is None:
+        return
+
+    @app.get("/.well-known/jwks.json", include_in_schema=False)
+    def homebrew_jwks() -> JSONResponse:
+        return JSONResponse(signer.jwks(), headers={"Cache-Control": "public, max-age=60"})
 
 
 def _configure_spa_paths(app: FastAPI, index: Path) -> None:
