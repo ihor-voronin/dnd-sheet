@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 
 import App from "./App";
+import { startErrorReporting } from "./errors";
 import "./sheet.css";
 import "./styles.css";
 import "./theme.css";
@@ -27,3 +28,6 @@ ReactDOM.createRoot(container).render(
     <App />
   </React.StrictMode>,
 );
+
+// Помилки — у GlitchTip, лише на dnd.voronin.app; SDK приходить окремим шматком, коли застосунок уже живий.
+void startErrorReporting();

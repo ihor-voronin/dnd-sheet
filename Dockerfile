@@ -12,6 +12,9 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 
 COPY frontend/ ./
+# Git sha of the build (vps-infra deploy-app.yml passes it): the release in GlitchTip errors.
+ARG GIT_SHA=
+ENV VITE_RELEASE=$GIT_SHA
 # tsc --noEmit && vite build (see frontend/package.json)
 RUN npm run build
 
@@ -93,6 +96,11 @@ EXPOSE 8000
 
 HEALTHCHECK --interval=10s --timeout=3s --start-period=30s --retries=6 \
     CMD python -c "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2).status == 200 else 1)"
+
+# The same git sha for backend errors (DNDSHEET_RELEASE -> api/app.py `_configure_errors`).
+# Last, so a new sha doesn't invalidate the layers above.
+ARG GIT_SHA=
+ENV DNDSHEET_RELEASE=$GIT_SHA
 
 # 0.0.0.0 is required: otherwise the port isn't visible outside the container
 CMD ["python", "-m", "uvicorn", "dndsheet.main:app", "--host", "0.0.0.0", "--port", "8000"]

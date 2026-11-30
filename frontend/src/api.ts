@@ -90,6 +90,8 @@ export interface AuthConfig {
   login?: "telegram" | "id";
   /** Сторінка акаунта id.voronin.app (прив'язати Telegram), лише в режимі `id`. */
   id_account_url?: string | null;
+  /** GlitchTip фронтенду (лише надсилання) — є тільки в продакшні: src/errors.ts. */
+  errors_dsn?: string | null;
 }
 
 export function fetchAuthConfig(): Promise<AuthConfig> {

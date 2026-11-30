@@ -131,6 +131,7 @@ def test_guest_sees_compendium_but_not_characters(monkeypatch: pytest.MonkeyPatc
         "dev_login": True,
         "login": "telegram",
         "id_account_url": None,
+        "errors_dsn": None,
     }
 
 
