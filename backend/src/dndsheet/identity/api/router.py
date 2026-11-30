@@ -148,6 +148,8 @@ def config(request: Request) -> dict[str, Any]:
         # `id` — кнопка «Увійти через id.voronin.app» замість віджета Telegram (DNDSHEET_LOGIN).
         "login": login,
         "id_account_url": f"{client.issuer}/account" if login == "id" and client is not None else None,
+        # GlitchTip фронтенду (dnd-web, лише надсилання): DNDSHEET_SENTRY_WEB_DSN у prod.env; frontend/src/errors.ts.
+        "errors_dsn": os.environ.get("DNDSHEET_SENTRY_WEB_DSN", "").strip() or None,
     }
 
 

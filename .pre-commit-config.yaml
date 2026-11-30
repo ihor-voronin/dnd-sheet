@@ -66,6 +66,9 @@ repos:
         name: trufflehog — secrets in changed files
         language: docker_image
         entry: trufflesecurity/trufflehog:3.90.0 filesystem --fail --no-update --log-level=-1
+        # Lock files hold only package hashes; once a dependency is named «sentry», trufflehog's
+        # SentryToken detector takes any 64-hex hash in the file for a token (false positive).
+        exclude: ^(uv\.lock|frontend/package-lock\.json)$
 
   - repo: https://github.com/shellcheck-py/shellcheck-py
     rev: v0.11.0.1-1

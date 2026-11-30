@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import sentry_sdk
 from fastapi import FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
@@ -105,7 +106,28 @@ def _register_bot(app: FastAPI) -> None:
     ).start()
 
 
+def _configure_errors() -> None:
+    """Помилки 5xx бекенда — у GlitchTip на stats.voronin.app (проєкт dnd-api, Sentry SDK).
+
+    Лише в продакшні: `DNDSHEET_SENTRY_DSN` у deploy/secrets/prod.env; без нього SDK не вмикається.
+    `DNDSHEET_RELEASE` — git sha образу, щоб було видно, після якого деплою зʼявилася помилка.
+    Без персональних даних (`send_default_pii=False`) і без трасування; що просочиться, GlitchTip
+    вирізає сам (voronin.app.stats docs/errors.md).
+    """
+    dsn = os.environ.get("DNDSHEET_SENTRY_DSN", "").strip()
+    if not dsn:
+        return
+    sentry_sdk.init(
+        dsn=dsn,
+        release=os.environ.get("DNDSHEET_RELEASE", "").strip() or None,
+        environment="production",
+        traces_sample_rate=0,
+        send_default_pii=False,
+    )
+
+
 def create_app() -> FastAPI:
+    _configure_errors()
     app = FastAPI(
         title="dndsheet",
         version="0.1.0",
