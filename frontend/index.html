@@ -63,6 +63,20 @@
         if (fromTelegram) document.write('<script src="https://telegram.org/js/telegram-web-app.js?59"><\/script>');
       })();
     </script>
+    <!--
+      Analytics of the voronin.app family: Umami on stats.voronin.app, no cookies, no IP, Do Not Track
+      respected, no query strings. Views are sent by the app with path templates (src/analytics.ts):
+      the hash routes carry character ids and share tokens. data-domains: production only.
+    -->
+    <script
+      defer
+      src="https://stats.voronin.app/script.js"
+      data-website-id="0daa3a42-deef-4b01-ab3c-39855abe2c78"
+      data-domains="dnd.voronin.app"
+      data-do-not-track="true"
+      data-exclude-search="true"
+      data-auto-track="false"
+    ></script>
   </head>
   <body>
     <div id="root"></div>

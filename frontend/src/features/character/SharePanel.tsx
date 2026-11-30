@@ -12,8 +12,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
+import { track } from "../../analytics";
 import { createShare, fetchAuthConfig, fetchShare, revokeShare } from "../../api";
 import { inTelegram, shareToTelegram, telegramShareLink } from "../../telegram";
+
+/** Посилання створено: подія для аналітики (без токена й без персонажа). */
+function shared<T>(result: T): T {
+  track("share-create");
+  return result;
+}
 
 export function SharePanel({ characterId, onClose }: { characterId: string; onClose: () => void }) {
   const [token, setToken] = useState<string | null | undefined>(undefined);
@@ -76,7 +83,7 @@ export function SharePanel({ characterId, onClose }: { characterId: string; onCl
           type="button"
           className="button button--primary"
           disabled={busy}
-          onClick={() => void act(() => createShare(characterId))}
+          onClick={() => void act(() => createShare(characterId).then(shared))}
         >
           Створити посилання
         </button>
@@ -125,7 +132,7 @@ export function SharePanel({ characterId, onClose }: { characterId: string; onCl
               type="button"
               className="link-button"
               disabled={busy}
-              onClick={() => void act(() => createShare(characterId))}
+              onClick={() => void act(() => createShare(characterId).then(shared))}
               title="Старе посилання перестане працювати"
             >
               Нове посилання
