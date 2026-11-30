@@ -448,24 +448,11 @@ function Shell() {
   return (
     <main className={route.name === "character" || route.name === "shared" ? "app app--board" : "app"}>
       <div className="topbar">
-        <a className="badge badge--home" href="/#/" title="На головну">
-          <img className="topbar__mark" src="/favicon.svg" alt="" width={20} height={20} />
-          Книга гравця 2014 ·{" "}
-          {route.name === "create"
-            ? "створення персонажа"
-            : route.name === "levelup"
-              ? "підвищення рівня"
-              : route.name === "shared"
-                ? "лист персонажа · перегляд"
-                : route.name === "home"
-                  ? "головна"
-                  : route.name === "bugs"
-                    ? "знайшли помилку"
-                    : route.name === "oauth"
-                      ? "підключення застосунку"
-                      : route.name === "mcp"
-                        ? "ІІ-асистент"
-                        : "лист персонажа"}
+        {/* Шапка сім'ї voronin.app (voronin.app.brand, docs/family.md): знак проєкту 28 px + назва + «.voronin.app» моноширинним. */}
+        <a className="site-brand" href="/#/" title="На головну" aria-label="dnd.voronin.app — на головну">
+          <img className="site-brand__mark" src="/mark.svg" alt="" width={28} height={28} />
+          <span className="site-brand__name">dnd</span>
+          <span className="site-brand__domain">.voronin.app</span>
         </a>
         <nav className="topnav" aria-label="Розділи">
           <button

@@ -1260,11 +1260,6 @@ body {
   gap: 8px 16px;
 }
 
-.topnav [aria-current="page"] {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
 .userbar {
   display: inline-flex;
   align-items: baseline;
@@ -1847,17 +1842,6 @@ input[type="radio"] {
     width: 22px;
     height: 22px;
   }
-}
-
-/* Назва сайту — посилання на головну. */
-.badge--home {
-  color: inherit;
-  text-decoration: none;
-}
-
-.badge--home:hover,
-.badge--home:focus-visible {
-  text-decoration: underline;
 }
 
 /* У перегляді за посиланням підказки до дій («клік витрачає») не потрібні. */
