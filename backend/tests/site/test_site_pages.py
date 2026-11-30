@@ -43,6 +43,7 @@ def tmp() -> Iterator[Path]:
     (TMP / "dist" / "assets").mkdir(parents=True)
     (TMP / "dist" / "index.html").write_text("<!doctype html><title>SPA</title><div id=root></div>", encoding="utf-8")
     (TMP / "dist" / "assets" / "alegreya-cyrillic-400-normal-abc.woff2").write_bytes(b"font")
+    (TMP / "dist" / "assets" / "onest-cyrillic-400-normal-abc.woff2").write_bytes(b"font")
     try:
         yield TMP
     finally:
@@ -105,8 +106,11 @@ def test_home_links_every_section(client: TestClient) -> None:
     assert '<link rel="canonical" href="http://localhost:8000/kb">' in html
     assert 'href="/kb/glossary"' in html and 'href="/guides/create-character"' in html
     assert "noindex" not in html
-    # Шрифти — з тієї самої збірки SPA, з хешем у назві.
+    # Шрифти — з тієї самої збірки SPA, з хешем у назві: Onest для інтерфейсу, Alegreya для заголовків.
+    assert "font-family:'Onest'" in html and "url(/assets/onest-cyrillic-400-normal-abc.woff2)" in html
     assert "url(/assets/alegreya-cyrillic-400-normal-abc.woff2)" in html
+    # Сторінки довідника — проєкт сім'ї voronin.app: знак у шапці й підпис у футері.
+    assert '<img src="/favicon.svg"' in html and "частина voronin.app" in html
     assert response.headers["cache-control"].startswith("public")
 
 

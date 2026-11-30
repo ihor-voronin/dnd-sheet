@@ -109,7 +109,7 @@ def test_new_user_gets_one_welcome(monkeypatch: pytest.MonkeyPatch) -> None:
     assert message["chat_id"] == 42
     assert message["photo"][:8] == b"\x89PNG\r\n\x1a\n"
     assert "Telegram" in message["caption"]
-    assert message["button"] == ("🎲 Відкрити лист персонажа", "https://dnd.example.test/")
+    assert message["button"] == ("Відкрити лист персонажа", "https://dnd.example.test/")
 
     _login(client)  # той самий гравець удруге — уже не новий
     assert len(bot.sent) == 1
