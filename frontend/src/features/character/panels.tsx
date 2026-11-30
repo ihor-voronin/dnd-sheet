@@ -149,7 +149,7 @@ export function ActionSpells({
   );
 }
 
-/** Ячейки заклять: заповнена клітинка = доступна, натиск гасить/повертає одну. */
+/** Комірки заклять: заповнена клітинка = доступна, натиск гасить/повертає одну. */
 function SlotTrack({
   label,
   title,
@@ -176,8 +176,8 @@ function SlotTrack({
               type="button"
               className={`slot-track__box ${spent ? "is-spent" : "is-ready"}`}
               aria-pressed={!spent}
-              aria-label={`${title}: ячейка ${index + 1} — ${spent ? "витрачена" : "доступна"}`}
-              title={spent ? `${title}: повернути ячейку` : `${title}: витратити ячейку`}
+              aria-label={`${title}: комірка ${index + 1} — ${spent ? "витрачена" : "доступна"}`}
+              title={spent ? `${title}: повернути комірку` : `${title}: витратити комірку`}
               onClick={() => onChange(spent ? used - 1 : used + 1)}
             />
           );
