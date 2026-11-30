@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 
 import {
+  ApiError,
   fetchAuthConfig,
   fetchCharacter,
   fetchCharacters,
@@ -12,6 +13,7 @@ import {
   loginTelegramWebApp,
   logout,
 } from "./api";
+import { LoadError, NotFound } from "./components/StatusNotes";
 import { LinkTelegramHint, LoginPanel, loginNavigation, signInThroughId } from "./features/auth/Login";
 import { BugReport } from "./features/bugs/BugReport";
 import { CharacterView } from "./features/character/CharacterView";
@@ -46,7 +48,8 @@ type Route =
   | { name: "kb"; section?: KbSection; key?: string }
   | { name: "bugs" }
   | { name: "oauth"; request: string }
-  | { name: "mcp" };
+  | { name: "mcp" }
+  | { name: "notfound" };
 
 /** Сторінки SPA зі справжньою адресою; решта живе в `#/…` (сервер: `SPA_PATHS` в `api/app.py`). */
 const PATH_ROUTES: Record<string, Route> = { "/bugs": { name: "bugs" }, "/mcp": { name: "mcp" } };
@@ -81,7 +84,9 @@ function parseRoute(): Route {
     const tab = new URLSearchParams(query ?? "").get("tab") ?? undefined;
     return { name: "character", id: decodeURIComponent(id), tab };
   }
-  return { name: "home" };
+  // Порожній хеш — головна; `#tgWebAppData=…` і подібні параметри Telegram — теж. Решта — такого нема.
+  if (!hash || hash.includes("=")) return { name: "home" };
+  return { name: "notfound" };
 }
 
 /** Адреса маршруту: справжній шлях для /bugs і /mcp, `/#/…` для решти. */
@@ -89,6 +94,8 @@ export function routeUrl(next: Route): string {
   if (next.name === "bugs") return "/bugs";
   if (next.name === "mcp") return "/mcp";
   if (next.name === "kb") return kbUrl(next.section, next.key);
+  // Неіснуючу адресу не переписуємо: людина бачить, що саме набрала.
+  if (next.name === "notfound") return `${window.location.pathname}${window.location.hash}`;
   const hash =
     next.name === "home"
       ? "#/"
@@ -170,7 +177,7 @@ function scrollToWhenReady(id: string, attempt = 0) {
 }
 
 function CharactersList({ navigate }: { navigate: (next: Route) => void }) {
-  const { data, isPending, error } = useQuery({
+  const { data, isPending, error, refetch } = useQuery({
     queryKey: ["characters"],
     queryFn: fetchCharacters,
   });
@@ -202,11 +209,7 @@ function CharactersList({ navigate }: { navigate: (next: Route) => void }) {
         </button>
       </div>
       {isPending ? <p className="status">Читаємо збережених…</p> : null}
-      {error ? (
-        <p className="status status--error">
-          Не вдалося прочитати список: {error instanceof Error ? error.message : String(error)}
-        </p>
-      ) : null}
+      {error ? <LoadError what="прочитати список" error={error} onRetry={() => void refetch()} /> : null}
       {data?.draft_id && full ? (
         <p className="hint">Є незавершене створення персонажа — завершити його можна, коли звільниться місце.</p>
       ) : null}
@@ -256,19 +259,16 @@ function CharactersList({ navigate }: { navigate: (next: Route) => void }) {
 
 function CharacterPage({ id, tab, navigate }: { id: string; tab?: string; navigate: (next: Route) => void }) {
   const queryClient = useQueryClient();
-  const { data, isPending, error } = useQuery({
+  const { data, isPending, error, refetch } = useQuery({
     queryKey: ["character", id],
     queryFn: () => fetchCharacter(id),
   });
 
   if (isPending) return <p className="status">Читаємо персонажа…</p>;
-  if (error) {
-    return (
-      <p className="status status--error">
-        Не вдалося прочитати персонажа: {error instanceof Error ? error.message : String(error)}
-      </p>
-    );
+  if (error instanceof ApiError && error.status === 404) {
+    return <NotFound onHome={() => navigate({ name: "home" })} />;
   }
+  if (error) return <LoadError what="прочитати персонажа" error={error} onRetry={() => void refetch()} />;
   return (
     <>
       <p className="crumbs">
@@ -406,6 +406,7 @@ const PAGE_TITLES: Partial<Record<Route["name"], string>> = {
   mcp: "ІІ-асистент (MCP) для листа персонажа D&D 5e",
   bugs: "Знайшли помилку? — лист персонажа D&D 5e",
   oauth: "Підключення застосунку — лист персонажа D&D 5e",
+  notfound: "Цієї сторінки немає в книзі · dnd.voronin.app",
 };
 
 export function pageTitle(route: Route): string {
@@ -535,6 +536,7 @@ function Shell() {
       {user && route.name === "levelup" ? <LevelUpPage id={route.id} navigate={navigate} /> : null}
       {route.name === "shared" ? <SharedPage token={route.token} /> : null}
       {route.name === "bugs" ? <BugReport /> : null}
+      {route.name === "notfound" ? <NotFound onHome={() => navigate({ name: "home" })} /> : null}
       {route.name === "oauth" ? <Consent requestId={route.request} /> : null}
       {route.name === "mcp" ? <McpGuide signedIn={Boolean(user)} /> : null}
       <footer className="site-footer">
