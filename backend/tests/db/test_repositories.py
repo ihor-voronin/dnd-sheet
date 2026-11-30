@@ -438,6 +438,11 @@ def test_sessions_by_id_session(stores: Stores) -> None:
     identity.create(user.id, "s1", expires_at=10_000.0, sid="sid-a")
     identity.create(user.id, "s2", expires_at=10_000.0, sid="sid-b")
     identity.create(user.id, "s3", expires_at=10_000.0)
+    identity.create(user.id, "s4", expires_at=10_000.0, sid="sid-c", id_token="tok-c")
+    # Вихід віддає id_token сесії (підказку для id), а сесія без нього чи вже закрита — None.
+    assert identity.delete("s4") == "tok-c"
+    assert identity.delete("s4") is None
+    assert identity.user_id("s4", now=1.0) is None
     assert identity.delete_by_sid("sid-a") == 1
     assert identity.delete_by_sid("sid-a") == 0
     assert identity.user_id("s1", now=1.0) is None

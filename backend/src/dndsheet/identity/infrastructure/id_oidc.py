@@ -137,18 +137,24 @@ class IdClient:
             params["prompt"] = prompt
         return f"{self.discovery()['authorization_endpoint']}?{urlencode(params)}"
 
-    def end_session_url(self, post_logout: str) -> str | None:
-        """Вихід з id і повернення на `post_logout`; `None` — id не оголошує `end_session_endpoint`."""
+    def end_session_url(self, post_logout: str, id_token_hint: str | None = None) -> str | None:
+        """Вихід з id і повернення на `post_logout`; `None` — id не оголошує `end_session_endpoint`.
+
+        З `id_token_hint` id закриває саме ту свою сесію (`sid` токена) й одразу повертає на сайт;
+        без нього показує сторінку вибору, яку сесію закрити. Прострочений токен як підказка годиться.
+        """
         endpoint = self.discovery().get("end_session_endpoint")
         if not isinstance(endpoint, str):
             return None
         params = {"client_id": self.client_id, "post_logout_redirect_uri": post_logout}
+        if id_token_hint:
+            params["id_token_hint"] = id_token_hint
         return f"{endpoint}?{urlencode(params)}"
 
     # --- токени -------------------------------------------------------------
 
-    def exchange(self, code: str, verifier: str, nonce: str) -> dict[str, Any]:
-        """Код → перевірені claim'и id_token."""
+    def exchange(self, code: str, verifier: str, nonce: str) -> tuple[dict[str, Any], str]:
+        """Код → (перевірені claim'и id_token, сам id_token)."""
         response = self.http.post_form(
             self.discovery()["token_endpoint"],
             {
@@ -166,7 +172,7 @@ class IdClient:
         received = claims.get("nonce")
         if not isinstance(received, str) or not received or received != nonce:
             raise IdError("nonce id_token не збігається")
-        return claims
+        return claims, id_token
 
     def verify_logout_token(self, token: str) -> tuple[str | None, str | None]:
         """`logout_token` → (sid, sub); хоч одне з них є. Інакше `IdError`."""

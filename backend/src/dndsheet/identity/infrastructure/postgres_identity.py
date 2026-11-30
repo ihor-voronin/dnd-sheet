@@ -164,11 +164,13 @@ class PostgresIdentityStore:
 
     # --- сесії ---------------------------------------------------------------
 
-    def create(self, user_id: str, token_hash: str, expires_at: float, sid: str | None = None) -> None:
+    def create(
+        self, user_id: str, token_hash: str, expires_at: float, sid: str | None = None, id_token: str | None = None
+    ) -> None:
         with self.pool.connection() as connection:
             connection.execute(
-                "INSERT INTO sessions (token_hash, user_id, expires_at, sid) VALUES (%s, %s, %s, %s)",
-                (token_hash, user_id, expires_at, sid),
+                "INSERT INTO sessions (token_hash, user_id, expires_at, sid, id_token) VALUES (%s, %s, %s, %s, %s)",
+                (token_hash, user_id, expires_at, sid, id_token),
             )
 
     def user_id(self, token_hash: str, now: float) -> str | None:
@@ -178,9 +180,12 @@ class PostgresIdentityStore:
             ).fetchone()
         return None if row is None else row[0]
 
-    def delete(self, token_hash: str) -> None:
+    def delete(self, token_hash: str) -> str | None:
         with self.pool.connection() as connection:
-            connection.execute("DELETE FROM sessions WHERE token_hash = %s", (token_hash,))
+            row = connection.execute(
+                "DELETE FROM sessions WHERE token_hash = %s RETURNING id_token", (token_hash,)
+            ).fetchone()
+        return None if row is None else row[0]
 
     def delete_by_sid(self, sid: str) -> int:
         with self.pool.connection() as connection:
