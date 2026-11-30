@@ -49,7 +49,10 @@ these are exactly the errors that show up on screen as a wrong rule.
 while the project glossary says otherwise:
 
 * `ячейка` → `комірка` (glossary: Spell Slot — «Комірка закляття»);
-* `палочка` → `паличка` (Wand).
+* `палочка` → `паличка` (glossary: Wand — «Паличка»).
+
+Both are also in the glossary's `avoid` lists, so `test_terminology` fails on them in the
+translation files themselves, not only in the generated `uk-items.ts`.
 
 ### Adding a new book
 
