@@ -94,6 +94,9 @@ describe("sign-in through id.voronin.app", () => {
     const go = vi.spyOn(loginNavigation, "go").mockImplementation(() => undefined);
     await user.click(button);
     expect(go).toHaveBeenCalledWith("/api/v1/auth/login?next=%2F%23%2F");
+    // Одна малинова заливка на екран: основна кнопка — у hero, кнопка в панелі «Вхід» — без заливки.
+    expect(button).not.toHaveClass("button--primary");
+    expect(document.querySelectorAll(".button--primary")).toHaveLength(1);
   });
 
   it("sends every «Увійти» straight to id: the top bar back to this page, the home button to the wizard", async () => {

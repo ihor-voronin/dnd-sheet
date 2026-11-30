@@ -193,7 +193,7 @@ function CharactersList({ navigate }: { navigate: (next: Route) => void }) {
         </h2>
         <button
           type="button"
-          className="button"
+          className="button button--primary"
           disabled={full}
           title={full ? "Досягнуто межі персонажів" : undefined}
           onClick={() => navigate({ name: "create" })}
@@ -502,6 +502,7 @@ function Shell() {
       ) : null}
       {route.name === "home" ? (
         <Home
+          accountFirst={Boolean(user)}
           onOpenMcp={() => navigate({ name: "mcp" })}
           account={
             user === undefined ? null : user ? (
@@ -512,17 +513,15 @@ function Shell() {
               </>
             ) : (
               <div id="login">
-                <LoginPanel />
+                {/* Основна кнопка входу — у hero («Увійти й створити персонажа»); тут — друга, без заливки. */}
+                <LoginPanel secondary />
               </div>
             )
           }
           actions={
             <>
-              {user ? (
-                <button type="button" className="button button--primary" onClick={() => navigate({ name: "create" })}>
-                  Створити персонажа
-                </button>
-              ) : (
+              {/* Гравець увійшов: «Створити персонажа» — у «Моїх персонажах» над обкладинкою, тут без дубля. */}
+              {user ? null : (
                 <button
                   type="button"
                   className="button button--primary"

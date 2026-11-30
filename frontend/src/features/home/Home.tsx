@@ -83,11 +83,14 @@ function checkedLabel(date: string | null): string {
 
 export function Home({
   account,
+  accountFirst = false,
   onOpenMcp,
   actions,
 }: {
   /** Список персонажів або вхід — залежно від того, чи гравець увійшов. */
   account: ReactNode;
+  /** Гравець увійшов: «Мої персонажі» — над обкладинкою, бо по них він і прийшов. */
+  accountFirst?: boolean;
   /** Сторінка «Як підключити ІІ-асистента». */
   onOpenMcp: () => void;
   actions: ReactNode;
@@ -98,6 +101,7 @@ export function Home({
 
   return (
     <div className="home">
+      {accountFirst ? <section className="home-account home-account--first">{account}</section> : null}
       <section className="home-hero">
         <div className="home-hero__text">
           <h1 className="home-hero__title">Лист персонажа D&amp;D українською</h1>
@@ -136,7 +140,7 @@ export function Home({
         </figure>
       </section>
 
-      <section className="home-account">{account}</section>
+      {accountFirst ? null : <section className="home-account">{account}</section>}
 
       <section className="home-mcp" aria-labelledby="home-mcp-title">
         <h2 id="home-mcp-title" className="home-h2">

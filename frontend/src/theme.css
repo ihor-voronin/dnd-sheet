@@ -1489,6 +1489,20 @@ textarea:focus-visible {
   color: var(--ink);
 }
 
+/* Кнопки й вкладки листа набрані як кнопки сім'ї: Onest 15/20, 500, звичайним регістром.
+ * Великі літери з розрядкою лишаються за підписами й заголовками карток («РЯТІВНІ КИДКИ»). */
+.character-view .sheet-btn,
+.character-view .sheet-hp__act,
+.character-view .hitdie__roll,
+.character-view .sheet-tab {
+  font-family: var(--ui);
+  font-size: var(--t-button);
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 .character-view .sheet-btn--primary,
 .character-view .button--primary {
   background: var(--act) !important;

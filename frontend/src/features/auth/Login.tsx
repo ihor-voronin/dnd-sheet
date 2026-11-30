@@ -118,15 +118,19 @@ function TelegramButton({
  * `existingOnly` — екран дозволу застосунку: увійти може лише той, хто вже має
  * акаунт на сайті; новий акаунт тут не заводиться. `idReason` — пояснення для входу
  * через id.voronin.app (без згадки про Telegram); без нього — `reason`.
+ * `secondary` — на екрані вже є основна кнопка входу (головна): кнопка id без малинової
+ * заливки, бо заливка одна на екран (сім'я voronin.app).
  */
 export function LoginPanel({
   reason,
   idReason,
   existingOnly = false,
+  secondary = false,
 }: {
   reason?: string;
   idReason?: string;
   existingOnly?: boolean;
+  secondary?: boolean;
 }) {
   const queryClient = useQueryClient();
   const config = useQuery({ queryKey: ["auth-config"], queryFn: fetchAuthConfig, staleTime: Infinity });
@@ -168,7 +172,7 @@ export function LoginPanel({
         <div className="login-id">
           <button
             type="button"
-            className="button button--primary"
+            className={secondary ? "button" : "button button--primary"}
             onClick={() => signInThroughId(currentPath(), existingOnly)}
           >
             Увійти через id.voronin.app

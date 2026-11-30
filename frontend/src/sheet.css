@@ -605,8 +605,10 @@ body.board {
   font-size: 12px;
 }
 
+/* Володіння — світла крапка й рамка: малиновий у сім'ї лише для заливки основної дії,
+ * червоний на листі — стан (хіти, урон), латунь — експертиза. */
 .sheet-save.is-prof {
-  border-color: color-mix(in srgb, var(--patina) 65%, transparent);
+  border-color: var(--field-line);
 }
 
 .sheet-save__dot,
@@ -621,7 +623,7 @@ body.board {
 .sheet-save.is-prof .sheet-save__dot,
 .sheet-skill.is-prof .sheet-skill__dot {
   border-color: var(--ink);
-  background: var(--patina);
+  background: var(--ink);
 }
 
 .sheet-save__name {
@@ -794,7 +796,7 @@ body.board {
 }
 
 .sheet-skill.is-prof {
-  border-bottom-color: color-mix(in srgb, var(--patina) 30%, transparent);
+  border-bottom-color: var(--line);
 }
 
 .sheet-skill.is-prof .sheet-skill__name {
