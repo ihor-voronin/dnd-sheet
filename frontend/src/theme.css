@@ -2131,3 +2131,58 @@ textarea:focus-visible {
     inset: -10px -4px;
   }
 }
+
+/* Помилки в застосунку — як сторінки помилок сім'ї voronin.app (components/StatusNotes.tsx):
+ * «сигнальна лінія» з відрізком акценту, eyebrow-код, заголовок Alegreya, пояснення, дії. */
+.status-page {
+  max-width: 40rem;
+  margin: var(--space-7) 0;
+}
+
+.status-page__signal {
+  height: 2px;
+  margin-bottom: var(--space-5);
+  background: linear-gradient(90deg, var(--accent) 0 48px, transparent 48px 64px, var(--line) 64px);
+}
+
+.status-page__eyebrow {
+  margin: 0 0 var(--space-2);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.status-page__title {
+  margin: 0 0 var(--space-3);
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: var(--t-3xl);
+  line-height: 1.15;
+}
+
+.status-page__lead {
+  margin: 0 0 var(--space-5);
+  color: var(--ink-muted);
+}
+
+.status-page__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* Збій запиту на місці: пояснення й «Спробувати ще раз»; решта екрана лишається. */
+.load-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.load-error p {
+  margin: 0;
+}

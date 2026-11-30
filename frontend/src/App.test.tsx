@@ -34,10 +34,38 @@ describe("App shell", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/"));
   });
 
-  it("explains a missing character", async () => {
+  it("shows the family 404 for a missing character", async () => {
     override("GET", "/api/v1/characters/nobody", { status: 404, body: { detail: "Персонажа немає" } });
-    await renderApp("#/character/nobody");
-    expect(await screen.findByText(/Не вдалося прочитати персонажа: Персонажа немає/)).toBeInTheDocument();
+    const { user } = await renderApp("#/character/nobody");
+    expect(await screen.findByRole("heading", { name: "Цієї сторінки немає в книзі" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "На головну" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/"));
+  });
+
+  it("shows the family 404 for an unknown route and keeps Telegram launch params at home", async () => {
+    await renderApp("#/no-such-page");
+    expect(await screen.findByRole("heading", { name: "Цієї сторінки немає в книзі" })).toBeInTheDocument();
+    expect(document.title).toBe("Цієї сторінки немає в книзі · dnd.voronin.app");
+  });
+
+  it("keeps Telegram launch params (#tgWebAppData=…) at home, not 404", async () => {
+    await renderApp("#tgWebAppData=x&tgWebAppVersion=8.0");
+    expect(await screen.findByRole("heading", { name: /Лист персонажа D&D/ })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Цієї сторінки немає в книзі" })).not.toBeInTheDocument();
+  });
+
+  it("explains a failed load during a deploy and retries in place", async () => {
+    let down = true;
+    override("GET", "/api/v1/characters/flaky", () =>
+      down ? { status: 503, body: "<html>оновлюється</html>" } : { status: 404, body: { detail: "немає" } },
+    );
+    const { user } = await renderApp("#/character/flaky");
+    expect(
+      await screen.findByText(/Не вдалося прочитати персонажа\. Сайт саме оновлюється/, undefined, { timeout: 4000 }),
+    ).toBeInTheDocument();
+    down = false;
+    await user.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
+    expect(await screen.findByRole("heading", { name: "Цієї сторінки немає в книзі" })).toBeInTheDocument();
   });
 
   it("opens a shared sheet without signing in", async () => {
