@@ -13,6 +13,7 @@ from typing import Any
 import jwt
 import pytest
 from dndsheet.api.app import create_app
+from dndsheet.compendium.infrastructure import homebrew_library
 from dndsheet.compendium.infrastructure.homebrew_library import HomebrewLibrary, HomebrewUnavailable
 from dndsheet.compendium.infrastructure.homebrew_signing import AUDIENCE, ISSUER, HomebrewSigner
 from fastapi.testclient import TestClient
@@ -200,3 +201,25 @@ def test_a_library_cut_off_mid_stream_is_homebrew_unavailable(homebrew, cut: str
     handler.cut = cut
     with pytest.raises(HomebrewUnavailable, match="недоступний"):
         HomebrewLibrary(url, signer).library("player-sub")
+
+
+def test_a_library_too_big_to_hold_is_homebrew_unavailable(homebrew, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: ANN001
+    # Зловживання: тисячі максимальних записів — ~100 МБ JSON. Читаємо не більше MAX_RESPONSE.
+    handler, url, signer = homebrew
+    handler.entries = [_item(RECORDS[0]), _item(RECORDS[1])]
+    monkeypatch.setattr(homebrew_library, "MAX_RESPONSE", 200)
+    with pytest.raises(HomebrewUnavailable, match="завелика"):
+        HomebrewLibrary(url, signer).library("player-sub")
+
+
+def test_the_library_cache_keeps_to_its_byte_budget(homebrew, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: ANN001
+    handler, url, signer = homebrew
+    handler.entries = [_item(RECORDS[0])]
+    library = HomebrewLibrary(url, signer)
+    one = library.library("first")
+    monkeypatch.setattr(homebrew_library, "CACHE_BYTES", 1)
+    library.library("second")
+    # Бюджет вичерпано: найстаріший гравець випав, найсвіжіший лишився.
+    assert list(library._cache) == ["second"]  # noqa: SLF001
+    assert library._cached_bytes == library._cache["second"][2] > 0  # noqa: SLF001
+    assert one
