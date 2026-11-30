@@ -11,6 +11,7 @@
 
 Правила з тексту нічого не виводять: як і власні записи гравця, homebrew не змінює чисел листа.
 Персонаж тримає саме цю копію: зміни автора чи видалення запису на homebrew його не ламають.
+Відкритий матеріал (OGL, CC-BY) приходить із подякою — вона лягає в кожен рядок копії разом із текстом.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from dndsheet.characters.domain.inventory import InventoryItem, ItemKind
 from dndsheet.characters.domain.spells import CUSTOM_META, MAX_META, OTHER_CLASS, KnownSpell
 from dndsheet.compendium.domain import homebrew
 from dndsheet.compendium.domain.entry import CompendiumEntry
+from dndsheet.compendium.domain.homebrew import HomebrewCredit
 
 #: Як категорію записати в «звідки» власного вміння.
 CATEGORY_UK = {
@@ -53,20 +55,26 @@ def homebrew_id(key: str | None) -> str | None:
     return found.group(1) if found else None
 
 
-def additions(entry: CompendiumEntry, key: str, new_id: Callable[[], str]) -> HomebrewAdditions:
-    """Копія запису `entry` (версії `key`) у тих формах, які знає лист."""
+def additions(
+    entry: CompendiumEntry, key: str, new_id: Callable[[], str], credit: HomebrewCredit | None = None
+) -> HomebrewAdditions:
+    """Копія запису `entry` (версії `key`) у тих формах, які знає лист; `credit` — подяка за відкритий матеріал."""
     name = _clip(entry.name_uk or entry.name_en, MAX_NAME)
     text = _clip(entry.text_uk or entry.text_en or "", MAX_TEXT)
     data = entry.data
     category = entry.category.value
     if category == "spell":
-        return HomebrewAdditions(spells=(_spell(name, text, data, key),))
+        return HomebrewAdditions(spells=(_spell(name, text, data, key, credit),))
     if category == "item":
         return HomebrewAdditions(
-            items=(InventoryItem(name_en=name, kind=ItemKind.GEAR, notes=text or None, homebrew=key),)
+            items=(
+                InventoryItem(
+                    name_en=name, kind=ItemKind.GEAR, notes=text or None, homebrew=key, homebrew_credit=credit
+                ),
+            )
         )
     origin = f"homebrew · {CATEGORY_UK.get(category, category)}"
-    features = [CustomFeature(id=new_id(), name=name, text=text, origin=origin, homebrew=key)]
+    features = [CustomFeature(id=new_id(), name=name, text=text, origin=origin, homebrew=key, homebrew_credit=credit)]
     for feature in homebrew.features(data):
         features.append(
             CustomFeature(
@@ -77,12 +85,13 @@ def additions(entry: CompendiumEntry, key: str, new_id: Callable[[], str]) -> Ho
                 uses=feature.uses,
                 recharge=feature.per,
                 homebrew=key,
+                homebrew_credit=credit,
             )
         )
     return HomebrewAdditions(features=tuple(features))
 
 
-def _spell(name: str, text: str, data: Mapping[str, Any], key: str) -> KnownSpell:
+def _spell(name: str, text: str, data: Mapping[str, Any], key: str, credit: HomebrewCredit | None) -> KnownSpell:
     level = data.get("level")
     meta = {field: _clip(str(data.get(field) or ""), MAX_META) or None for field in CUSTOM_META}
     return KnownSpell(
@@ -94,6 +103,7 @@ def _spell(name: str, text: str, data: Mapping[str, Any], key: str) -> KnownSpel
         concentration=bool(data.get("concentration")),
         ritual=bool(data.get("ritual")),
         homebrew=key,
+        homebrew_credit=credit,
         **meta,
     )
 

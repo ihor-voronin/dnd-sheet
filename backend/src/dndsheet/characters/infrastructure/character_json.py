@@ -35,6 +35,7 @@ from dndsheet.characters.domain.spells import CUSTOM_META, KnownSpell
 from dndsheet.characters.domain.state import DeathSaves, SheetState
 from dndsheet.characters.domain.vitals import HitPointState
 from dndsheet.characters.domain.wizard import AbilityMethod, Draft
+from dndsheet.compendium.domain.homebrew import HomebrewCredit
 from dndsheet.shared.errors import ValidationError
 from dndsheet.shared.kernel import Ability, AbilityScore, Money
 
@@ -129,6 +130,7 @@ def inventory_to_record(inventory: Inventory) -> dict[str, Any]:
                 "kensei_weapon": item.kensei_weapon,
                 # Лише в предметів з homebrew.voronin.app: старі записи не змінюються.
                 **({"homebrew": item.homebrew} if item.homebrew else {}),
+                **_credit_record(item.homebrew_credit),
             }
             for item in inventory.items
         ],
@@ -157,6 +159,7 @@ def inventory_from_record(record: Mapping[str, Any] | None) -> Inventory:
                     hex_weapon=bool(raw.get("hex_weapon")),
                     kensei_weapon=bool(raw.get("kensei_weapon")),
                     homebrew=raw.get("homebrew") or None,
+                    homebrew_credit=_credit(raw),
                 )
             )
         except (KeyError, ValueError, TypeError) as exc:
@@ -239,6 +242,7 @@ def spells_to_record(spells: tuple[KnownSpell, ...]) -> list[dict[str, Any]]:
                     "concentration": spell.concentration,
                     "ritual": spell.ritual,
                     **({"homebrew": spell.homebrew} if spell.homebrew else {}),
+                    **_credit_record(spell.homebrew_credit),
                 }
                 if spell.custom
                 else {}
@@ -266,6 +270,7 @@ def spells_from_record(records: list[Mapping[str, Any]] | None) -> tuple[KnownSp
                     concentration=bool(record.get("concentration")),
                     ritual=bool(record.get("ritual")),
                     homebrew=record.get("homebrew") or None,
+                    homebrew_credit=_credit(record),
                 )
             )
         except (KeyError, ValueError, TypeError) as exc:
@@ -284,9 +289,26 @@ def custom_features_to_record(features: tuple[CustomFeature, ...]) -> list[dict[
             "uses": feature.uses,
             "recharge": feature.recharge,
             **({"homebrew": feature.homebrew} if feature.homebrew else {}),
+            **_credit_record(feature.homebrew_credit),
         }
         for feature in features
     ]
+
+
+def _credit_record(credit: HomebrewCredit | None) -> dict[str, Any]:
+    """Подяка за відкритий матеріал — лише там, де вона є: інші записи не змінюються."""
+    return {"homebrew_credit": credit.to_json()} if credit else {}
+
+
+def _credit(record: Mapping[str, Any]) -> HomebrewCredit | None:
+    """Збережена подяка. Зіпсована не ламає листа (її перевірено, коли запис додавали) — її просто нема."""
+    raw = record.get("homebrew_credit")
+    if not isinstance(raw, Mapping) or not record.get("homebrew"):
+        return None
+    try:
+        return HomebrewCredit.from_json(str(raw.get("kind")), raw)
+    except ValueError:
+        return None
 
 
 def custom_features_from_record(records: list[Mapping[str, Any]] | None) -> tuple[CustomFeature, ...]:
@@ -303,6 +325,7 @@ def custom_features_from_record(records: list[Mapping[str, Any]] | None) -> tupl
                     uses=None if record.get("uses") is None else int(record["uses"]),
                     recharge=record.get("recharge") or None,
                     homebrew=record.get("homebrew") or None,
+                    homebrew_credit=_credit(record),
                 )
             )
         except (KeyError, ValueError, TypeError) as exc:

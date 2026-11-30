@@ -12,6 +12,7 @@ import pytest
 from dndsheet.api.app import create_app
 from dndsheet.characters.api import router as characters_router
 from dndsheet.compendium.domain.entry import CompendiumEntry
+from dndsheet.compendium.domain.homebrew import HomebrewCredit
 from dndsheet.compendium.infrastructure.homebrew_library import HomebrewEntry, HomebrewUnavailable
 from fastapi.testclient import TestClient
 
@@ -31,19 +32,41 @@ ITEM = {
 }
 
 
-def _entry(record: dict, version: int = 1) -> HomebrewEntry:
+DEEP_MAGIC = {
+    "document_key": "deepm",
+    "document_title": "Deep Magic",
+    "publisher": "Kobold Press",
+    "authors": "",
+    "game_system": "5e-2014",
+    "license": "OGL-1.0a",
+    "url": "https://open5e.com/spells/deepm_ember-thread",
+}
+SPELL_OPEN = {**RECORDS[1], "id": "homebrew/spell/hb-oo11pp22qq", "name_uk": "Нитка жару"}
+ITEM_A5E = {**ITEM, "id": "homebrew/item/hb-aa55ee55gg", "name_uk": "Компас мандрів"}
+
+
+def _entry(record: dict, version: int = 1, credit: HomebrewCredit | None = None) -> HomebrewEntry:
     return HomebrewEntry(
         id=record["id"].rsplit("/", 1)[1],
         category=record["category"],
         version=version,
         compendium=CompendiumEntry.from_record(record),
         mechanics=None,
+        credit=credit,
     )
 
 
 class FakeLibrary:
     def __init__(self) -> None:
-        self.entries = [_entry(RECORDS[0], 3), _entry(RECORDS[1]), _entry(ITEM, 2)]
+        self.entries = [
+            _entry(RECORDS[0], 3),
+            _entry(RECORDS[1]),
+            _entry(ITEM, 2),
+            _entry(SPELL_OPEN, 1, HomebrewCredit.from_json("source", DEEP_MAGIC)),
+            _entry(
+                ITEM_A5E, 1, HomebrewCredit.from_json("based_on", {**DEEP_MAGIC, "game_system": "a5e", "url": None})
+            ),
+        ]
         self.down = False
         self.subjects: list[str] = []
 
@@ -118,7 +141,8 @@ def test_a_class_becomes_features_with_counters_a_spell_and_an_item_copies(clien
     again = client.get(f"{API}/hb-add").json()["sheet"]
     assert sum(row["homebrew"] is not None for row in again["custom_features"]) == 3
     listing = client.get(f"{API}/hb-add/homebrew").json()["entries"]
-    assert all(entry["taken"] for entry in listing)
+    added_keys = {"hb:hb-k3x9q2m7pa@3", "hb:hb-ab12cd34ef@1", "hb:hb-zz99yy88xx@2"}
+    assert {entry["key"] for entry in listing if entry["taken"]} == added_keys
 
 
 def test_the_same_entry_twice_or_a_stale_version_is_refused(client: TestClient, player: None) -> None:
@@ -145,3 +169,54 @@ def test_without_id_sign_in_without_config_or_with_homebrew_down(client: TestCli
 def test_a_player_without_id_has_no_homebrew(client: TestClient) -> None:
     _clone(client, "hb-noid")
     assert client.get(f"{API}/hb-noid/homebrew").json() == {"status": "no_id", "entries": []}
+
+
+def test_an_open_material_keeps_its_credit_wherever_its_text_is(client: TestClient, player: None) -> None:
+    # Відкриті матеріали (OGL, CC-BY) вимагають подяки скрізь, де показано текст: у бібліотеці,
+    # у копії в персонажі (і після правок гравця) та в PDF.
+    version = _clone(client, "hb-credit")
+    listing = {entry["key"]: entry for entry in client.get(f"{API}/hb-credit/homebrew").json()["entries"]}
+    assert listing["hb:hb-k3x9q2m7pa@3"]["credit"] is None
+    credit = listing["hb:hb-oo11pp22qq@1"]["credit"]
+    assert credit["line"] == "Джерело: Deep Magic, Kobold Press · OGL 1.0a" and credit["system"] is None
+    assert credit["url"] == DEEP_MAGIC["url"]
+
+    added = client.post(f"{API}/hb-credit/homebrew", json={"key": "hb:hb-oo11pp22qq@1", "version": version}).json()
+    added = client.post(
+        f"{API}/hb-credit/homebrew", json={"key": "hb:hb-aa55ee55gg@1", "version": added["version"]}
+    ).json()
+    item = next(row for row in added["sheet"]["inventory"]["items"] if row["homebrew"] == "hb:hb-aa55ee55gg@1")
+    assert item["homebrew_credit"]["line"] == "На основі: Deep Magic, Kobold Press · OGL 1.0a"
+    assert item["homebrew_credit"]["system"] == "Інша система: Advanced 5th Edition"
+
+    edited = client.patch(
+        f"{API}/hb-credit/spells",
+        json={
+            "version": added["version"],
+            "name_en": "Нитка жару",
+            "class_key": "other",
+            "fields": {"description": "Мій варіант тексту."},
+        },
+    )
+    assert edited.status_code == 200, edited.text
+    sheet = client.get(f"{API}/hb-credit").json()["sheet"]
+    spell = next(row for row in sheet["spells"] if row["name_en"] == "Нитка жару")
+    assert spell["description"] == "Мій варіант тексту." and spell["homebrew"] == "hb:hb-oo11pp22qq@1"
+    assert spell["homebrew_credit"]["document_title"] == "Deep Magic"
+
+    printed = client.get(f"{API}/hb-credit/print").text
+    assert "Джерело: Deep Magic, Kobold Press · OGL 1.0a" in printed
+    assert "Інша система: Advanced 5th Edition" in printed
+
+
+def test_editing_a_homebrew_feature_keeps_it_a_homebrew_copy(client: TestClient, player: None) -> None:
+    version = _clone(client, "hb-edit")
+    added = client.post(f"{API}/hb-edit/homebrew", json={"key": "hb:hb-k3x9q2m7pa@3", "version": version}).json()
+    feature = next(row for row in added["sheet"]["custom_features"] if row["homebrew"] == "hb:hb-k3x9q2m7pa@3")
+    changed = client.patch(
+        f"{API}/hb-edit/custom-features/{feature['id']}",
+        json={"version": added["version"], "fields": {"text": "Правка гравця."}},
+    )
+    assert changed.status_code == 200, changed.text
+    row = next(item for item in changed.json()["sheet"]["custom_features"] if item["id"] == feature["id"])
+    assert row["text"] == "Правка гравця." and row["homebrew"] == "hb:hb-k3x9q2m7pa@3"

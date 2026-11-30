@@ -12,6 +12,7 @@ from dataclasses import replace as _replace
 from enum import StrEnum
 
 from dndsheet.characters.domain.custom_features import check_homebrew_key
+from dndsheet.compendium.domain.homebrew import HomebrewCredit
 from dndsheet.shared.errors import ValidationError
 from dndsheet.shared.kernel import Money
 
@@ -62,6 +63,8 @@ class InventoryItem:
     kensei_weapon: bool = False
     #: Предмет з homebrew.voronin.app: `hb:<id>@<n>`.
     homebrew: str | None = None
+    #: Подяка за відкритий матеріал, на якому збудовано запис homebrew.
+    homebrew_credit: HomebrewCredit | None = None
 
     def __post_init__(self) -> None:
         if not self.name_en.strip():
@@ -86,7 +89,7 @@ class InventoryItem:
                 raise ValidationError(f"{self.name_en}: порожній урон зброї")
             if self.kind is not ItemKind.WEAPON:
                 raise ValidationError(f"{self.name_en}: власний урон буває лише у зброї")
-        check_homebrew_key(self.name_en, self.homebrew)
+        check_homebrew_key(self.name_en, self.homebrew, self.homebrew_credit)
 
     @property
     def total_weight(self) -> float:

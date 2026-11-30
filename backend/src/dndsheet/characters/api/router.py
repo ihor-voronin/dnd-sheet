@@ -49,6 +49,7 @@ from dndsheet.characters.api.serializers import (
     character_brief,
     computed_sheet,
     draft_payload,
+    homebrew_credit,
     step_answers,
 )
 from dndsheet.characters.api.spell_meta import enrich_spells
@@ -901,6 +902,7 @@ def homebrew_library(character_id: str, request: Request) -> dict:
                     for item in homebrew_features(entry.compendium.data)
                 ],
                 "taken": entry.id in taken,
+                "credit": homebrew_credit(entry.credit),
             }
             for entry in entries
         ],
@@ -925,7 +927,7 @@ def add_homebrew(
         raise HTTPException(status_code=404, detail="цього запису (цієї версії) немає у вашій бібліотеці homebrew")
     try:
         character = _sheet_service(request).add_homebrew(
-            character_id, entry.compendium, entry.key, expected_version=version
+            character_id, entry.compendium, entry.key, credit=entry.credit, expected_version=version
         )
     except DomainError as exc:
         raise _http_error(exc) from exc

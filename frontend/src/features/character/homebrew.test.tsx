@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { override, requests } from "../../test/setup";
 
-import { HomebrewAdd, HomebrewTag } from "./homebrew";
+import { HomebrewAdd, HomebrewCredit, HomebrewTag } from "./homebrew";
 
 const LIBRARY = {
   status: "ok",
@@ -20,6 +20,7 @@ const LIBRARY = {
       text: "Мандрівник знає дороги.",
       features: [{ name: "Лють предків", level: 3, uses: 2, per: "long" }],
       taken: false,
+      credit: null,
     },
     {
       key: "hb:hb-ab12cd34ef@1",
@@ -31,8 +32,22 @@ const LIBRARY = {
       text: "",
       features: [],
       taken: true,
+      credit: null,
     },
   ],
+};
+
+const CREDIT = {
+  kind: "source" as const,
+  document_key: "deepm",
+  document_title: "Deep Magic",
+  publisher: "Kobold Press",
+  authors: null,
+  game_system: "a5e",
+  license: "OGL-1.0a",
+  url: "https://open5e.com/spells/deepm_x",
+  line: "Джерело: Deep Magic, Kobold Press · OGL 1.0a",
+  system: "Інша система: Advanced 5th Edition",
 };
 
 function renderAdd(categories: string[], onAdd = vi.fn(async () => true)) {
@@ -105,5 +120,26 @@ describe("HomebrewTag", () => {
     );
     expect(screen.getByText("homebrew · в. 3")).toBeInTheDocument();
     expect(screen.getAllByText(/homebrew/)).toHaveLength(1);
+  });
+});
+
+describe("HomebrewCredit", () => {
+  it("credits an open material with a link to the original and the other system", () => {
+    render(<HomebrewCredit credit={CREDIT} />);
+    expect(screen.getByText(/Джерело: Deep Magic, Kobold Press · OGL 1.0a/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Оригінал (нове вікно)" })).toHaveAttribute("href", CREDIT.url);
+    expect(screen.getByText("Інша система: Advanced 5th Edition")).toBeInTheDocument();
+  });
+
+  it("shows no link for a non-web address and nothing without a credit", () => {
+    render(
+      <>
+        <HomebrewCredit credit={{ ...CREDIT, url: "javascript:alert(1)", system: null }} />
+        <HomebrewCredit credit={null} />
+      </>,
+    );
+    expect(screen.getByText(/Джерело: Deep Magic/)).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Інша система/)).not.toBeInTheDocument();
   });
 });

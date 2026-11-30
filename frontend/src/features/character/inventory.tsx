@@ -20,7 +20,7 @@ import { ITEM_KIND_LABELS, SOURCE_SHORT } from "../../labels";
 import type { SheetItem } from "../wizard/types";
 
 import { NumberField } from "./editing";
-import { HomebrewTag } from "./homebrew";
+import { HomebrewCredit, HomebrewTag } from "./homebrew";
 import { RuleText } from "./panels";
 import { itemKey, itemLabel, weaponDamage, weaponNotes } from "./uk";
 
@@ -1186,6 +1186,7 @@ export function InventoryPanel({
                     {!detail.text && detail.english ? (
                       <p className="hint">Перекладу ще немає — показуємо оригінал.</p>
                     ) : null}
+                    <HomebrewCredit credit={item.homebrew_credit} />
                   </div>
                 ) : null}
               </li>

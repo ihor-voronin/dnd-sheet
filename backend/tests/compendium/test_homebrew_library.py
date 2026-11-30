@@ -13,6 +13,7 @@ from typing import Any
 import jwt
 import pytest
 from dndsheet.api.app import create_app
+from dndsheet.compendium.domain.homebrew import HomebrewCredit
 from dndsheet.compendium.infrastructure import homebrew_library
 from dndsheet.compendium.infrastructure.homebrew_library import HomebrewLibrary, HomebrewUnavailable
 from dndsheet.compendium.infrastructure.homebrew_signing import AUDIENCE, ISSUER, HomebrewSigner
@@ -223,3 +224,45 @@ def test_the_library_cache_keeps_to_its_byte_budget(homebrew, monkeypatch: pytes
     assert list(library._cache) == ["second"]  # noqa: SLF001
     assert library._cached_bytes == library._cache["second"][2] > 0  # noqa: SLF001
     assert one
+
+
+SOURCE = {
+    "document_key": "a5e-ag",
+    "document_title": "Adventurer’s Guide",
+    "publisher": "EN Publishing",
+    "authors": "",
+    "game_system": "a5e",
+    "license": "CC-BY-4.0",
+    "url": "https://open5e.com/spells/a5e-ag_x",
+}
+
+
+def test_an_open_material_comes_with_its_credit_and_without_one_it_is_dropped(homebrew) -> None:  # noqa: ANN001
+    handler, url, signer = homebrew
+    plain = _item(RECORDS[0])
+    sourced = _item(RECORDS[1]) | {"source": SOURCE}
+    forked = _item(copy.deepcopy(RECORDS[1]) | {"id": "homebrew/spell/hb-ff00ff00ff"}) | {"based_on": SOURCE}
+    broken = _item(copy.deepcopy(RECORDS[1]) | {"id": "homebrew/spell/hb-bb00bb00bb"}) | {
+        "source": {**SOURCE, "url": "javascript:alert(1)"}
+    }
+    handler.entries = [plain, sourced, forked, broken]
+    entries = HomebrewLibrary(url, signer).library("player-sub")
+    assert [entry.id for entry in entries] == ["hb-k3x9q2m7pa", "hb-ab12cd34ef", "hb-ff00ff00ff"]
+    assert entries[0].credit is None
+    assert entries[1].credit is not None and entries[1].credit.kind == "source"
+    assert entries[1].credit.line == "Джерело: Adventurer’s Guide, EN Publishing · CC BY 4.0"
+    assert entries[1].credit.system_note == "Інша система: Advanced 5th Edition"
+    assert entries[2].credit is not None and entries[2].credit.kind == "based_on"
+
+
+def test_a_credit_needs_a_title_and_a_license_and_names_its_authors() -> None:
+    credit = HomebrewCredit.from_json("source", {**SOURCE, "authors": " Jane Doe ", "game_system": "5e-2014"})
+    assert credit.line == "Джерело: Adventurer’s Guide, EN Publishing · Автори: Jane Doe · CC BY 4.0"
+    assert credit.system_note is None
+    assert HomebrewCredit.from_json("source", credit.to_json()) == credit
+    assert HomebrewCredit.from_json("source", {**SOURCE, "game_system": "5e-2024"}).system_note == "Правила 2024"
+    for broken in ({**SOURCE, "license": ""}, {**SOURCE, "document_title": None}, {**SOURCE, "authors": 3}, []):
+        with pytest.raises(ValueError):
+            HomebrewCredit.from_json("source", broken)
+    with pytest.raises(ValueError):
+        HomebrewCredit.from_json("copied_from", SOURCE)

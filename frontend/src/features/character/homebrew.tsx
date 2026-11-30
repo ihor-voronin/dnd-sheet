@@ -12,6 +12,7 @@ import { useState } from "react";
 import { fetchHomebrew } from "../../api";
 import type { HomebrewEntry } from "../../api";
 import { LoadError } from "../../components/StatusNotes";
+import type { HomebrewCreditInfo } from "../wizard/types";
 
 const HOMEBREW_SITE = "https://homebrew.voronin.app";
 const REST_UK = { short: "короткого", long: "тривалого" } as const;
@@ -24,6 +25,32 @@ export function HomebrewTag({ value }: { value?: string | null }) {
     <span className="spell-tag spell-tag--homebrew" title={`З homebrew.voronin.app, версія ${version}`}>
       homebrew · в. {version}
     </span>
+  );
+}
+
+/** Посилання на оригінал — лише http(s): сервер перевіряє це теж, але адресі ззовні сліпо не віримо. */
+const WEB_URL = /^https?:\/\/[^\s/?#]+\S*$/;
+
+/**
+ * Подяка за відкритий матеріал під текстом запису: «Джерело: Deep Magic, Kobold Press · OGL 1.0a»,
+ * посилання на оригінал і позначка, якщо матеріал з іншої системи. Ліцензії (OGL, CC-BY) вимагають її
+ * скрізь, де видно текст.
+ */
+export function HomebrewCredit({ credit }: { credit?: HomebrewCreditInfo | null }) {
+  if (!credit) return null;
+  return (
+    <p className="homebrew-credit">
+      {credit.line}
+      {credit.url && WEB_URL.test(credit.url) ? (
+        <>
+          {" · "}
+          <a href={credit.url} target="_blank" rel="noopener noreferrer" aria-label="Оригінал (нове вікно)">
+            Оригінал ↗
+          </a>
+        </>
+      ) : null}
+      {credit.system ? <span className="homebrew-credit__system">{credit.system}</span> : null}
+    </p>
   );
 }
 
@@ -123,6 +150,7 @@ export function HomebrewAdd({
                   ))}
                 </ul>
               ) : null}
+              <HomebrewCredit credit={entry.credit} />
               {entry.text ? (
                 <details>
                   <summary>Текст автора</summary>
