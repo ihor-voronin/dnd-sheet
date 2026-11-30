@@ -47,6 +47,9 @@ const CREDIT = {
   license: "OGL-1.0a",
   url: "https://open5e.com/spells/deepm_x",
   line: "Джерело: Deep Magic, Kobold Press · OGL 1.0a",
+  source_line: "Джерело: Deep Magic, Kobold Press",
+  license_name: "OGL 1.0a",
+  license_url: "https://homebrew.voronin.app/licenses#deepm",
   system: "Інша система: Advanced 5th Edition",
 };
 
@@ -126,7 +129,11 @@ describe("HomebrewTag", () => {
 describe("HomebrewCredit", () => {
   it("credits an open material with a link to the original and the other system", () => {
     render(<HomebrewCredit credit={CREDIT} />);
-    expect(screen.getByText(/Джерело: Deep Magic, Kobold Press · OGL 1.0a/)).toBeInTheDocument();
+    expect(screen.getByText(/Джерело: Deep Magic, Kobold Press/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ліцензія OGL 1.0a (нове вікно)" })).toHaveAttribute(
+      "href",
+      "https://homebrew.voronin.app/licenses#deepm",
+    );
     expect(screen.getByRole("link", { name: "Оригінал (нове вікно)" })).toHaveAttribute("href", CREDIT.url);
     expect(screen.getByText("Інша система: Advanced 5th Edition")).toBeInTheDocument();
   });
@@ -139,7 +146,7 @@ describe("HomebrewCredit", () => {
       </>,
     );
     expect(screen.getByText(/Джерело: Deep Magic/)).toBeInTheDocument();
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Оригінал (нове вікно)" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Інша система/)).not.toBeInTheDocument();
   });
 });

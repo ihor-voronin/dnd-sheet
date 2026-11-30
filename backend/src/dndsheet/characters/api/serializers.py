@@ -333,12 +333,21 @@ def custom_features(character: Character) -> list[dict[str, Any]]:
 def homebrew_credit(credit: HomebrewCredit | None) -> dict[str, Any] | None:
     """Подяка за відкритий матеріал (OGL, CC-BY): поля homebrew і готові рядки для показу.
 
-    `line` — «Джерело: Deep Magic, Kobold Press · OGL 1.0a»; `system` — «Інша система: …» або null.
-    Ліцензії вимагають показувати її скрізь, де є текст запису: на листі, у PDF і через MCP.
+    `line` — «Джерело: Deep Magic, Kobold Press · OGL 1.0a» (`source_line` і `license_name` — його
+    частини, щоб назву ліцензії можна було зробити посиланням); `license_url` — повний текст ліцензії
+    й Section 15 книги на homebrew; `system` — «Інша система: …» або null. Ліцензії вимагають показувати
+    подяку й робити досяжним текст ліцензії скрізь, де є текст запису: на листі, у PDF і через MCP.
     """
     if credit is None:
         return None
-    return {**credit.to_json(), "line": credit.line, "system": credit.system_note}
+    return {
+        **credit.to_json(),
+        "line": credit.line,
+        "source_line": credit.source_line,
+        "license_name": credit.license_name,
+        "license_url": credit.license_url,
+        "system": credit.system_note,
+    }
 
 
 def spells(character: Character, computed: ComputedSheet) -> list[dict[str, Any]]:
