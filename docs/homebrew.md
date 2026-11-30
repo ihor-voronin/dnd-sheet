@@ -39,6 +39,20 @@ the JWKS when it sees an unknown `kid` (at most once a minute).
 
 - [x] Record contract (`homebrew` license, `data.homebrew`, skill keys).
 - [x] Signing, JWKS, library client.
-- [ ] A character's homebrew: the choice to use the player's library, homebrew options in the
-      wizard and on level-up, a copy of each taken version (`hb:<id>@<n>`) kept in the character,
-      «a newer version exists» hints.
+- [x] On the sheet: «+ Додати з homebrew» on the «Уміння», «Закляття» and «Інвентар» tabs. The
+      library loads only when the button is pressed. What a taken version becomes (a copy in the
+      character, key `hb:<id>@<n>`, tag «homebrew · в. N»):
+      - a spell → an own spell outside a class (school, time, range, duration, components from `data`);
+      - an item → an inventory item with the author's text in its notes;
+      - a class, subclass, species, background, feat or optional feature → an own feature with the
+        author's text, plus one own feature with a counter for every `data.homebrew.features` entry
+        («N разів до відпочинку», restored by rests).
+      Like a player's own entries, homebrew adds no numbers to the sheet. A player who never signed
+      in through id.voronin.app sees why there's no library.
+- [ ] Homebrew classes, species and backgrounds in the wizard and on level-up.
+- [ ] «A newer version exists» hints (`/api/v1/versions/latest`).
+
+API: `GET /api/v1/characters/{id}/homebrew` → `{status: ok|off|no_id|unavailable, entries}` (each
+with `taken`); `POST /api/v1/characters/{id}/homebrew` `{key, version}` adds a copy of exactly that
+version (404 if the library has a different one, 422 if the entry is already there, 503 if homebrew
+is down).
