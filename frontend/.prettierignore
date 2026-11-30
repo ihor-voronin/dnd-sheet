@@ -3,3 +3,6 @@ src/contract/
 dist/
 node_modules/
 package-lock.json
+
+# A copy of voronin.app.brand components/consent.js (ba9340a) — byte for byte, update by copying.
+public/static/consent.js

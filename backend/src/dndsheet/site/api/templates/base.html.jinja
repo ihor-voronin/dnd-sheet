@@ -27,8 +27,11 @@
 {% for item in jsonld | default([]) %}
 <script type="application/ld+json">{{ item | tojson }}</script>
 {% endfor %}
-{# Аналітика сім'ї voronin.app (Umami, stats.voronin.app): без cookies й IP, без рядка запиту. Шляхи довідника без id людей. #}
-<script defer src="https://stats.voronin.app/script.js" data-website-id="0daa3a42-deef-4b01-ab3c-39855abe2c78" data-domains="dnd.voronin.app" data-do-not-track="true" data-exclude-search="true"></script>
+{# Аналітика сім'ї voronin.app: Google Analytics 4 лише після «Дозволити аналітику» в банері бренду
+   (static/consent.js). Шляхи довідника без id людей; consent.js шле перегляд без рядка запиту. #}
+<link rel="stylesheet" href="/static/consent.css">
+<script>if (location.hostname !== "dnd.voronin.app") window["ga-disable-G-R4FJXTZ27P"] = true;</script>
+<script defer src="/static/consent.js" data-ga="G-R4FJXTZ27P" data-privacy="https://id.voronin.app/privacy"></script>
 </head>
 <body>
 <a class="skip" href="#content">До змісту</a>
@@ -65,7 +68,8 @@
     This site is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards.
     Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
   </p>
-  <p class="foot__family"><img src="/voronin-app.svg" alt="" width="16" height="16">частина voronin.app</p>
+  <p class="foot__family"><img src="/voronin-app.svg" alt="" width="16" height="16">частина voronin.app ·
+    <button class="vo-footer-btn" type="button" data-consent-open>Налаштування cookies</button></p>
 </footer>
 <script>
 (function () {
@@ -78,10 +82,11 @@
     input.hidden = false;
     var searched = false;
     input.addEventListener("input", function () {
-      // kb-search: що пошуком у довіднику користуються — один раз на сторінку, без тексту запиту.
-      if (!searched && input.value.trim().length >= 2 && window.umami) {
+      // kb_search: що пошуком у довіднику користуються — один раз на сторінку, без тексту запиту,
+      // лише зі згоди на аналітику.
+      if (!searched && input.value.trim().length >= 2 && window.VoConsent && window.VoConsent.get() === "granted" && window.gtag) {
         searched = true;
-        window.umami.track("kb-search");
+        window.gtag("event", "kb_search");
       }
       var wanted = norm(input.value);
       var shown = 0;

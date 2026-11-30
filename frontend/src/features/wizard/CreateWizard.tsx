@@ -39,7 +39,7 @@ export function CreateWizard({ onFinished }: { onFinished: (characterId: string)
   const [step, setStep] = useState<string>("species");
   // Воронка майстра (аналітика): на якому кроці люди зупиняються. Лише назва кроку, без відповідей.
   useEffect(() => {
-    if (draftId) track("wizard-step", { step });
+    if (draftId) track("wizard_step", { step });
   }, [draftId, step]);
   const [view, setView] = useState<StepView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -135,7 +135,7 @@ export function CreateWizard({ onFinished }: { onFinished: (characterId: string)
         // було наступного кроку, і кнопка мовчки нічого не робила.
         const finished = await finishDraft(draftId);
         window.localStorage.removeItem(DRAFT_KEY);
-        track("character-create");
+        track("character_create");
         onFinished(finished.character_id);
       } catch (failure) {
         setError(messageOf(failure));
@@ -153,7 +153,7 @@ export function CreateWizard({ onFinished }: { onFinished: (characterId: string)
     try {
       const finished = await finishDraft(draftId);
       window.localStorage.removeItem(DRAFT_KEY);
-      track("character-create");
+      track("character_create");
       onFinished(finished.character_id);
     } catch (failure) {
       setError(messageOf(failure));

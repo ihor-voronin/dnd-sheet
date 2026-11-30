@@ -177,7 +177,7 @@ function ReadOnly({ on, children }: { on: boolean; children: ReactNode }) {
 function telegramFile(path: string, fileName?: string, needsLink = true) {
   return (event: MouseEvent<HTMLAnchorElement>) => {
     // Аналітика: скільки завантажують PDF (власник і за посиланням), без персонажа.
-    if (path.includes("/export/pdf")) track("pdf-export");
+    if (path.includes("/export/pdf")) track("pdf_export");
     if (!inTelegram) return;
     event.preventDefault();
     void (needsLink ? linkWithToken(path) : Promise.resolve(path)).then((url) => openTelegramFile(url, fileName));

@@ -18,7 +18,7 @@ import { inTelegram, shareToTelegram, telegramShareLink } from "../../telegram";
 
 /** Посилання створено: подія для аналітики (без токена й без персонажа). */
 function shared<T>(result: T): T {
-  track("share-create");
+  track("share_create");
   return result;
 }
 
