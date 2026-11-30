@@ -27,6 +27,8 @@
 {% for item in jsonld | default([]) %}
 <script type="application/ld+json">{{ item | tojson }}</script>
 {% endfor %}
+{# Аналітика сім'ї voronin.app (Umami, stats.voronin.app): без cookies й IP, без рядка запиту. Шляхи довідника без id людей. #}
+<script defer src="https://stats.voronin.app/script.js" data-website-id="0daa3a42-deef-4b01-ab3c-39855abe2c78" data-domains="dnd.voronin.app" data-do-not-track="true" data-exclude-search="true"></script>
 </head>
 <body>
 <a class="skip" href="#content">До змісту</a>
@@ -74,7 +76,13 @@
     var counter = document.querySelector("[data-count]");
     var norm = function (value) { return value.toLocaleLowerCase("uk").replace(/[’ʼ']/g, "'").trim(); };
     input.hidden = false;
+    var searched = false;
     input.addEventListener("input", function () {
+      // kb-search: що пошуком у довіднику користуються — один раз на сторінку, без тексту запиту.
+      if (!searched && input.value.trim().length >= 2 && window.umami) {
+        searched = true;
+        window.umami.track("kb-search");
+      }
       var wanted = norm(input.value);
       var shown = 0;
       rows.forEach(function (row) {

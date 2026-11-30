@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tan
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 
+import { trackView } from "./analytics";
 import {
   ApiError,
   fetchAuthConfig,
@@ -409,6 +410,30 @@ const PAGE_TITLES: Partial<Record<Route["name"], string>> = {
   notfound: "Цієї сторінки немає в книзі · dnd.voronin.app",
 };
 
+/** Шлях для аналітики: шаблон без id персонажів і токенів; `null` — сторінку не рахуємо (OAuth). */
+export function analyticsPath(route: Route): string | null {
+  switch (route.name) {
+    case "home":
+      return "/";
+    case "create":
+      return "/create";
+    case "character":
+      return "/character/:id";
+    case "levelup":
+      return "/character/:id/level-up";
+    case "shared":
+      return "/s/:token";
+    case "bugs":
+      return "/bugs";
+    case "mcp":
+      return "/mcp";
+    case "notfound":
+      return "/404";
+    default:
+      return null;
+  }
+}
+
 export function pageTitle(route: Route): string {
   return PAGE_TITLES[route.name] ?? SITE_TITLE;
 }
@@ -422,6 +447,8 @@ function Shell() {
 
   useEffect(() => {
     if (route.name !== "character" && route.name !== "shared") document.title = pageTitle(route);
+    const path = analyticsPath(route);
+    if (path) trackView(path);
   }, [route]);
 
   // Telegram: його кнопка «Назад» — усюди, крім головної.

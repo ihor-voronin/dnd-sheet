@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { track } from "../../analytics";
 import { ApiError, finishDraft, readDraft, readStep, startWizard, writeStep } from "../../api";
 import { ActiveGloss, GlossProvider, Term } from "../../components/Term";
 import { ABILITY_SHORT, STEP_LABELS, STEP_ORDER, abilityModifier, classGuide, modifierLabel } from "../../labels";
@@ -36,6 +37,10 @@ const DRAFT_KEY = "dndsheet.draft";
 export function CreateWizard({ onFinished }: { onFinished: (characterId: string) => void }) {
   const [draftId, setDraftId] = useState<string | null>(null);
   const [step, setStep] = useState<string>("species");
+  // Воронка майстра (аналітика): на якому кроці люди зупиняються. Лише назва кроку, без відповідей.
+  useEffect(() => {
+    if (draftId) track("wizard-step", { step });
+  }, [draftId, step]);
   const [view, setView] = useState<StepView | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Межа кількості персонажів (409): не «помилка сервера», а стан, з якого є вихід.
@@ -130,6 +135,7 @@ export function CreateWizard({ onFinished }: { onFinished: (characterId: string)
         // було наступного кроку, і кнопка мовчки нічого не робила.
         const finished = await finishDraft(draftId);
         window.localStorage.removeItem(DRAFT_KEY);
+        track("character-create");
         onFinished(finished.character_id);
       } catch (failure) {
         setError(messageOf(failure));
@@ -147,6 +153,7 @@ export function CreateWizard({ onFinished }: { onFinished: (characterId: string)
     try {
       const finished = await finishDraft(draftId);
       window.localStorage.removeItem(DRAFT_KEY);
+      track("character-create");
       onFinished(finished.character_id);
     } catch (failure) {
       setError(messageOf(failure));
