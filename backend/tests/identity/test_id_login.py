@@ -166,8 +166,10 @@ def test_authorize_url_carries_state_nonce_and_pkce(client_id: IdClient) -> None
 
 def test_exchange_checks_the_id_token(client_id: IdClient, fake: FakeId) -> None:
     fake.nonce = "n1"
-    claims = client_id.exchange("code-1", "verifier-1", "n1")
+    claims, id_token = client_id.exchange("code-1", "verifier-1", "n1")
     assert claims["sub"] == "sub-1"
+    # Сам токен — для `id_token_hint` на виході.
+    assert jwt.decode(id_token, options={"verify_signature": False})["sub"] == "sub-1"
     assert fake.token_requests == [
         {
             "grant_type": "authorization_code",
@@ -248,6 +250,9 @@ def test_end_session_url(client_id: IdClient, fake: FakeId) -> None:
     assert url == (
         f"{ISSUER}/oidc/v1/end_session?client_id={CLIENT}&post_logout_redirect_uri=https%3A%2F%2Fdnd.example%2F"
     )
+    # З підказкою id закриває саме цю сесію й не показує сторінки вибору.
+    hinted = client_id.end_session_url("https://dnd.example/", "header.payload.signature")
+    assert hinted == f"{url}&id_token_hint=header.payload.signature"
     fake.document = {key: value for key, value in fake.document.items() if key != "end_session_endpoint"}
     other = IdClient(issuer=ISSUER, client_id=CLIENT, redirect_uri=REDIRECT, http=fake)
     assert other.end_session_url("https://dnd.example/") is None
@@ -343,6 +348,8 @@ def test_profile_from_claims() -> None:
     assert id_profile({"sub": "s3", "telegram_id": True}).telegram_id is None
     assert id_profile({"sub": "s3", "telegram_id": 42}).telegram_id == 42
     assert id_profile({"sub": "s3", "telegram_id": "-5"}).telegram_id is None
+    assert id_profile({"sub": "s4"}, "raw.id.token").id_token == "raw.id.token"
+    assert id_profile({"sub": "s4"}, "").id_token is None
     with pytest.raises(ValidationError):
         id_profile({"given_name": "без sub"})
 
@@ -577,6 +584,9 @@ def test_sign_in_through_id(monkeypatch: pytest.MonkeyPatch, fake: FakeId) -> No
     logout = client.post("/api/v1/auth/logout").json()
     assert logout["user"] is None
     assert logout["end_session"].startswith(f"{ISSUER}/oidc/v1/end_session?client_id={CLIENT}")
+    # id_token цього входу — підказка: id виходить одразу, без сторінки вибору сесії.
+    hint = dict(parse_qsl(urlsplit(logout["end_session"]).query))["id_token_hint"]
+    assert jwt.decode(hint, options={"verify_signature": False})["sid"] == "sid-1"
     assert client.get("/api/v1/auth/me").json() == {"user": None}
 
 
@@ -584,7 +594,8 @@ def test_telegram_player_keeps_the_same_user(monkeypatch: pytest.MonkeyPatch, fa
     client = _app(monkeypatch, "same-user", fake)
     widget = {"id": 42, "first_name": "Ігор", "auth_date": int(time.time())}
     old = client.post("/api/v1/auth/telegram", json=_signed(widget)).json()["user"]["id"]
-    client.post("/api/v1/auth/logout")
+    # Сесія віджета не має id_token: вихід з id — як раніше, без підказки.
+    assert "id_token_hint" not in client.post("/api/v1/auth/logout").json()["end_session"]
     fake.claims = {"telegram_id": "42"}
     state = _start(client, fake)
     assert _finish(client, state).status_code == 303

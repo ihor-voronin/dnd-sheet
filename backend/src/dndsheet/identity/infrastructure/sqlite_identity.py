@@ -32,7 +32,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     expires_at REAL NOT NULL,
-    sid TEXT
+    sid TEXT,
+    id_token TEXT
 );
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
 """
@@ -85,6 +86,8 @@ def _upgrade(connection: sqlite3.Connection) -> None:
     session_columns = {row[1] for row in connection.execute("PRAGMA table_info(sessions)")}
     if "sid" not in session_columns:
         connection.execute("ALTER TABLE sessions ADD COLUMN sid TEXT")
+    if "id_token" not in session_columns:
+        connection.execute("ALTER TABLE sessions ADD COLUMN id_token TEXT")
     connection.execute("CREATE INDEX IF NOT EXISTS sessions_sid ON sessions(sid)")
 
 
@@ -233,11 +236,13 @@ class SqliteIdentityStore:
 
     # --- сесії ---------------------------------------------------------------
 
-    def create(self, user_id: str, token_hash: str, expires_at: float, sid: str | None = None) -> None:
+    def create(
+        self, user_id: str, token_hash: str, expires_at: float, sid: str | None = None, id_token: str | None = None
+    ) -> None:
         with closing(_connect(self.path)) as connection, connection:
             connection.execute(
-                "INSERT INTO sessions (token_hash, user_id, expires_at, sid) VALUES (?, ?, ?, ?)",
-                (token_hash, user_id, expires_at, sid),
+                "INSERT INTO sessions (token_hash, user_id, expires_at, sid, id_token) VALUES (?, ?, ?, ?, ?)",
+                (token_hash, user_id, expires_at, sid, id_token),
             )
 
     def user_id(self, token_hash: str, now: float) -> str | None:
@@ -248,9 +253,11 @@ class SqliteIdentityStore:
             ).fetchone()
         return None if row is None else row[0]
 
-    def delete(self, token_hash: str) -> None:
+    def delete(self, token_hash: str) -> str | None:
         with closing(_connect(self.path)) as connection, connection:
+            row = connection.execute("SELECT id_token FROM sessions WHERE token_hash = ?", (token_hash,)).fetchone()
             connection.execute("DELETE FROM sessions WHERE token_hash = ?", (token_hash,))
+        return None if row is None else row[0]
 
     def delete_by_sid(self, sid: str) -> int:
         with closing(_connect(self.path)) as connection, connection:

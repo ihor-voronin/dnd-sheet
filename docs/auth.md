@@ -45,7 +45,7 @@ the owner can try the id sign-in on production by opening
    unknown `kid` at most once a minute), `iss`, `aud` (and `azp` when there are several audiences),
    `exp`, `iat`, `nonce`.
 4. It finds the player (below), starts the usual session (`dndsheet_session`, 30 days) remembering
-   id's `sid`, and redirects (303) to `next` — only a path of this site; anything else becomes `/`.
+   id's `sid` and the id_token itself, and redirects (303) to `next` — only a path of this site; anything else becomes `/`.
 
 A wrong `state`, a foreign `nonce`, a missing, forged or stale flow cookie, or a token that fails
 the checks gives a short 401 page and no session. When the person cancels at id, or the consent
@@ -92,6 +92,10 @@ new one: the old characters appear.
 - **On the site** in `id` mode: the local session ends, and the browser goes on to id's
   `end_session_endpoint` (`client_id`, `post_logout_redirect_uri=https://dnd.voronin.app/`), so the
   next "Увійти" doesn't silently sign the same person in. "Sign out everywhere" is id's own page.
+  The session's id_token goes along as `id_token_hint`: id then ends exactly that id session and
+  comes straight back, with no page asking which session to end (ZITADEL accepts an expired
+  id_token as a hint). Sessions without one (the Telegram widget, or issued before migration 0004)
+  get that page, as before.
 - **Back-channel** (OpenID Connect Back-Channel Logout 1.0): id posts a signed `logout_token` to
   `POST /api/v1/auth/backchannel-logout` (form field `logout_token`). The token is verified like an
   id_token (`iss`, `aud`, signature) plus: the back-channel logout event in `events`, no `nonce`.
@@ -110,7 +114,8 @@ consent screen.
 
 Migration `0003_id_login.sql`: `users.subject text UNIQUE` (NULL until the first id sign-in),
 `users.telegram_id` without NOT NULL (UNIQUE stays; NULLs don't collide), `sessions.sid` with an
-index. The SQLite store (development, tests) rebuilds its `users` table in place for old files.
+index. Migration `0004_session_id_token.sql`: `sessions.id_token text` (NULL outside id sign-ins), the
+hint for logout. The SQLite store (development, tests) rebuilds its `users` table in place for old files.
 
 ## Code
 
