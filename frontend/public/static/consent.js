@@ -45,7 +45,7 @@
       }
     });
   }
-  var loaded = false;
+  var loaded = false, fields = {};
   function loadGa() {
     if (loaded || !cfg.ga) return;
     loaded = true;
@@ -53,19 +53,27 @@
     window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
     window.gtag("consent", "default", { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied", analytics_storage: "granted" });
     window.gtag("js", new Date());
-    // gtag keeps page_location / page_title / page_referrer from config as defaults for EVERY later event,
+    // page_location / page_title / page_referrer are what every later event carries (dl / dt / dr),
     // so they must never carry ids or names. data-path / data-title give a template («/characters/:id»,
     // «Лист персонажа»); in manual mode (SPA) the defaults are «/» and the site's name until the service
     // calls VoConsent.page(template, title). The referrer is cut to its origin.
     var manual = cfg.pageview === "manual";
     var ref = "";
     try { ref = document.referrer ? new URL(document.referrer).origin + "/" : ""; } catch (e) { ref = ""; }
-    window.gtag("config", cfg.ga, {
-      allow_google_signals: false, allow_ad_personalization_signals: false, send_page_view: !manual,
+    // `set` (not config) is what every later event, including the automatic enhanced-measurement ones
+    // (page_view, scroll, click, view_search_results, form_*, file_download), reads dl / dt / dr from.
+    fields = {
       page_location: location.origin + (cfg.path || (manual ? "/" : location.pathname)),
       page_title: cfg.title || (manual || cfg.path ? location.hostname : document.title),
       page_referrer: ref
+    };
+    window.gtag("set", fields);
+    // The Google tag may ignore on-page config (stream setting «Ignore duplicate instances of on-page
+    // configuration»), so the first page view is sent as an explicit event with the fields, not by config.
+    window.gtag("config", cfg.ga, {
+      allow_google_signals: false, allow_ad_personalization_signals: false, send_page_view: false
     });
+    if (!manual) window.gtag("event", "page_view", fields);
     var s = document.createElement("script");
     s.async = true;
     s.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(cfg.ga);
@@ -128,19 +136,18 @@
     close();
   }
 
-  // SPA helpers: page() re-sets the defaults every later event inherits (template path + generic title)
-  // and sends page_view; event() sends only after consent. Both do nothing before consent.
+  // SPA helpers: page() re-sets (gtag "set") the fields every later event inherits (template path + generic
+  // title) and sends page_view with them; event() sends only after consent, with the same fields passed
+  // explicitly. Both do nothing before consent. Checked against real collect hits (dl / dt / dr).
   function page(path, title) {
     if (read() !== "granted" || !cfg.ga || typeof window.gtag !== "function") return;
-    window.gtag("config", cfg.ga, {
-      allow_google_signals: false, allow_ad_personalization_signals: false, send_page_view: false,
-      page_location: location.origin + path, page_title: title || location.hostname, page_referrer: ""
-    });
-    window.gtag("event", "page_view");
+    fields = { page_location: location.origin + path, page_title: title || location.hostname, page_referrer: "" };
+    window.gtag("set", fields);
+    window.gtag("event", "page_view", fields);
   }
   function event(name, params) {
     if (read() !== "granted" || typeof window.gtag !== "function") return;
-    window.gtag("event", name, params || {});
+    window.gtag("event", name, Object.assign({}, fields, params || {}));
   }
   window.VoConsent = { get: read, open: open, set: set, page: page, event: event };
   function init() {
