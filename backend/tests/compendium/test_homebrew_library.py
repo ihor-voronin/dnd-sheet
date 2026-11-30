@@ -57,12 +57,17 @@ def test_the_first_key_signs_and_every_key_is_published() -> None:
         HomebrewSigner([])
 
 
+CRLF = bytes([13, 10])
+
+
 class _Homebrew(BaseHTTPRequestHandler):
     """Фейковий homebrew: перевіряє токен ключами dnd і віддає бібліотеку з ETag."""
 
     signer: HomebrewSigner
     entries: list[dict[str, Any]]
     status = 200
+    #: Обірвати відповідь посередині: `chunked` (потік homebrew) або `length` (тіло коротше за заголовок).
+    cut: str | None = None
 
     def do_GET(self) -> None:  # noqa: N802
         auth = self.headers.get("Authorization", "")
@@ -80,7 +85,29 @@ class _Homebrew(BaseHTTPRequestHandler):
             self.send_header("ETag", etag)
             self.end_headers()
             return None
+        if self.cut:
+            return self._send_cut(json.dumps({"entries": self.entries}).encode(), etag)
         return self._send(200, {"entries": self.entries}, etag)
+
+    def _send_cut(self, raw: bytes, etag: str) -> None:
+        """Як homebrew, що впав посеред потоку: частина тіла — і зʼєднання закрито."""
+        if self.cut == "chunked":
+            self.protocol_version = "HTTP/1.1"
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("ETag", etag)
+        if self.cut == "chunked":
+            self.send_header("Transfer-Encoding", "chunked")
+        else:
+            self.send_header("Content-Length", str(len(raw) + 100))
+        self.end_headers()
+        half = raw[: len(raw) // 2]
+        if self.cut == "chunked":
+            self.wfile.write(b"%x" % len(raw) + CRLF + half)
+        else:
+            self.wfile.write(half)
+        self.wfile.flush()
+        self.close_connection = True
 
     def _send(self, status: int, body: Any, etag: str | None = None) -> None:  # noqa: ANN401
         raw = json.dumps(body).encode()
@@ -99,7 +126,7 @@ class _Homebrew(BaseHTTPRequestHandler):
 def homebrew() -> Iterator[tuple[type[_Homebrew], str, HomebrewSigner]]:
     signer = HomebrewSigner.from_env(HomebrewSigner.generate())
     assert signer is not None
-    handler = type("Handler", (_Homebrew,), {"signer": signer, "entries": [], "status": 200})
+    handler = type("Handler", (_Homebrew,), {"signer": signer, "entries": [], "status": 200, "cut": None})
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -163,3 +190,13 @@ def test_the_app_publishes_the_jwks_only_when_homebrew_is_configured(
         response = client.get("/.well-known/jwks.json")
         assert response.status_code == 200 and len(response.json()["keys"]) == 1
         assert client.app.state.homebrew.base_url == "http://homebrew-app:8000"  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize("cut", ["chunked", "length"])
+def test_a_library_cut_off_mid_stream_is_homebrew_unavailable(homebrew, cut: str) -> None:  # noqa: ANN001
+    # homebrew шле бібліотеку потоком (chunked): упав посеред відповіді — гравцеві «не відповідає», а не 500.
+    handler, url, signer = homebrew
+    handler.entries = [_item(RECORDS[0]), _item(RECORDS[1])]
+    handler.cut = cut
+    with pytest.raises(HomebrewUnavailable, match="недоступний"):
+        HomebrewLibrary(url, signer).library("player-sub")
