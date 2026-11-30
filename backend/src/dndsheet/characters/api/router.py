@@ -55,6 +55,8 @@ from dndsheet.characters.api.spell_meta import enrich_spells
 from dndsheet.characters.api.uk_text import with_english
 from dndsheet.characters.api.wizard_options import build_options
 from dndsheet.characters.application.golden import GoldenCase, build_golden_cases
+from dndsheet.characters.application.homebrew import CATEGORY_UK as HOMEBREW_CATEGORY_UK
+from dndsheet.characters.application.homebrew import homebrew_id
 from dndsheet.characters.application.level_up import LevelUpService
 from dndsheet.characters.application.sheet import SheetService
 from dndsheet.characters.application.wizard import WizardService
@@ -62,6 +64,8 @@ from dndsheet.characters.domain.services.derived_stats import DerivedStatsCalcul
 from dndsheet.characters.domain.wizard import Draft, WizardStep
 from dndsheet.characters.infrastructure.compendium_rules import CompendiumRulesSource
 from dndsheet.compendium.application.service import CompendiumService
+from dndsheet.compendium.domain.homebrew import features as homebrew_features
+from dndsheet.compendium.infrastructure.homebrew_library import HomebrewUnavailable
 from dndsheet.export.application.registry import RendererRegistry
 from dndsheet.export.domain.renderer import RendererError, RendererUnavailable, RenderOptions
 from dndsheet.identity.api.router import require_user
@@ -848,6 +852,81 @@ def remove_custom_feature(
     version = _pop_version(body)
     try:
         character = _sheet_service(request).remove_custom_feature(character_id, feature_id, expected_version=version)
+    except DomainError as exc:
+        raise _http_error(exc) from exc
+    return {"sheet": _sheet_payload(request, character), "version": character.version}
+
+
+def _homebrew_library(request: Request) -> tuple[str, Any]:
+    """Бібліотека гравця на homebrew.voronin.app: `(стан, записи)`.
+
+    Стани: `ok`; `off` — homebrew на сайті не налаштовано; `no_id` — гравець не входив через
+    id.voronin.app (homebrew знає гравців лише за їхнім id); `unavailable` — homebrew не відповів.
+    """
+    library = getattr(request.app.state, "homebrew", None)
+    if library is None:
+        return "off", ()
+    subject = getattr(require_user(request), "subject", None)
+    if not subject:
+        return "no_id", ()
+    try:
+        return "ok", library.library(subject)
+    except HomebrewUnavailable:
+        return "unavailable", ()
+
+
+@router.get("/{character_id}/homebrew")
+def homebrew_library(character_id: str, request: Request) -> dict:
+    """Що з бібліотеки гравця можна додати цьому персонажу (і що вже додано)."""
+    status, entries = _homebrew_library(request)
+    character = _sheet_service(request).load(character_id)
+    taken = {
+        homebrew_id(row.homebrew)
+        for row in (*character.custom_features, *character.spells, *character.inventory.items)
+        if row.homebrew
+    }
+    return {
+        "status": status,
+        "entries": [
+            {
+                "key": entry.key,
+                "id": entry.id,
+                "version": entry.version,
+                "category": entry.category,
+                "category_uk": HOMEBREW_CATEGORY_UK.get(entry.category, entry.category),
+                "name": entry.compendium.name_uk or entry.compendium.name_en,
+                "text": entry.compendium.text_uk or entry.compendium.text_en,
+                "features": [
+                    {"name": item.name, "level": item.level, "uses": item.uses, "per": item.per}
+                    for item in homebrew_features(entry.compendium.data)
+                ],
+                "taken": entry.id in taken,
+            }
+            for entry in entries
+        ],
+    }
+
+
+@router.post("/{character_id}/homebrew")
+def add_homebrew(
+    character_id: str,
+    request: Request,
+    payload: dict[str, Any] = Body(default_factory=dict),
+) -> dict:
+    """Додати запис з бібліотеки гравця: `{"key": "hb:<id>@<n>", "version"}` — копія саме цієї версії."""
+    body = dict(payload or {})
+    version = _pop_version(body)
+    key = str(body.get("key") or "")
+    status, entries = _homebrew_library(request)
+    if status == "unavailable":
+        raise HTTPException(status_code=503, detail="homebrew.voronin.app зараз не відповідає, спробуйте за хвилину")
+    entry = next((item for item in entries if item.key == key), None)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="цього запису (цієї версії) немає у вашій бібліотеці homebrew")
+    try:
+        character = _sheet_service(request).add_homebrew(
+            character_id, entry.compendium, entry.key, expected_version=version
+        )
     except DomainError as exc:
         raise _http_error(exc) from exc
     return {"sheet": _sheet_payload(request, character), "version": character.version}

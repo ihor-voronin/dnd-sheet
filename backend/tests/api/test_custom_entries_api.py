@@ -82,6 +82,7 @@ def test_custom_feature_lifecycle(client: TestClient) -> None:
         "recharge": "long",
         "used": 0,
         "resource_key": f"custom:{feature_id}",
+        "homebrew": None,
     }
     resource = next(row for row in added["sheet"]["feature_resources"] if row["key"] == f"custom:{feature_id}")
     assert resource["total"] == 2 and "name_uk" not in resource

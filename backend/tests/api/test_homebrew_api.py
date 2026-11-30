@@ -1,0 +1,147 @@
+"""Homebrew на листі: бібліотека гравця для персонажа й копія запису в ньому (docs/homebrew.md)."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterator
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from dndsheet.api.app import create_app
+from dndsheet.characters.api import router as characters_router
+from dndsheet.compendium.domain.entry import CompendiumEntry
+from dndsheet.compendium.infrastructure.homebrew_library import HomebrewEntry, HomebrewUnavailable
+from fastapi.testclient import TestClient
+
+API = "/api/v1/characters"
+RECORDS = json.loads(
+    (Path(__file__).resolve().parents[3] / "contract" / "fixtures" / "homebrew" / "records.json").read_text(
+        encoding="utf-8"
+    )
+)
+ITEM = {
+    **RECORDS[1],
+    "id": "homebrew/item/hb-zz99yy88xx",
+    "category": "item",
+    "name_uk": "Ліхтар мандрівника",
+    "text_uk": "Світить там, де нема доріг.",
+    "data": {},
+}
+
+
+def _entry(record: dict, version: int = 1) -> HomebrewEntry:
+    return HomebrewEntry(
+        id=record["id"].rsplit("/", 1)[1],
+        category=record["category"],
+        version=version,
+        compendium=CompendiumEntry.from_record(record),
+        mechanics=None,
+    )
+
+
+class FakeLibrary:
+    def __init__(self) -> None:
+        self.entries = [_entry(RECORDS[0], 3), _entry(RECORDS[1]), _entry(ITEM, 2)]
+        self.down = False
+        self.subjects: list[str] = []
+
+    def library(self, subject: str) -> tuple[HomebrewEntry, ...]:
+        self.subjects.append(subject)
+        if self.down:
+            raise HomebrewUnavailable("впав")
+        return tuple(self.entries)
+
+
+@pytest.fixture
+def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+    monkeypatch.setenv("DNDSHEET_DATA_DIR", str(tmp_path / "var"))
+    monkeypatch.setenv("DNDSHEET_AUTH", "off")
+    app = create_app()
+    if not app.state.golden_cases:
+        pytest.skip("немає корпусу механік")
+    app.state.homebrew = FakeLibrary()
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def player(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Гравець, що входив через id.voronin.app: у нього є `sub`, за яким його знає homebrew."""
+    real = characters_router.require_user
+    monkeypatch.setattr(
+        characters_router, "require_user", lambda request: SimpleNamespace(id=real(request).id, subject="sub-1")
+    )
+
+
+def _clone(client: TestClient, new_id: str) -> int:
+    case = next(item for item in client.app.state.golden_cases if item.key == "fighter-1")  # type: ignore[attr-defined]
+    client.app.state.characters.save(replace(case.character, id=new_id))  # type: ignore[attr-defined]
+    return client.get(f"{API}/{new_id}").json()["sheet"]["character"]["version"]
+
+
+def test_the_library_lists_what_can_be_added(client: TestClient, player: None) -> None:
+    _clone(client, "hb-list")
+    body = client.get(f"{API}/hb-list/homebrew").json()
+    assert body["status"] == "ok"
+    first = body["entries"][0]
+    assert first["key"] == "hb:hb-k3x9q2m7pa@3" and first["category_uk"] == "клас" and first["name"] == "Мандрівник"
+    assert first["features"][0] == {"name": "Лють предків", "level": 3, "uses": 2, "per": "long"}
+    assert not first["taken"]
+    assert client.app.state.homebrew.subjects == ["sub-1"]  # type: ignore[attr-defined]
+
+
+def test_a_class_becomes_features_with_counters_a_spell_and_an_item_copies(client: TestClient, player: None) -> None:
+    version = _clone(client, "hb-add")
+    added = client.post(f"{API}/hb-add/homebrew", json={"key": "hb:hb-k3x9q2m7pa@3", "version": version}).json()
+    features = [row for row in added["sheet"]["custom_features"] if row["homebrew"] == "hb:hb-k3x9q2m7pa@3"]
+    assert [row["name"] for row in features] == ["Мандрівник", "Лють предків", "Дорожній відпочинок"]
+    assert features[0]["origin"] == "homebrew · клас" and features[0]["uses"] is None
+    assert (features[1]["uses"], features[1]["recharge"], features[1]["level"]) == (2, "long", 3)
+    assert (features[2]["uses"], features[2]["recharge"]) == (1, "short")
+
+    added = client.post(
+        f"{API}/hb-add/homebrew", json={"key": "hb:hb-ab12cd34ef@1", "version": added["version"]}
+    ).json()
+    spell = next(row for row in added["sheet"]["spells"] if row.get("homebrew") == "hb:hb-ab12cd34ef@1")
+    assert spell["custom"] and spell["level"] == 1 and spell["class_key"] == "other"
+    assert spell["name_en"] == "Жаринна нитка" and spell["school"] == "evocation"
+
+    added = client.post(
+        f"{API}/hb-add/homebrew", json={"key": "hb:hb-zz99yy88xx@2", "version": added["version"]}
+    ).json()
+    item = next(row for row in added["sheet"]["inventory"]["items"] if row["homebrew"] == "hb:hb-zz99yy88xx@2")
+    assert item["name_en"] == "Ліхтар мандрівника" and item["notes"] == "Світить там, де нема доріг."
+
+    # Копія в персонажі: після перезавантаження ключі на місці, а бібліотека бачить «уже додано».
+    again = client.get(f"{API}/hb-add").json()["sheet"]
+    assert sum(row["homebrew"] is not None for row in again["custom_features"]) == 3
+    listing = client.get(f"{API}/hb-add/homebrew").json()["entries"]
+    assert all(entry["taken"] for entry in listing)
+
+
+def test_the_same_entry_twice_or_a_stale_version_is_refused(client: TestClient, player: None) -> None:
+    version = _clone(client, "hb-twice")
+    version = client.post(f"{API}/hb-twice/homebrew", json={"key": "hb:hb-ab12cd34ef@1", "version": version}).json()[
+        "version"
+    ]
+    twice = client.post(f"{API}/hb-twice/homebrew", json={"key": "hb:hb-ab12cd34ef@1", "version": version})
+    assert twice.status_code == 422 and "уже є" in twice.json()["detail"]
+    stale = client.post(f"{API}/hb-twice/homebrew", json={"key": "hb:hb-k3x9q2m7pa@2", "version": version})
+    assert stale.status_code == 404
+
+
+def test_without_id_sign_in_without_config_or_with_homebrew_down(client: TestClient, player: None) -> None:
+    version = _clone(client, "hb-states")
+    client.app.state.homebrew.down = True  # type: ignore[attr-defined]
+    assert client.get(f"{API}/hb-states/homebrew").json() == {"status": "unavailable", "entries": []}
+    down = client.post(f"{API}/hb-states/homebrew", json={"key": "hb:hb-ab12cd34ef@1", "version": version})
+    assert down.status_code == 503
+    client.app.state.homebrew = None  # type: ignore[attr-defined]
+    assert client.get(f"{API}/hb-states/homebrew").json()["status"] == "off"
+
+
+def test_a_player_without_id_has_no_homebrew(client: TestClient) -> None:
+    _clone(client, "hb-noid")
+    assert client.get(f"{API}/hb-noid/homebrew").json() == {"status": "no_id", "entries": []}

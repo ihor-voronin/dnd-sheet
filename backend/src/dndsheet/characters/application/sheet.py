@@ -15,6 +15,8 @@ import secrets
 from dataclasses import dataclass
 from typing import Any, Mapping
 
+from dndsheet.characters.application.homebrew import additions as homebrew_additions
+from dndsheet.characters.application.homebrew import homebrew_id
 from dndsheet.characters.domain.character import Character
 from dndsheet.characters.domain.custom_features import CustomFeature
 from dndsheet.characters.domain.inventory import InventoryItem, ItemKind
@@ -24,6 +26,7 @@ from dndsheet.characters.domain.services.feature_resources import resources_for
 from dndsheet.characters.domain.services.rest import RestReport, RestService
 from dndsheet.characters.domain.spells import CUSTOM_META, KnownSpell
 from dndsheet.characters.domain.state import DeathSaves
+from dndsheet.compendium.domain.entry import CompendiumEntry
 from dndsheet.shared.errors import ConflictError, NotFoundError, ValidationError
 from dndsheet.shared.kernel import Ability
 
@@ -339,6 +342,43 @@ class SheetService:
         character.add_custom_feature(feature)
         self.characters.save(character)
         return character, feature
+
+    def add_homebrew(
+        self,
+        character_id: str,
+        entry: CompendiumEntry,
+        key: str,
+        *,
+        expected_version: int | None = None,
+    ) -> Character:
+        """Копія запису з бібліотеки гравця на homebrew.voronin.app (characters/application/homebrew.py)."""
+        character = self._load_versioned(character_id, expected_version)
+        wanted = homebrew_id(key)
+        taken = {
+            homebrew_id(row.homebrew)
+            for row in (*character.custom_features, *character.spells, *character.inventory.items)
+            if row.homebrew
+        }
+        if wanted is None or wanted in taken:
+            raise ValidationError("цей запис homebrew уже є в персонажа")
+        used = {feature.id for feature in character.custom_features}
+
+        def new_id() -> str:
+            feature_id = secrets.token_hex(4)
+            while feature_id in used:  # pragma: no cover — збіг майже неможливий
+                feature_id = secrets.token_hex(4)
+            used.add(feature_id)
+            return feature_id
+
+        added = homebrew_additions(entry, key, new_id)
+        for feature in added.features:
+            character.add_custom_feature(feature)
+        for spell in added.spells:
+            character.learn_spell(spell)
+        for item in added.items:
+            character.add_item(item)
+        self.characters.save(character)
+        return character
 
     def update_custom_feature(
         self,

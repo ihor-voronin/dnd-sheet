@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
+from dndsheet.characters.domain.custom_features import check_homebrew_key
 from dndsheet.shared.errors import ValidationError
 from dndsheet.shared.rules import MAX_SPELL_LEVEL
 
@@ -53,6 +54,8 @@ class KnownSpell:
     components: str | None = None
     concentration: bool = False
     ritual: bool = False
+    #: Власне закляття з homebrew.voronin.app: `hb:<id>@<n>`.
+    homebrew: str | None = None
 
     def __post_init__(self) -> None:
         name = self.name_en.strip()
@@ -87,6 +90,9 @@ class KnownSpell:
             object.__setattr__(self, key, value or None)
         if (self.concentration or self.ritual) and not self.custom:
             raise ValidationError(f"{self.name_en}: концентрацію й ритуал книжковому дає довідник")
+        if self.homebrew is not None and not self.custom:
+            raise ValidationError(f"{self.name_en}: з homebrew буває лише власне закляття")
+        check_homebrew_key(self.name_en, self.homebrew)
 
     @property
     def outside_class(self) -> bool:
