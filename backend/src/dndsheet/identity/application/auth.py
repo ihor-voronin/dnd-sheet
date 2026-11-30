@@ -104,7 +104,7 @@ class AuthService:
         3. Старий гравець за `telegram_id` без `subject` (перший вхід через id того, хто входив
            віджетом): зливається зі знайденим у кроці 2 або бере `subject` сам.
         4. Нікого — новий гравець, але не з екрана дозволу застосунку (`existing_only`).
-        5. Імʼя, фото й `telegram_id` — як каже id; сесія памʼятає `sid` id.
+        5. Імʼя, фото й `telegram_id` — як каже id; сесія памʼятає `sid` і `id_token` id.
 
         Кожен крок — окрема атомарна операція сховища, і кожна лишає базу цілісною: обірваний вхід
         повторюється з того самого місця, а повторний — нічого не дублює.
@@ -137,7 +137,9 @@ class AuthService:
         user = users.update_profile(current.id, profile)
         token = secrets.token_urlsafe(32)
         moment = time.time() if now is None else now
-        self.sessions.create(user.id, token_hash(token), moment + SESSION_TTL, sid=profile.sid)
+        self.sessions.create(
+            user.id, token_hash(token), moment + SESSION_TTL, sid=profile.sid, id_token=profile.id_token
+        )
         return LoginResult(user=user, token=token, created=created)
 
     def logout_id_session(self, sid: str | None, subject: str | None) -> int:
@@ -156,9 +158,11 @@ class AuthService:
         user_id = self.sessions.user_id(token_hash(token), time.time() if now is None else now)
         return None if user_id is None else self.users.get(user_id)
 
-    def logout(self, token: str | None) -> None:
+    def logout(self, token: str | None) -> str | None:
+        """Закрити сесію; її `id_token`, якщо її видав id (підказка для `end_session`)."""
         if token:
-            self.sessions.delete(token_hash(token))
+            return self.sessions.delete(token_hash(token))
+        return None
 
     def _login(self, profile: TelegramProfile, now: float | None, *, existing_only: bool = False) -> LoginResult:
         # Застосунки (MCP) не заводять нових гравців: дозвіл дає лише той, хто вже був на сайті.

@@ -68,7 +68,7 @@ TABLES: tuple[Table, ...] = (
     Table(
         "sessions",
         ("token_hash",),
-        (("token_hash", TEXT), ("user_id", TEXT), ("expires_at", FLOAT), ("sid", TEXT)),
+        (("token_hash", TEXT), ("user_id", TEXT), ("expires_at", FLOAT), ("sid", TEXT), ("id_token", TEXT)),
         {"user_id": "users"},
     ),
     Table(
