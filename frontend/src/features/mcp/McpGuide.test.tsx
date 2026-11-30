@@ -21,7 +21,8 @@ describe("AI assistant (MCP) page", () => {
     expect(await screen.findByRole("heading", { name: "Claude Code" })).toBeInTheDocument();
     expect(screen.getByText(`${window.location.origin}/mcp`)).toBeInTheDocument();
     expect(screen.getByText(/Застосунок не створює акаунтів сам/)).toBeInTheDocument();
-    expect(screen.getByText("ІІ-асистент", { exact: false, selector: "a.badge" })).toBeInTheDocument();
+    // Шапка сім'ї voronin.app: «dnd.voronin.app» веде на головну.
+    expect(screen.getByRole("link", { name: /^dnd\.voronin\.app/ })).toHaveAttribute("href", "/#/");
   });
 
   it("copies the server address and the Claude Code command", async () => {
