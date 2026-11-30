@@ -121,7 +121,10 @@ def test_guest_sees_compendium_but_not_characters(monkeypatch: pytest.MonkeyPatc
     client = _app(monkeypatch, "guest")
     assert client.get("/api/v1/auth/me").json() == {"user": None}
     assert client.get("/api/v1/compendium/items", params={"q": "Shield", "limit": 1}).status_code == 200
-    assert client.get("/api/v1/characters").status_code == 401
+    refused = client.get("/api/v1/characters")
+    assert refused.status_code == 401
+    # Без «через Telegram»: на продакшні вхід через id.voronin.app.
+    assert refused.json()["detail"] == "увійдіть на сайті dnd.voronin.app, щоб працювати з персонажами"
     assert client.post("/api/v1/characters/wizard").status_code == 401
     config = client.get("/api/v1/auth/config").json()
     assert config == {
