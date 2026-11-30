@@ -12,6 +12,6 @@ Errors go to GlitchTip on stats.voronin.app through the Sentry SDK (voronin.app.
   names, emails, id `sub`, Telegram ids or character names into contexts, tags or exception texts;
   GlitchTip strips what leaks anyway.
 - Release = the git sha of the build: `Dockerfile` takes `ARG GIT_SHA` (→ `VITE_RELEASE`,
-  `DNDSHEET_RELEASE`); vps-infra's deploy-app.yml passes it. Without it errors have no release.
+  `DNDSHEET_RELEASE`); deploy.yml asks vps-infra's deploy-app.yml (v1) for it with `git-sha: true`.
 - Locally and in tests nothing is sent (no DSN, not the production host). DSNs live only in the
   encrypted `prod.env` (the secrets scanner rejects them in plain files).

@@ -40,4 +40,5 @@ jobs:
       ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       target: runtime
       url: https://dnd.voronin.app
+      git-sha: true # --build-arg GIT_SHA → release tag for errors (docs/errors.md)
     secrets: inherit # GIT_CRYPT_KEY
