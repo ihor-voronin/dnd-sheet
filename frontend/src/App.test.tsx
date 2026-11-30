@@ -43,9 +43,25 @@ describe("App shell", () => {
   });
 
   it("shows the family 404 for an unknown route and keeps Telegram launch params at home", async () => {
-    await renderApp("#/no-such-page");
+    const { user } = await renderApp("#/no-such-page");
     expect(await screen.findByRole("heading", { name: "Цієї сторінки немає в книзі" })).toBeInTheDocument();
     expect(document.title).toBe("Цієї сторінки немає в книзі · dnd.voronin.app");
+    await user.click(screen.getByRole("button", { name: "На головну" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/"));
+  });
+
+  it("retries the list of characters in place after a failed load", async () => {
+    let down = true;
+    override("GET", "/api/v1/characters", () =>
+      down ? { status: 500, body: { detail: "База спить" } } : { status: 200, body: { items: [] } },
+    );
+    const { user } = await renderApp("#/");
+    expect(
+      await screen.findByText(/Не вдалося прочитати список\. База спить/, undefined, { timeout: 4000 }),
+    ).toBeInTheDocument();
+    down = false;
+    await user.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
+    await waitFor(() => expect(screen.queryByText(/Не вдалося прочитати список/)).not.toBeInTheDocument());
   });
 
   it("keeps Telegram launch params (#tgWebAppData=…) at home, not 404", async () => {
