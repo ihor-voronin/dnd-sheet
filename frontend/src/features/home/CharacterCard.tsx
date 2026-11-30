@@ -11,9 +11,14 @@ import { PortraitImage } from "../../components/Portrait";
 import { subclassLabel } from "../../labels";
 import { speciesLabel, termLabel, ukSubclass, withEnglish } from "../character/uk";
 
-/** «Маг (Wizard)» → ["Маг", "Wizard"]: українська — головна, англійська — дрібно поруч. */
-function splitLabel(label: string): [string, string | null] {
-  const match = /^(.*?) [(—] ?(.+?)\)?$/.exec(label);
+/**
+ * «Маг (Wizard)» → ["Маг", "Wizard"]: українська — головна, англійська — дрібно поруч.
+ * Українська назва сама може мати дужки: «Людина (варіант) (Variant Human)» ділиться на
+ * останніх дужках, а «Драконороджений (хроматичний) — Dragonborn (Chromatic)» — на тире.
+ */
+export function splitLabel(label: string): [string, string | null] {
+  const dash = label.indexOf(" — ");
+  const match = dash > 0 ? [label, label.slice(0, dash), label.slice(dash + 3)] : /^(.*) \(([^()]+)\)$/.exec(label);
   if (!match || !/[а-яіїєґʼ]/i.test(match[1])) return [label, null];
   return [match[1], match[2]];
 }

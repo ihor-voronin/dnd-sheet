@@ -481,6 +481,7 @@ export function CharacterView({
         value={value}
         title={title}
         suffix={suffix}
+        signed={key === "initiative" || key.startsWith("save:") || key.startsWith("skill:")}
         overridden={overridden.has(key)}
         onSave={(next) => patch({ overrides: { [key]: next } })}
         onReset={() => patch({ overrides: { [key]: null } })}

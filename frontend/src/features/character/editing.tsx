@@ -11,6 +11,8 @@
  */
 import { useEffect, useRef, useState } from "react";
 
+import { modifierLabel } from "../../labels";
+
 export function EditableNumber({
   value,
   title,
@@ -21,6 +23,7 @@ export function EditableNumber({
   min = -30,
   max = 999,
   size = "md",
+  signed = false,
 }: {
   value: number;
   title: string;
@@ -31,6 +34,8 @@ export function EditableNumber({
   min?: number;
   max?: number;
   size?: "md" | "lg";
+  /** Модифікатор (ініціатива, рятівні, навички): показувати «+3», як на листі гравця. */
+  signed?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(value));
@@ -81,7 +86,7 @@ export function EditableNumber({
           title={`${title}. Клік — змінити`}
           onClick={() => setEditing(true)}
         >
-          {value}
+          {signed ? modifierLabel(value) : value}
           {suffix}
         </button>
       )}
