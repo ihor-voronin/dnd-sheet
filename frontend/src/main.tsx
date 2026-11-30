@@ -29,5 +29,5 @@ ReactDOM.createRoot(container).render(
   </React.StrictMode>,
 );
 
-// Помилки — у GlitchTip, лише на dnd.voronin.app; SDK приходить окремим шматком, коли застосунок уже живий.
+// Помилки — у Sentry (EU), лише на dnd.voronin.app; SDK приходить окремим шматком, коли застосунок уже живий.
 void startErrorReporting();
