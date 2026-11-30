@@ -109,8 +109,10 @@ def test_home_links_every_section(client: TestClient) -> None:
     # Шрифти — з тієї самої збірки SPA, з хешем у назві: Onest для інтерфейсу, Alegreya для заголовків.
     assert "font-family:'Onest'" in html and "url(/assets/onest-cyrillic-400-normal-abc.woff2)" in html
     assert "url(/assets/alegreya-cyrillic-400-normal-abc.woff2)" in html
-    # Сторінки довідника — проєкт сім'ї voronin.app: знак у шапці й підпис у футері.
-    assert '<img src="/favicon.svg"' in html and "частина voronin.app" in html
+    # Сторінки довідника — проєкт сім'ї voronin.app: знак 28 px і «dnd.voronin.app» у шапці, підпис у футері.
+    assert '<img src="/mark.svg" alt="" width="28" height="28">' in html
+    assert '<span class="brand__name">dnd</span><span class="brand__domain">.voronin.app</span>' in html
+    assert "частина voronin.app" in html
     assert response.headers["cache-control"].startswith("public")
 
 
