@@ -21,8 +21,10 @@ RUN npm run build
 
 # ---------------------------------------------------------------------------
 # 2. Python dependencies with uv, from uv.lock: exactly the locked versions, and
-#    without the dev group — test tools never reach production. The package is
-#    installed non-editable, so the final image needs no backend/ sources. No .pyc
+#    without the dev group — test tools never reach production. Only the dependencies:
+#    the dndsheet package itself is not installed, the image runs it from source
+#    (PYTHONPATH). So the venv depends on the lock alone, its layer stays cached and
+#    is shared between deploys on the VPS (~130 MB not stored twice). No .pyc
 #    (~40 MB less; Python compiles modules in memory at startup, half a second).
 # ---------------------------------------------------------------------------
 FROM python:3.12-slim AS deps
@@ -38,8 +40,6 @@ WORKDIR /src
 COPY pyproject.toml uv.lock ./
 COPY backend/pyproject.toml backend/pyproject.toml
 RUN uv sync --frozen --no-dev --extra pdf --no-install-workspace
-COPY backend/ backend/
-RUN uv sync --frozen --no-dev --extra pdf --no-editable
 
 
 # ---------------------------------------------------------------------------
@@ -50,6 +50,7 @@ FROM python:3.12-slim AS runtime
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PATH=/opt/venv/bin:$PATH \
+    PYTHONPATH=/app/backend/src \
     DNDSHEET_DATA_DIR=/app/var \
     DNDSHEET_CONTENT_DIR=/app/content \
     DNDSHEET_SPA_DIST=/app/frontend/dist
@@ -67,7 +68,15 @@ RUN apt-get update \
         fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
+RUN useradd --create-home --uid 10001 app \
+    && mkdir -p /app/var \
+    && chown -R app:app /app/var
+
 WORKDIR /app
+
+# Layers from the rarest change to the most frequent: the venv (the lock), the corpus,
+# the SPA, the code. A deploy then brings only the last few MB as new layers.
+COPY --from=deps /opt/venv /opt/venv
 
 # The compendium corpus: without it the service starts, but there's nothing to build a sheet from.
 # content/raw (the source books) doesn't go into the image — only ingest needs it.
@@ -82,13 +91,10 @@ COPY content/index/ /app/content/index/
 # the book's original — i.e. silently in English, which nobody would notice.
 COPY content/translations/ /app/content/translations/
 
-COPY --from=deps /opt/venv /opt/venv
-
 COPY --from=web /web/dist /app/frontend/dist
 
-RUN useradd --create-home --uid 10001 app \
-    && mkdir -p /app/var \
-    && chown -R app:app /app/var
+# The package from source (PYTHONPATH above), templates and migrations included.
+COPY backend/src/ /app/backend/src/
 
 USER app
 
@@ -121,7 +127,7 @@ ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
     UV_LINK_MODE=copy \
     UV_NO_CACHE=1
 
-# Tests read the backend sources (runtime no longer has them), the contract, the glossary,
+# Tests read the whole backend (tests, its pyproject), the contract, the glossary,
 # the frontend (terminology) and the normalization scripts.
 COPY pyproject.toml uv.lock /app/
 COPY backend/ /app/backend/
