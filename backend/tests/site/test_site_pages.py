@@ -161,7 +161,9 @@ def test_unknown_pages_are_404_and_noindex(client: TestClient) -> None:
     for path in ("/kb/monsters", "/kb/spells/no-such-spell", "/kb/classes/warlock/no-such-patron"):
         response = client.get(path)
         assert response.status_code == 404, path
-        assert '<meta name="robots" content="noindex, follow">' in response.text
+        # Сторінка 404 сім'ї voronin.app (voronin.app.brand pages/dnd/404.html).
+        assert "<title>Цієї сторінки немає в книзі · dnd.voronin.app</title>" in response.text
+        assert '<meta name="robots" content="noindex' in response.text
         assert response.headers["x-robots-tag"] == "noindex"
 
 
