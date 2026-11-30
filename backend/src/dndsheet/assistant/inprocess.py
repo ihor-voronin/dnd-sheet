@@ -101,6 +101,7 @@ async def call(
     await app(scope, receive, send)
     finished.set()
     raw = b"".join(chunks)
-    if headers.get("content-type", "").startswith("application/json"):
+    # Помилки API — `application/problem+json` (site/api/status_pages.py), теж JSON з `detail`.
+    if headers.get("content-type", "").startswith(("application/json", "application/problem+json")):
         return Reply(status=status, body=json.loads(raw or b"null"), headers=headers)
     return Reply(status=status, body=raw, headers=headers)

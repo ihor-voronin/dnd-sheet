@@ -236,16 +236,10 @@ def _render(request: Request, template: str, *, status: int = 200, index: bool =
 
 
 def _not_found(request: Request) -> HTMLResponse:
-    return _render(
-        request,
-        "not_found.html.jinja",
-        status=404,
-        index=False,
-        path=request.url.path,
-        meta_title="Сторінку не знайдено — довідник D&D 5e",
-        description="Такої сторінки в довіднику немає.",
-        crumbs=[pages.Crumb("Головна", "/"), pages.Crumb("Довідник", "/kb")],
-    )
+    """Сторінка 404 сім'ї voronin.app — та сама, що й на будь-якій іншій неіснуючій адресі."""
+    from dndsheet.site.api.status_pages import page  # noqa: PLC0415 — status_pages імпортує цей модуль
+
+    return page(request, 404)
 
 
 def _redirect(path: str) -> RedirectResponse:
