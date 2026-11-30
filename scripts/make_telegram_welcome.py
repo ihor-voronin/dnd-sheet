@@ -3,8 +3,8 @@
 
     python scripts/make_telegram_welcome.py      # any Python with Pillow, like make_og_image.py
 
-Left: what the Mini App is, in the site's fonts (Alegreya / Alegreya Sans from @fontsource —
-`npm ci` in frontend/ first) and theme.css colors. Right: a phone with the real sheet as it
+Left: what the Mini App is, in the family fonts (Alegreya, Onest, JetBrains Mono from @fontsource —
+`npm ci` in frontend/ first) and the voronin.app family colors. Right: a phone with the real sheet as it
 looks on a phone (`branding/sheet-mobile.png`, the demo character in a local build, taken with
 `scripts/mobile_screenshot.mjs`), in front of the real printed sheet
 (`frontend/public/previews/sheet-front.png`). No Telegram or Wizards of the Coast logos.
@@ -29,15 +29,15 @@ WIDTH, HEIGHT = 1280, 720
 #: Everything is drawn twice as large and scaled down: smooth edges on the phone and the chips.
 K = 2
 
-# theme.css (dark theme)
-PAPER = "#11141b"
-LEAF = "#191d27"
-LEAF_HI = "#212634"
-LINE = "#2f3646"
-INK = "#eef0f5"
-MUTED = "#a3abbd"
-GRAPHITE = "#9aa3b5"
-BRASS = "#d1a654"
+# voronin.app family tokens (voronin.app.brand css/tokens.css + css/projects/dnd.css)
+PAPER = "#0c111b"
+LEAF = "#131a27"
+LEAF_HI = "#1a2333"
+LINE = "#243046"
+INK = "#e6ecf5"
+MUTED = "#8e9ab0"
+GRAPHITE = "#8e9ab0"
+ACCENT_TEXT = "#f47c84"
 ACT = "#c2323d"
 
 Faces = tuple[ImageFont.FreeTypeFont, ImageFont.FreeTypeFont]
@@ -123,7 +123,7 @@ def phone(width: float, height: float) -> Image.Image:
     status, header = 30 * K, 50 * K
     sdraw.rectangle((0, 0, sw, status + header), fill=LEAF)
     sdraw.line((0, status + header, sw, status + header), fill=LINE, width=K)
-    small = font("alegreya-sans", 700, 13)
+    small = font("onest", 600, 13)
     _draw_on(sdraw, (22, 21), "9:41", small, INK)
     for index, level in enumerate((5, 8, 11, 14)):  # signal bars
         x = sw / K - 58 + index * 6
@@ -133,17 +133,17 @@ def phone(width: float, height: float) -> Image.Image:
     # The camera island.
     sdraw.rounded_rectangle(box((sw / K / 2 - 44, 8, sw / K / 2 + 44, 30)), radius=11 * K, fill="#000000")
 
-    title = font("alegreya-sans", 700, 17)
-    subtitle = font("alegreya-sans", 400, 12)
+    title = font("onest", 600, 15)
+    subtitle = font("onest", 400, 12)
     mid = sw / K / 2
     label = "Лист персонажа"
     _draw_on(sdraw, (mid - text_width(label, title) / 2, status / K + 23), label, title, INK)
     note = "міні-застосунок"
     _draw_on(sdraw, (mid - text_width(note, subtitle) / 2, status / K + 40), note, subtitle, GRAPHITE)
-    _draw_on(sdraw, (16, status / K + 31), "Закрити", font("alegreya-sans", 500, 15), "#f47c84")
+    _draw_on(sdraw, (16, status / K + 31), "Закрити", font("onest", 500, 13), ACCENT_TEXT)
     for index in range(3):  # "⋯" menu
         cx = sw / K - 22 + (index - 1) * 6
-        sdraw.ellipse(box((cx - 2, status / K + 25 - 2, cx + 2, status / K + 25 + 2)), fill="#f47c84")
+        sdraw.ellipse(box((cx - 2, status / K + 25 - 2, cx + 2, status / K + 25 + 2)), fill=ACCENT_TEXT)
 
     shot = Image.open(SCREEN).convert("RGBA")
     top = status + header + K
@@ -190,20 +190,21 @@ def main() -> None:
     draw = ImageDraw.Draw(image)
     icon = Image.open(PUBLIC / "icon-192.png").convert("RGBA").resize((76 * K, 76 * K), Image.LANCZOS)
     image.alpha_composite(icon, (72 * K, 70 * K))
-    draw_text(draw, (166, 103), "ЛИСТ ПЕРСОНАЖА · D&D 5E", font("alegreya-sans-sc", 700, 21), BRASS, tracking=1.6)
-    draw_text(draw, (166, 133), "українською, за правилами 2014", font("alegreya-sans", 400, 21), MUTED)
+    # Family eyebrow: JetBrains Mono 500, caps, tracking 0.08em, ink-muted.
+    draw_text(draw, (166, 103), "ЛИСТ ПЕРСОНАЖА · D&D 5E", font("jetbrains-mono", 500, 19), MUTED, tracking=1.5)
+    draw_text(draw, (166, 133), "українською, за правилами 2014", font("onest", 400, 21), MUTED)
 
     title = font("alegreya", 800, 68)
     draw_text(draw, (72, 262), "Ваш герой —", title, INK)
     draw_text(draw, (72, 340), "просто в Telegram", title, INK)
     draw.rectangle(box((74, 372, 194, 378)), fill=ACT)
 
-    body = font("alegreya-sans", 400, 28)
+    body = font("onest", 400, 26)
     lines = ("Відкрийте лист одним дотиком: вхід", "автоматичний, персонажі — ті самі, що й на сайті.")
     for row, line in enumerate(lines):
         draw_text(draw, (72, 428 + row * 38), line, body, MUTED)
 
-    tag = font("alegreya-sans", 500, 20)
+    tag = font("onest", 500, 19)
     x, y = 72.0, 512.0
     for label in ("Створення героя", "Хіти й відпочинки", "Заклинання"):
         x += chip(draw, x, y, label, tag) + 10
@@ -211,7 +212,10 @@ def main() -> None:
     for label in ("Підвищення рівня", "PDF і друк", "Поділитися в чат"):
         x += chip(draw, x, y, label, tag) + 10
 
-    draw_text(draw, (72, 662), "dnd.voronin.app", font("alegreya-sans", 700, 26), BRASS)
+    # The address as in the header: «dnd» in ink, «.voronin.app» in accent-text, JetBrains Mono.
+    mono = font("jetbrains-mono", 500, 26)
+    draw_text(draw, (72, 662), "dnd", mono, INK)
+    draw_text(draw, (72 + text_width("dnd", mono), 662), ".voronin.app", mono, ACCENT_TEXT)
 
     final = image.convert("RGB").resize((WIDTH, HEIGHT), Image.LANCZOS)
     OUT.parent.mkdir(parents=True, exist_ok=True)
