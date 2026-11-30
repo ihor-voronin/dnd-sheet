@@ -48,7 +48,7 @@ where = ["src"]
 # tests/test_package_data.py fails for any file under src/ that no pattern here ships.
 [tool.setuptools.package-data]
 "dndsheet.export.infrastructure" = ["templates/*", "templates/fonts/*"]
-"dndsheet.site.api" = ["templates/*", "static/*"]
+"dndsheet.site.api" = ["templates/*", "static/*", "status/*"]
 "dndsheet.visuals.application" = ["*.json"]
 # SQL migrations are read at runtime (python -m dndsheet.db migrate).
 "dndsheet.db" = ["migrations/*.sql"]
