@@ -609,9 +609,13 @@ def _features(
 
 
 def credit_lines(row: Mapping[str, Any]) -> list[str]:
-    """Подяка за відкритий матеріал з homebrew: «Джерело: … · OGL 1.0a» і, якщо треба, «Інша система: …»."""
+    """Подяка за відкритий матеріал з homebrew: «Джерело: … · OGL 1.0a · текст ліцензії: <адреса>» і, якщо
+    треба, «Інша система: …». На папері посилання не клікнеш, тож адресу ліцензії друкуємо текстом."""
     credit = row.get("homebrew_credit") or {}
-    return [str(text) for text in (credit.get("line"), credit.get("system")) if text]
+    line = credit.get("line")
+    if line and credit.get("license_url"):
+        line = f"{line} · текст ліцензії: {credit['license_url']}"
+    return [str(text) for text in (line, credit.get("system")) if text]
 
 
 def credit_blocks(row: Mapping[str, Any]) -> list[dict[str, Any]]:

@@ -33,14 +33,27 @@ const WEB_URL = /^https?:\/\/[^\s/?#]+\S*$/;
 
 /**
  * Подяка за відкритий матеріал під текстом запису: «Джерело: Deep Magic, Kobold Press · OGL 1.0a»,
- * посилання на оригінал і позначка, якщо матеріал з іншої системи. Ліцензії (OGL, CC-BY) вимагають її
- * скрізь, де видно текст.
+ * де назва ліцензії веде на її повний текст (OGL вимагає, щоб він був досяжний), посилання на оригінал
+ * і позначка, якщо матеріал з іншої системи. Ліцензії (OGL, CC-BY) вимагають її скрізь, де видно текст.
  */
 export function HomebrewCredit({ credit }: { credit?: HomebrewCreditInfo | null }) {
   if (!credit) return null;
   return (
     <p className="homebrew-credit">
-      {credit.line}
+      {credit.source_line}
+      {" · "}
+      {WEB_URL.test(credit.license_url) ? (
+        <a
+          href={credit.license_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Ліцензія ${credit.license_name} (нове вікно)`}
+        >
+          {credit.license_name}
+        </a>
+      ) : (
+        credit.license_name
+      )}
       {credit.url && WEB_URL.test(credit.url) ? (
         <>
           {" · "}

@@ -180,6 +180,8 @@ def test_an_open_material_keeps_its_credit_wherever_its_text_is(client: TestClie
     credit = listing["hb:hb-oo11pp22qq@1"]["credit"]
     assert credit["line"] == "Джерело: Deep Magic, Kobold Press · OGL 1.0a" and credit["system"] is None
     assert credit["url"] == DEEP_MAGIC["url"]
+    assert credit["license_url"] == "https://homebrew.voronin.app/licenses#deepm"
+    assert (credit["source_line"], credit["license_name"]) == ("Джерело: Deep Magic, Kobold Press", "OGL 1.0a")
 
     added = client.post(f"{API}/hb-credit/homebrew", json={"key": "hb:hb-oo11pp22qq@1", "version": version}).json()
     added = client.post(
@@ -205,7 +207,8 @@ def test_an_open_material_keeps_its_credit_wherever_its_text_is(client: TestClie
     assert spell["homebrew_credit"]["document_title"] == "Deep Magic"
 
     printed = client.get(f"{API}/hb-credit/print").text
-    assert "Джерело: Deep Magic, Kobold Press · OGL 1.0a" in printed
+    licence = "текст ліцензії: https://homebrew.voronin.app/licenses#deepm"
+    assert f"Джерело: Deep Magic, Kobold Press · OGL 1.0a · {licence}" in printed
     assert "Інша система: Advanced 5th Edition" in printed
 
 

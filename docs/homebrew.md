@@ -59,7 +59,9 @@ the JWKS when it sees an unknown `kid` (at most once a minute).
       `url`). An entry whose credit is broken (no title or license, a non-http(s) link) is dropped like
       any record that breaks the contract. The copy in the character keeps the credit
       (`homebrew_credit` on every row it adds, also after the player edits the text), and the sheet
-      shows it under the text: «Джерело: Deep Magic, Kobold Press · OGL 1.0a», a link to the original,
+      shows it under the text: «Джерело: Deep Magic, Kobold Press · OGL 1.0a» (the license name links to
+      its full text and the book's Section 15 at homebrew.voronin.app/licenses#<document_key>; OGL 1.0a
+      needs that text reachable wherever the content is; the PDF prints the address), a link to the original,
       and «Інша система: Advanced 5th Edition» / «Правила 2024» when the material isn't for 5e 2014.
       The same lines go into the PDF and the sheet API (`homebrew_credit.line`, `.system`), so MCP
       clients see them too.

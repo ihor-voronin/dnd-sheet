@@ -259,6 +259,9 @@ def test_a_credit_needs_a_title_and_a_license_and_names_its_authors() -> None:
     credit = HomebrewCredit.from_json("source", {**SOURCE, "authors": " Jane Doe ", "game_system": "5e-2014"})
     assert credit.line == "Джерело: Adventurer’s Guide, EN Publishing · Автори: Jane Doe · CC BY 4.0"
     assert credit.system_note is None
+    assert credit.license_url == "https://homebrew.voronin.app/licenses#a5e-ag"
+    no_key = HomebrewCredit.from_json("source", {**SOURCE, "document_key": None})
+    assert no_key.license_url == "https://homebrew.voronin.app/licenses"
     assert HomebrewCredit.from_json("source", credit.to_json()) == credit
     assert HomebrewCredit.from_json("source", {**SOURCE, "game_system": "5e-2024"}).system_note == "Правила 2024"
     for broken in ({**SOURCE, "license": ""}, {**SOURCE, "document_title": None}, {**SOURCE, "authors": 3}, []):

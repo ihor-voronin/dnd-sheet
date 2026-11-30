@@ -16,6 +16,7 @@ CC-BY-4.0 або ORC. Ці ліцензії вимагають подяки ск
 from __future__ import annotations
 
 import re
+import urllib.parse
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -39,6 +40,9 @@ CREDIT_FIELDS = ("document_key", "document_title", "publisher", "authors", "game
 #: Посилання на оригінал — лише http(s): лист показує його як посилання.
 SOURCE_URL = re.compile(r"^https?://[^\s/?#]+\S*$")
 MAX_CREDIT = 300
+#: Повні тексти ліцензій (OGL 1.0a з Section 15 кожної книги, CC BY 4.0, ORC) на homebrew:
+#: OGL вимагає, щоб текст ліцензії був досяжний скрізь, де показано матеріал.
+LICENSES_PAGE = "https://homebrew.voronin.app/licenses"
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,11 +106,27 @@ class HomebrewCredit:
         return {"kind": self.kind, **{field: getattr(self, field) for field in CREDIT_FIELDS}}
 
     @property
-    def line(self) -> str:
-        """«Джерело: Deep Magic, Kobold Press · OGL 1.0a» (з авторами, якщо вони відомі)."""
+    def source_line(self) -> str:
+        """«Джерело: Deep Magic, Kobold Press» (з авторами, якщо вони відомі) — без ліцензії."""
         book = ", ".join(part for part in (self.document_title, self.publisher) if part)
         authors = f" · Автори: {self.authors}" if self.authors else ""
-        return f"{CREDIT_KINDS[self.kind]}: {book}{authors} · {LICENSES.get(self.license, self.license)}"
+        return f"{CREDIT_KINDS[self.kind]}: {book}{authors}"
+
+    @property
+    def license_name(self) -> str:
+        """«OGL 1.0a», «CC BY 4.0», «ORC»."""
+        return LICENSES.get(self.license, self.license)
+
+    @property
+    def line(self) -> str:
+        """«Джерело: Deep Magic, Kobold Press · OGL 1.0a»."""
+        return f"{self.source_line} · {self.license_name}"
+
+    @property
+    def license_url(self) -> str:
+        """Текст ліцензії й Section 15 цієї книги на homebrew; без ключа книги — уся сторінка ліцензій."""
+        key = urllib.parse.quote(self.document_key, safe="")
+        return f"{LICENSES_PAGE}#{key}" if key else LICENSES_PAGE
 
     @property
     def system_note(self) -> str | None:

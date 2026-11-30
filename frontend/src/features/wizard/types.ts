@@ -287,6 +287,11 @@ export interface HomebrewCreditInfo {
   url: string | null;
   /** «Джерело: Deep Magic, Kobold Press · OGL 1.0a» — готовий рядок від сервера. */
   line: string;
+  /** Його частини: «Джерело: Deep Magic, Kobold Press» і «OGL 1.0a». */
+  source_line: string;
+  license_name: string;
+  /** Повний текст ліцензії й Section 15 книги на homebrew.voronin.app/licenses. */
+  license_url: string;
   /** «Інша система: Advanced 5th Edition», якщо матеріал не для 5e 2014; інакше null. */
   system: string | null;
 }
