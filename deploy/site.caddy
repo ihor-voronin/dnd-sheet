@@ -18,5 +18,9 @@ dnd.voronin.app {
 		-Server
 	}
 
+	# Branded 502/503/504 and the «оновлюється» page during a deploy (vps-infra edge, brand pages/dnd).
+	# Only proxy errors get them; the app's own 4xx/500 pass through. vps-infra docs/platform.md § 3.
+	import status dndsheet
+
 	reverse_proxy dndsheet-app:8000
 }
