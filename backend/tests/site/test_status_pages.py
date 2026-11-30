@@ -90,5 +90,5 @@ def test_compendium_pages_carry_the_consent_banner_and_error_pages_do_not(client
     assert "googletagmanager.com" not in page and "stats.voronin.app" not in page
     assert 'window["ga-disable-G-R4FJXTZ27P"] = true' in page
     assert "data-consent-open" in page
-    assert 'window.VoConsent.get() === "granted"' in page and 'window.gtag("event", "kb_search")' in page
+    assert 'window.VoConsent.event("search", { search_term: term })' in page and "kb_search" not in page
     assert "consent.js" not in client.get("/boom", headers=HTML).text

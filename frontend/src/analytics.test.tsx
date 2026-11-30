@@ -5,48 +5,48 @@ import { analyticsPath } from "./App";
 import { track, trackView } from "./analytics";
 import { renderApp } from "./test/render";
 
-function consent(value: "granted" | "denied" | null) {
-  const gtag = vi.fn();
-  window.gtag = gtag;
-  window.VoConsent = { get: () => value, open: vi.fn(), set: vi.fn() };
-  return gtag;
+function consent() {
+  const voConsent = {
+    get: vi.fn(() => "granted" as const),
+    open: vi.fn(),
+    set: vi.fn(),
+    page: vi.fn(),
+    event: vi.fn(),
+  };
+  window.VoConsent = voConsent;
+  return voConsent;
 }
 
 afterEach(() => {
-  delete window.gtag;
   delete window.VoConsent;
 });
 
 describe("analytics", () => {
-  it("sends nothing without consent, not even into the queue", () => {
-    const gtag = consent(null);
-    trackView("/character/:id");
-    track("pdf_export");
-    expect(gtag).not.toHaveBeenCalled();
-    consent("denied");
-    track("share_create");
-    expect(window.gtag).not.toHaveBeenCalled();
+  it("does nothing while consent.js isn't there", () => {
+    expect(() => {
+      trackView("/character/:id");
+      track("pdf_export");
+    }).not.toThrow();
   });
 
-  it("with consent sends path templates and generic titles, events in snake_case", () => {
-    const gtag = consent("granted");
+  it("hands consent.js path templates, generic titles and snake_case events", () => {
+    const voConsent = consent();
     trackView("/character/:id");
     track("wizard_step", { step: "class" });
-    const page = { page_location: `${window.location.origin}/character/:id`, page_title: "Лист персонажа" };
-    expect(gtag).toHaveBeenCalledWith("set", page);
-    expect(gtag).toHaveBeenCalledWith("event", "page_view", page);
-    expect(gtag).toHaveBeenLastCalledWith("event", "wizard_step", { step: "class" });
+    track("share_create");
+    expect(voConsent.page).toHaveBeenCalledWith("/character/:id", "Лист персонажа");
+    expect(voConsent.event).toHaveBeenCalledWith("wizard_step", { step: "class" });
+    expect(voConsent.event).toHaveBeenCalledWith("share_create", undefined);
   });
 
-  it("sends the current page when consent comes mid-session", () => {
-    consent(null);
+  it("sends the current page again when consent comes mid-session", () => {
+    const voConsent = consent();
     trackView("/create");
-    const gtag = consent("granted");
+    voConsent.page.mockClear();
+    document.dispatchEvent(new CustomEvent("vo:consent", { detail: "denied" }));
+    expect(voConsent.page).not.toHaveBeenCalled();
     document.dispatchEvent(new CustomEvent("vo:consent", { detail: "granted" }));
-    expect(gtag).toHaveBeenCalledWith("event", "page_view", {
-      page_location: `${window.location.origin}/create`,
-      page_title: "Створення персонажа",
-    });
+    expect(voConsent.page).toHaveBeenCalledWith("/create", "Створення персонажа");
   });
 
   it("maps routes to templates without ids or tokens and skips OAuth", () => {
@@ -63,11 +63,10 @@ describe("analytics", () => {
   });
 
   it("the app reports the page view with the template, never the real id", async () => {
-    const gtag = consent("granted");
+    const voConsent = consent();
     await renderApp("#/character/some-real-id");
-    await waitFor(() => expect(gtag).toHaveBeenCalledWith("event", "page_view", expect.anything()));
-    expect(JSON.stringify(gtag.mock.calls)).toContain("/character/:id");
-    expect(JSON.stringify(gtag.mock.calls)).not.toContain("some-real-id");
+    await waitFor(() => expect(voConsent.page).toHaveBeenCalledWith("/character/:id", "Лист персонажа"));
+    expect(JSON.stringify(voConsent.page.mock.calls)).not.toContain("some-real-id");
     expect(screen.queryByText("some-real-id")).toBeNull();
   });
 

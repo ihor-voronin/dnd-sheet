@@ -8,16 +8,22 @@
  * шаблон шляху (`/character/:id`) і загальна назва сторінки (у document.title — імена персонажів).
  *
  * Події (таблиця в analytics.md бренду): `wizard_step` {step}, `character_create`, `pdf_export`,
- * `share_create`; `kb_search` — на сторінках довідника. Ніяких імен, id, текстів. Без згоди — нічого,
- * навіть у чергу.
+ * `share_create`; `search` — на сторінках довідника. Ніяких імен, id, текстів. Без згоди — нічого,
+ * навіть у чергу: VoConsent.page()/event() самі перевіряють згоду.
  */
 
 type Props = Record<string, string | number>;
 
 declare global {
   interface Window {
-    gtag?: (...args: unknown[]) => void;
-    VoConsent?: { get: () => "granted" | "denied" | null; open: () => void; set: (value: string) => void };
+    /** static/consent.js бренду; page() і event() нічого не роблять до згоди. */
+    VoConsent?: {
+      get: () => "granted" | "denied" | null;
+      open: () => void;
+      set: (value: string) => void;
+      page: (path: string, title?: string) => void;
+      event: (name: string, params?: Props) => void;
+    };
   }
 }
 
@@ -36,19 +42,9 @@ const TITLES: Record<string, string> = {
 let current: string | null = null;
 let listening = false;
 
-function granted(): boolean {
-  return typeof window !== "undefined" && window.VoConsent?.get() === "granted" && typeof window.gtag === "function";
-}
-
-function page(path: string): Record<string, string> {
-  return { page_location: window.location.origin + path, page_title: TITLES[path] ?? "Лист персонажа D&D 5e" };
-}
-
+/** page() і переставляє типові адресу й назву для всіх наступних подій, і шле page_view. */
 function sendView(): void {
-  if (!current || !granted()) return;
-  // `set` — щоб і події на цій сторінці несли шаблон і загальну назву, а не справжню адресу й title.
-  window.gtag?.("set", page(current));
-  window.gtag?.("event", "page_view", page(current));
+  if (current) window.VoConsent?.page(current, TITLES[current] ?? "Лист персонажа D&D 5e");
 }
 
 /** Згоду дали посеред сеансу: consent.js щойно завантажив GA4 — надсилаємо поточну сторінку. */
@@ -61,9 +57,7 @@ function listen(): void {
 }
 
 export function track(event: string, props?: Props): void {
-  if (!granted()) return;
-  if (current) window.gtag?.("set", page(current));
-  window.gtag?.("event", event, props ?? {});
+  if (typeof window !== "undefined") window.VoConsent?.event(event, props);
 }
 
 /** Перегляд з шаблоном шляху замість справжньої адреси (у ній можуть бути id й токени). */
