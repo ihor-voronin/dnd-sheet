@@ -10,7 +10,7 @@ only our own drawings or openly licensed sets with attribution**, and **no slowd
 | --- | --- | --- |
 | Sheet header, home cards, shared sheet | the character's portrait (hexagon, 64–96 px) | own, drawn in code |
 | Sheet → click the portrait | the portrait picker: 24 recommendations + the whole catalogue | own |
-| Printed sheet / PDF | a light "paper" version of the portrait in the name banner | own |
+| Printed sheet / PDF | no portrait: the paper sheet is about the numbers (removed 2026-11-30) | — |
 | Wizard, species step | a sample portrait on every species card | own |
 | Wizard, class step | the class emblem on every class card | game-icons.net |
 | Wizard, background | a faint "summoning circle" (circles, hexagram, d20) | own |
