@@ -88,7 +88,9 @@ def current_user(request: Request) -> User | None:
 def require_user(request: Request) -> User:
     user = current_user(request)
     if user is None:
-        raise HTTPException(status_code=401, detail="увійдіть через Telegram, щоб працювати з персонажами")
+        # Без назви способу: на сайті вхід через id.voronin.app або Telegram (DNDSHEET_LOGIN), а цей
+        # текст бачать і сайт, і ІІ-асистенти через MCP.
+        raise HTTPException(status_code=401, detail="увійдіть на сайті dnd.voronin.app, щоб працювати з персонажами")
     return user
 
 
