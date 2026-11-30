@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import logging
 import threading
@@ -107,7 +108,9 @@ class HomebrewLibrary:
             if exc.code == 304:
                 return 304, None, exc.headers.get("ETag")
             raise HomebrewUnavailable(f"homebrew відповів {exc.code}") from exc
-        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+        # http.client.HTTPException — зокрема IncompleteRead: homebrew шле бібліотеку потоком (chunked),
+        # і якщо він упаде посеред відповіді, тіло обірветься. Гравцеві — «не відповідає», не 500.
+        except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, ValueError) as exc:
             raise HomebrewUnavailable(f"homebrew недоступний: {exc}") from exc
 
     @staticmethod
