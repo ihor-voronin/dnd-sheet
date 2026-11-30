@@ -811,12 +811,7 @@ export function CharacterView({
                 <button type="button" className="sheet-btn" disabled={busy} onClick={() => void rest("short")}>
                   Короткий відпочинок
                 </button>
-                <button
-                  type="button"
-                  className="sheet-btn sheet-btn--primary"
-                  disabled={busy}
-                  onClick={() => void rest("long")}
-                >
+                <button type="button" className="sheet-btn" disabled={busy} onClick={() => void rest("long")}>
                   Тривалий відпочинок
                 </button>
               </div>
@@ -825,7 +820,7 @@ export function CharacterView({
                 {pdfReady ? (
                   <>
                     <a
-                      className="sheet-btn sheet-btn--link sheet-btn--primary"
+                      className="sheet-btn sheet-btn--link"
                       href={exportUrl(id, "pdf")}
                       download
                       onClick={telegramFile(exportUrl(id, "pdf"), pdfName)}

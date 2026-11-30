@@ -220,7 +220,7 @@ export function BugReport() {
                   <span className="bug__where"> — {item.where}</span>
                 </p>
                 <p className="bug__actions">
-                  <a className="button button--primary" href={`${REPO}/fork`} target="_blank" rel="noopener noreferrer">
+                  <a className="button" href={`${REPO}/fork`} target="_blank" rel="noopener noreferrer">
                     Форкнути й виправити
                   </a>
                 </p>
@@ -238,7 +238,7 @@ export function BugReport() {
               </p>
               <p className="bug__actions">
                 <a
-                  className="button button--primary"
+                  className="button"
                   href={`${REPO}/security/advisories/new`}
                   target="_blank"
                   rel="noopener noreferrer"

@@ -75,7 +75,7 @@ describe("portrait on the sheet", () => {
     await user.click(within(panel).getByRole("button", { name: "Повернути типовий портрет" }));
     await waitFor(() => expect(sent("PATCH", ids["fighter-1"]).at(-1)).toMatchObject({ avatar: null }));
 
-    await user.click(within(panel).getByRole("button", { name: "закрити" }));
+    await user.click(within(panel).getByRole("button", { name: "Закрити" }));
     expect(screen.queryByRole("region", { name: /Портрет/ })).not.toBeInTheDocument();
   });
 

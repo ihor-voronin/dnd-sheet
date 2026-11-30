@@ -18,13 +18,13 @@ body {
 
 .badge {
   display: inline-block;
-  margin: 0 0 18px;
-  padding: 4px 11px;
+  margin: 0 0 16px;
+  padding: 4px 12px;
   border: 1px solid var(--graphite);
-  border-radius: 3px;
+  border-radius: var(--r-card);
   background: var(--leaf);
   color: var(--gold);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -33,20 +33,20 @@ body {
 .status {
   padding: 24px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-card);
   background: var(--surface);
   color: var(--muted);
 }
 
 .status--error {
-  color: var(--wax);
-  border-color: var(--wax-soft);
+  color: var(--wax-text);
+  border-color: var(--wax);
 }
 
 .sheet {
-  padding: 26px 28px 34px;
+  padding: 24px 28px 32px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-card);
   background: var(--surface);
 }
 
@@ -71,28 +71,28 @@ body {
 .meta {
   margin: 8px 0 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.1em;
 }
 
 .sheet-page + .sheet-page {
-  margin-top: 26px;
-  padding-top: 22px;
+  margin-top: 24px;
+  padding-top: 24px;
   border-top: 1px dashed var(--line);
 }
 
 .sheet-section {
-  margin-top: 18px;
-  padding: 14px 16px 16px;
+  margin-top: 16px;
+  padding: 16px 16px 16px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--r-card);
   background: var(--surface);
 }
 
 .sheet-section h2 {
-  margin: 0 0 14px;
-  padding-bottom: 7px;
+  margin: 0 0 16px;
+  padding-bottom: 8px;
   border-bottom: 2px solid var(--brand);
   color: var(--accent-deep);
   font-family: var(--serif);
@@ -118,17 +118,17 @@ body {
 
 .field {
   min-width: 0;
-  padding: 8px 10px;
+  padding: 8px 8px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-card);
   background: var(--leaf);
 }
 
 .field-label {
   display: flex;
   align-items: center;
-  gap: 5px;
-  font-size: 11.5px;
+  gap: 4px;
+  font-size: 12px;
   color: var(--muted);
   line-height: 1.25;
 }
@@ -152,14 +152,14 @@ body {
   align-items: center;
   gap: 4px;
   margin-top: 4px;
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--muted);
   line-height: 1.3;
 }
 
 .field-origin {
   margin-top: 4px;
-  font-size: 9.5px;
+  font-size: 12px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--graphite);
@@ -182,7 +182,7 @@ body {
   border-radius: 50%;
   background: var(--surface);
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 12px;
   line-height: 1;
   cursor: help;
 }
@@ -194,15 +194,16 @@ body {
   outline: none;
 }
 
+/* Підказка до терміна — темна піднята поверхня з рамкою, без тіні (глибину дають рамки). */
 .hint-content {
   max-width: 280px;
-  padding: 7px 10px;
-  border-radius: 7px;
-  background: var(--ink);
-  color: var(--paper);
-  font-size: 12px;
-  line-height: 1.35;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--leaf-hi);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 20px;
   z-index: 50;
 }
 
@@ -212,7 +213,7 @@ body {
 }
 
 .hint-arrow {
-  fill: var(--ink);
+  fill: var(--line);
 }
 
 /* ------------------------------------------------------------------ */
@@ -222,10 +223,10 @@ body {
 .wizard,
 .saved,
 .demo {
-  margin-top: 18px;
-  padding: 20px 22px 26px;
+  margin-top: 16px;
+  padding: 20px 24px 24px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-card);
   background: var(--surface);
 }
 
@@ -253,11 +254,11 @@ body {
   list-style: none;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 18px;
+  gap: 8px 16px;
 }
 
 .crumbs {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
 }
 
 .wizard-header {
@@ -266,7 +267,7 @@ body {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding-bottom: 14px;
+  padding-bottom: 16px;
   border-bottom: 2px solid var(--ink);
 }
 
@@ -278,10 +279,10 @@ body {
 .step-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-card);
   background: var(--surface);
   color: var(--muted);
   font-size: 12px;
@@ -310,7 +311,7 @@ body {
 
 .step-chip--optional:not(.step-chip--done):not(.step-chip--active)::after {
   content: "· необовʼязково";
-  font-size: 10px;
+  font-size: 12px;
   opacity: 0.7;
 }
 
@@ -322,18 +323,18 @@ body {
   height: 17px;
   border-radius: 50%;
   background: var(--line);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .wizard-body {
-  padding: 18px 0 8px;
+  padding: 16px 0 8px;
 }
 
 .wizard-step {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   max-width: 900px;
 }
 
@@ -349,9 +350,9 @@ body {
 }
 
 .wizard-block {
-  padding: 14px 16px;
+  padding: 16px 16px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-card);
   background: var(--leaf);
 }
 
@@ -379,9 +380,9 @@ body {
 .field input,
 .field select {
   min-width: 180px;
-  padding: 7px 9px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
+  padding: 8px 8px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-field);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -397,7 +398,7 @@ body {
 .field--check {
   flex-direction: row;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   padding-top: 20px;
 }
 
@@ -410,9 +411,9 @@ body {
 
 .inline-row input {
   flex: 1 1 220px;
-  padding: 7px 9px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
+  padding: 8px 8px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-field);
   font: inherit;
   font-size: 14px;
 }
@@ -420,7 +421,7 @@ body {
 .choice-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 
 /* --- вид: картка обраного виду згори ---------------------------------- */
@@ -431,9 +432,9 @@ body {
 .species-card {
   border: 1px solid var(--line);
   border-left: 3px solid var(--graphite);
-  border-radius: 9px;
+  border-radius: var(--r-card);
   background: var(--surface);
-  padding: 12px 14px 14px;
+  padding: 12px 16px 16px;
 }
 
 .species-card__head {
@@ -448,21 +449,21 @@ body {
 }
 
 .species-card__subs {
-  margin-top: 10px;
+  margin-top: 8px;
 }
 
 .species-card__subs h4,
 .species-card__h4 {
   margin: 12px 0 4px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
 .species-grid {
-  margin-top: 10px;
+  margin-top: 8px;
 }
 
 /* --- вид: опис і особливості з книги ---------------------------------- */
@@ -472,12 +473,12 @@ body {
   padding: 0;
   list-style: none;
   columns: 2;
-  column-gap: 18px;
+  column-gap: 16px;
 }
 
 .species-traits li {
   break-inside: avoid;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 
 .species-traits .reckoning {
@@ -491,7 +492,7 @@ body {
 /* Картка підкласу: «що це таке» + вміння за рівнями (крок «Клас» і
    підвищення рівня). Опис — як опис класу, тому сірий. */
 .subclass-brief {
-  margin-top: 10px;
+  margin-top: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--line);
 }
@@ -506,7 +507,7 @@ body {
    У світлому візарді перефарбовуємо поверхні, щоб блок не виглядав
    чужорідним; кнопки й чипи беруть кольори візарда самі. */
 .wizard-step .inv-search__input {
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   background: var(--leaf);
   color: inherit;
 }
@@ -531,10 +532,10 @@ body {
 .choice {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 10px 12px;
+  gap: 4px;
+  padding: 8px 12px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--r-card);
   background: var(--surface);
   text-align: left;
   font: inherit;
@@ -547,11 +548,10 @@ body {
 
 .choice--active {
   border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent) inset;
 }
 
 .choice-meta {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
   line-height: 1.3;
 }
@@ -559,13 +559,13 @@ body {
 .chip-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .chip {
-  padding: 5px 10px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
+  padding: 4px 8px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-card);
   background: var(--surface);
   font: inherit;
   font-size: 12.5px;
@@ -581,14 +581,14 @@ body {
 /* На активному чипі підпис («+1 МУД, +2 СПР») має читатися. */
 .chip--active .meta,
 .chip--active .choice-meta {
-  color: color-mix(in srgb, var(--leaf) 85%, transparent);
+  color: var(--ink-muted);
 }
 
 .chip--row {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 10px;
+  padding: 4px 8px;
   cursor: default;
 }
 
@@ -600,21 +600,21 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .spell-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   max-height: 340px;
   overflow: auto;
 }
 
 .button {
-  padding: 8px 14px;
+  padding: 8px 16px;
   border: 1px solid var(--graphite);
-  border-radius: 4px;
+  border-radius: var(--r-card);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -659,7 +659,7 @@ body {
 }
 
 .wizard-footer {
-  padding-top: 14px;
+  padding-top: 16px;
   border-top: 1px dashed var(--line);
 }
 
@@ -692,7 +692,7 @@ body {
 
 .plain-list {
   margin: 0;
-  padding-left: 18px;
+  padding-left: 16px;
   font-size: 13.5px;
   line-height: 1.55;
 }
@@ -705,13 +705,13 @@ body {
 
 .ability-table th,
 .ability-table td {
-  padding: 6px 8px;
+  padding: 8px 8px;
   border-bottom: 1px solid var(--line);
   text-align: left;
 }
 
 .ability-table thead th {
-  font-size: 11px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--muted);
@@ -720,15 +720,15 @@ body {
 .ability-table select,
 .ability-table input {
   width: 70px;
-  padding: 4px 6px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-field);
   font: inherit;
 }
 
 .short {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
 }
 
@@ -737,26 +737,23 @@ body {
 /* ------------------------------------------------------------------ */
 
 .character-view {
-  padding: 0 0 6px;
-  border-radius: 8px;
-  box-shadow:
-    0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent),
-    0 14px 36px color-mix(in srgb, var(--ink) 7%, transparent);
+  padding: 0 0 8px;
+  border-radius: var(--r-card);
 }
 
 .character-view > .sheet-section:last-child {
-  margin-bottom: 26px;
+  margin-bottom: 24px;
 }
 
 .reckoning {
-  margin-top: 14px;
+  margin-top: 16px;
   border-top: 1px solid var(--line-soft);
-  padding-top: 10px;
+  padding-top: 8px;
 }
 
 .reckoning summary {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   cursor: pointer;
@@ -775,8 +772,8 @@ body {
   display: grid;
   grid-template-columns: 12px 1fr auto 44px;
   align-items: baseline;
-  gap: 7px;
-  padding: 5px 0;
+  gap: 8px;
+  padding: 4px 0;
   border-bottom: 1px solid var(--line-soft);
   font-size: 13px;
 }
@@ -797,13 +794,13 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .export-bar .button {
   display: inline-block;
-  padding: 6px 11px;
-  border-radius: 4px;
+  padding: 8px 12px;
+  border-radius: var(--r-card);
   font-size: 12px;
   text-decoration: none;
   color: var(--ink);
@@ -814,12 +811,12 @@ body {
 }
 
 .tab {
-  padding: 12px 16px 9px;
+  padding: 12px 16px 8px;
   border: none;
   border-bottom: 3px solid transparent;
   background: none;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -852,7 +849,7 @@ body {
   align-items: stretch;
   overflow: hidden;
   border: 1px solid var(--field-line);
-  border-radius: 8px;
+  border-radius: var(--r-card);
   background: var(--surface);
   vertical-align: middle;
 }
@@ -888,7 +885,7 @@ body {
 
 .numfield__input {
   width: 46px;
-  padding: 5px 0;
+  padding: 4px 0;
   border: none;
   background: transparent;
   color: inherit;
@@ -905,13 +902,14 @@ body {
 
 /* Поле всередині лічильника без власної рамки: фокус показує вся рамка. */
 .numfield:focus-within {
-  border-color: var(--patina);
-  box-shadow: 0 0 0 2px var(--focus);
+  border-color: var(--ink-muted);
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .numfield__suffix {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .numfield--sm .numfield__btn {
@@ -920,7 +918,7 @@ body {
 
 .numfield--sm .numfield__input {
   width: 36px;
-  padding: 3px 0;
+  padding: 4px 0;
   font-size: 13px;
 }
 
@@ -958,10 +956,10 @@ body {
 }
 
 .editable-input {
-  width: 74px;
-  padding: 2px 5px;
-  border: 1px solid var(--accent);
-  border-radius: 6px;
+  width: 76px;
+  padding: 4px 8px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-field);
   font: inherit;
   font-size: 14px;
 }
@@ -969,7 +967,7 @@ body {
 .counter {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin-left: 8px;
 }
 
@@ -983,11 +981,11 @@ body {
 .counter-btn {
   padding: 2px 8px;
   border: 1px solid var(--field-line);
-  border-radius: 5px;
+  border-radius: var(--r-card);
   background: var(--surface);
   color: inherit;
   font: inherit;
-  font-size: 9.5px;
+  font-size: 12px;
   line-height: 1.6;
   white-space: nowrap;
   cursor: pointer;
@@ -1017,7 +1015,7 @@ body {
   width: 16px;
   height: 16px;
   padding: 0;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 50%;
   background: var(--surface);
   cursor: pointer;
@@ -1041,7 +1039,7 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 16px;
-  margin-top: 10px;
+  margin-top: 8px;
   font-size: 13.5px;
 }
 
@@ -1058,9 +1056,9 @@ body {
 }
 
 .field textarea {
-  padding: 7px 9px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
+  padding: 8px 8px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-field);
   font: inherit;
   font-size: 13.5px;
   resize: vertical;
@@ -1072,7 +1070,7 @@ body {
 
 .ability-table--compact th,
 .ability-table--compact td {
-  padding: 5px 6px;
+  padding: 4px 8px;
 }
 
 .feature-list {
@@ -1086,7 +1084,7 @@ body {
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding: 5px 0;
+  padding: 4px 0;
   border-bottom: 1px solid var(--line-soft);
   font-size: 13px;
 }
@@ -1102,14 +1100,14 @@ body {
 
 .feature-meta {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
 @media (max-width: 620px) {
   .tab {
-    padding: 10px 10px 8px;
-    font-size: 10px;
+    padding: 8px 8px 8px;
+    font-size: 12px;
   }
 }
 
@@ -1123,7 +1121,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 16px;
   padding: 8px 0;
   border-bottom: 1px solid var(--line-soft);
 }
@@ -1147,21 +1145,21 @@ body {
 
 .item-meta {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* --- підвищення рівня --------------------------------------------------- */
 
 .levelup .wizard-body {
   display: grid;
-  gap: 14px;
+  gap: 16px;
 }
 
 .levelup-grid {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 
 .levelup-row {
@@ -1175,15 +1173,15 @@ body {
 .levelup-row .radio {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 13px;
 }
 
 .levelup-row .number {
   width: 72px;
-  padding: 5px 8px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-field);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -1192,9 +1190,9 @@ body {
 
 .levelup-row .select {
   min-width: 170px;
-  padding: 5px 8px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-field);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -1211,13 +1209,13 @@ body {
 }
 
 .chip--column .meta {
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 
 .levelup-summary .levelup-list {
   margin: 8px 0 16px;
-  padding-left: 18px;
+  padding-left: 16px;
   line-height: 1.7;
   font-size: 13px;
 }
@@ -1231,11 +1229,11 @@ body {
 .levelup-ignore {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  margin: 2px 0 10px;
-  padding: 4px 10px;
+  gap: 8px;
+  margin: 2px 0 8px;
+  padding: 4px 8px;
   border: 1px dashed var(--line);
-  border-radius: 4px;
+  border-radius: var(--r-card);
   font-size: 12.5px;
   color: var(--muted);
   cursor: pointer;
@@ -1259,7 +1257,7 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px 16px;
+  gap: 8px 16px;
 }
 
 .topnav [aria-current="page"] {
@@ -1285,10 +1283,10 @@ body {
 }
 
 .login {
-  margin-top: 18px;
-  padding: 20px 22px 26px;
+  margin-top: 16px;
+  padding: 20px 24px 24px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-card);
   background: var(--surface);
 }
 
@@ -1297,20 +1295,20 @@ body {
 }
 
 .consent__scopes {
-  margin: 10px 0 14px;
+  margin: 8px 0 16px;
 }
 
 .consent__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin: 18px 0 12px;
+  gap: 8px;
+  margin: 16px 0 12px;
 }
 
 .connected-apps__list {
   display: grid;
-  gap: 10px;
-  margin: 14px 0 0;
+  gap: 8px;
+  margin: 16px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -1320,8 +1318,8 @@ body {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 16px;
-  padding-top: 10px;
+  gap: 8px 16px;
+  padding-top: 8px;
   border-top: 1px solid var(--line);
 }
 
@@ -1334,7 +1332,7 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 10px;
+  gap: 8px;
   margin: 12px 0;
 }
 
@@ -1370,8 +1368,8 @@ body {
 }
 
 .share-panel {
-  margin: 0 0 18px;
-  padding: 16px 18px;
+  margin: 0 0 16px;
+  padding: 16px 16px;
   border: 1px solid var(--line);
   border-radius: var(--r-card);
   background: var(--surface);
@@ -1385,7 +1383,7 @@ body {
 }
 
 .share-panel__title {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   font-family: var(--serif);
   font-size: var(--t-lg);
   text-transform: none;
@@ -1407,9 +1405,12 @@ body {
   margin-bottom: 8px;
 }
 
+/* Посилання — адреса: JetBrains Mono, як адреси в усій сім'ї. */
 .share-panel__link input {
   flex: 1;
   min-width: 260px;
+  font-family: var(--mono);
+  font-size: 14px;
 }
 
 .share-panel__actions {
@@ -1434,7 +1435,7 @@ body {
 }
 
 .home-hero__title {
-  margin: 0 0 18px;
+  margin: 0 0 16px;
   font-family: var(--serif);
   font-weight: 700;
   font-size: clamp(2.4rem, 4.4vw, 3.7rem);
@@ -1445,7 +1446,7 @@ body {
 
 .home-hero__lead {
   max-width: 33em;
-  margin: 0 0 26px;
+  margin: 0 0 24px;
   font-size: var(--t-lg);
   line-height: 1.55;
   color: var(--graphite);
@@ -1473,11 +1474,9 @@ body {
   left: 50%;
   width: 56%;
   height: auto;
-  border-radius: 2px;
-  background: #fff;
-  box-shadow:
-    0 18px 40px rgba(0, 0, 0, 0.45),
-    0 2px 6px rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--ink);
   transform-origin: 50% 90%;
   animation: home-fan 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
@@ -1515,7 +1514,7 @@ body {
 }
 
 .home-sheets__caption {
-  margin-top: 14px;
+  margin-top: 16px;
   font-size: var(--t-xs);
   color: var(--graphite);
   text-align: center;
@@ -1552,24 +1551,24 @@ body {
 }
 
 .wizard-limit p {
-  margin: 0 0 14px;
+  margin: 0 0 16px;
 }
 
 .home-mcp {
-  margin: 34px 0 0;
+  margin: 32px 0 0;
 }
 
 /* Сторінка-інструкція: заголовки розділів помітно менші за заголовок сторінки, а кроки —
    того ж розміру, що й текст (кроки тут головне, а не примітка). */
 .mcp-guide h3 {
-  margin: 26px 0 8px;
+  margin: 24px 0 8px;
   font-size: var(--t-lg, 19px);
 }
 
 .mcp-steps,
 .mcp-list {
   margin: 0;
-  padding-left: 22px;
+  padding-left: 24px;
   line-height: 1.55;
 }
 
@@ -1591,16 +1590,16 @@ body {
 }
 
 .mcp-copy code {
-  padding: 6px 10px;
+  padding: 8px 12px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-field);
   background: var(--paper);
   overflow-wrap: anywhere;
 }
 
 .home-note {
   max-width: 46em;
-  margin: 0 0 22px;
+  margin: 0 0 24px;
   color: var(--graphite);
   line-height: 1.5;
 }
@@ -1620,7 +1619,7 @@ body {
   text-decoration: none;
   align-items: baseline;
   width: 100%;
-  padding: 10px 0;
+  padding: 8px 0;
   border: 0;
   background: transparent;
   color: var(--ink);
@@ -1643,7 +1642,7 @@ body {
 .home-toc__dots {
   flex: 1;
   min-width: 24px;
-  margin: 0 10px;
+  margin: 0 8px;
   border-bottom: 2px dotted var(--field-line);
   transform: translateY(-5px);
 }
@@ -1669,7 +1668,7 @@ body {
 
 /* Полиця книг: обкладинка, назва, що дає, ціна й посилання. */
 .home-shelf + .home-shelf {
-  margin-top: 34px;
+  margin-top: 32px;
 }
 
 .home-shelf__title {
@@ -1680,7 +1679,7 @@ body {
 }
 
 .home-shelf__lead {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   color: var(--graphite);
   font-size: var(--t-sm);
 }
@@ -1697,9 +1696,9 @@ body {
 .home-book {
   display: grid;
   grid-template-columns: 54px minmax(0, 1fr) auto;
-  gap: 14px;
+  gap: 16px;
   align-items: center;
-  padding: 10px 0;
+  padding: 8px 0;
   border-bottom: 1px solid var(--line);
 }
 
@@ -1707,7 +1706,7 @@ body {
   width: 54px;
   height: 70px;
   object-fit: cover;
-  border-radius: 2px;
+  border-radius: var(--r-card);
   background: var(--leaf-hi);
 }
 
@@ -1869,7 +1868,7 @@ input[type="radio"] {
 @media (max-width: 780px) {
   .topnav .link-button,
   .topnav .userbar {
-    padding: 6px 0;
+    padding: 8px 0;
   }
 }
 
@@ -1905,11 +1904,11 @@ input[type="radio"] {
   /* Картки одного ряду однакової висоти: хіти завжди внизу, рівно в ряд. */
   grid-template-rows: auto 1fr auto;
   align-items: start;
-  gap: 10px 12px;
-  padding: 14px 16px 12px;
+  gap: 8px 12px;
+  padding: 16px 16px 12px;
   border: 1px solid var(--line);
-  border-radius: 10px;
-  background: linear-gradient(160deg, var(--leaf-hi), var(--leaf) 70%);
+  border-radius: var(--r-card);
+  background: var(--leaf);
   color: var(--ink);
   text-decoration: none;
   transition: border-color 0.15s ease;
@@ -1920,7 +1919,7 @@ input[type="radio"] {
 }
 
 .roster-card:focus-visible {
-  outline: 2px solid var(--act);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -1931,9 +1930,8 @@ input[type="radio"] {
   width: 52px;
   height: 52px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-card);
   background: linear-gradient(150deg, var(--leaf-hi), var(--paper) 70%);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--act) 30%, transparent);
   font-family: var(--serif);
   font-size: 20px;
   letter-spacing: 0.02em;
@@ -1942,7 +1940,7 @@ input[type="radio"] {
 .roster-card__head {
   grid-area: head;
   display: grid;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -2009,7 +2007,7 @@ input[type="radio"] {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0 6px;
+  gap: 0 8px;
 }
 
 .roster-class__name {
@@ -2026,8 +2024,8 @@ input[type="radio"] {
   grid-area: vitals;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding-top: 10px;
+  gap: 16px;
+  padding-top: 8px;
   border-top: 1px solid var(--line-soft);
 }
 
@@ -2041,7 +2039,7 @@ input[type="radio"] {
 .roster-hp__bar {
   height: 6px;
   overflow: hidden;
-  border-radius: 3px;
+  border-radius: var(--r-card);
   background: var(--line-soft);
 }
 
@@ -2080,7 +2078,7 @@ input[type="radio"] {
 
 .roster-ac {
   flex: none;
-  padding: 3px 10px;
+  padding: 4px 8px;
   border: 1px solid var(--line);
   border-radius: 6px 6px 12px 12px;
   color: var(--graphite);
@@ -2097,10 +2095,10 @@ input[type="radio"] {
 }
 
 .wizard-inv {
-  padding: 10px 12px;
+  padding: 8px 12px;
   border: 1px solid var(--line-soft);
   border-left: 3px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-card);
   background: var(--paper);
 }
 
@@ -2136,8 +2134,8 @@ input[type="radio"] {
 }
 
 .wizard-inv .item-facts {
-  margin-top: 6px;
-  padding-top: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
   border-top: 1px dashed var(--line-soft);
 }
 
@@ -2156,11 +2154,11 @@ input[type="radio"] {
 }
 
 .share-panel__telegram {
-  margin-top: 14px;
+  margin-top: 16px;
 }
 
 .share-panel__telegram > .meta {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
 }
 
 /* --- «Знайшли помилку?» --------------------------------------------------- */
@@ -2194,7 +2192,7 @@ input[type="radio"] {
 
 .bug {
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-card);
   background: var(--leaf);
 }
 
@@ -2205,8 +2203,8 @@ input[type="radio"] {
 .bug__title {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: 8px;
+  padding: 12px 16px;
   cursor: pointer;
   font-weight: 700;
   list-style: none;
@@ -2233,17 +2231,17 @@ input[type="radio"] {
 }
 
 .bug__body {
-  padding: 0 14px 14px 32px;
+  padding: 0 16px 16px 32px;
 }
 
 .bug__answer {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   font-size: var(--t-md);
   line-height: 1.55;
 }
 
 .bug__links {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   overflow-wrap: anywhere;
 }
 
@@ -2261,9 +2259,9 @@ input[type="radio"] {
 
 .bugs__howto {
   margin-top: 28px;
-  padding: 16px 18px;
+  padding: 16px 16px;
   border: 1px solid var(--line-soft);
-  border-radius: 8px;
+  border-radius: var(--r-card);
 }
 
 .bugs__h2 {
@@ -2273,8 +2271,8 @@ input[type="radio"] {
 }
 
 .bugs__howto ol {
-  margin: 0 0 10px;
-  padding-left: 22px;
+  margin: 0 0 8px;
+  padding-left: 24px;
   line-height: 1.6;
 }
 
@@ -2288,14 +2286,18 @@ input[type="radio"] {
   text-align: center;
 }
 
-/* Підпис сім'ї брендів: знак IV і «частина voronin.app». */
+/* Підпис сім'ї брендів (SiteFooter variant="signature"): знак IV 16 px і «частина voronin.app»
+ * стилем address — JetBrains Mono 13/18. */
 .site-footer__family {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 6px;
-  margin-top: 8px;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
   color: var(--graphite);
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .site-footer__family img {

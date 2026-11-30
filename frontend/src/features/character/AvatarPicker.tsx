@@ -120,7 +120,7 @@ export function AvatarPicker({
           Портрет {name ? `· ${name}` : ""}
         </h2>
         <button type="button" className="link-button" onClick={onClose}>
-          закрити
+          Закрити
         </button>
       </header>
       <p className="share-panel__lead">

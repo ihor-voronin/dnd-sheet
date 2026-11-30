@@ -2355,7 +2355,7 @@ export function EquipmentStep({
             ))}
           </ol>
           {!classApplied ? (
-            <button type="button" className="button button--primary" onClick={() => void addFromClass()}>
+            <button type="button" className="button" onClick={() => void addFromClass()}>
               Додати спорядження класу
             </button>
           ) : (
