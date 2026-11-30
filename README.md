@@ -26,7 +26,7 @@
 [![Compendium](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fihor-voronin%2Fdnd-sheet%2Fbadges%2Frecords.json)](docs/books.md)
 [![MCP](https://img.shields.io/badge/MCP-OAuth%202.1-D97757?logo=anthropic&logoColor=white)](docs/mcp.md)
 [![Ukrainian](https://img.shields.io/badge/%D0%BC%D0%BE%D0%B2%D0%B0-%D1%83%D0%BA%D1%80%D0%B0%D1%97%D0%BD%D1%81%D1%8C%D0%BA%D0%B0-0057B7?labelColor=FFD700)](docs/translation-rules.md)
-[![Telegram](https://img.shields.io/badge/Telegram-Mini%20App-26A5E4?logo=telegram&logoColor=white)](https://t.me/DnD_Sheet_VoroninAppBot)
+[![Telegram](https://img.shields.io/badge/Telegram-Mini%20App-26A5E4?logo=telegram&logoColor=white)](https://t.me/voronin_dnd_bot)
 [![Secrets](https://img.shields.io/badge/secrets-git--crypt%20%F0%9F%94%92-555)](deploy/README.md)
 [![Natural 20](https://img.shields.io/badge/roll-natural%2020-gold?logo=dungeonsanddragons)](https://dnd.voronin.app)
 [![Found a bug?](https://img.shields.io/badge/found%20a%20bug%3F-roll%20for%20a%20PR-8A2BE2)](https://dnd.voronin.app/#/bugs)
@@ -36,7 +36,7 @@ the sheet during play and prints it like a paper one. The site itself is in
 Ukrainian, with the original English names next to every term.
 
 - **Site:** https://dnd.voronin.app — sign-in with Telegram; the compendium is open without signing in.
-- **Telegram:** [@DnD_Sheet_VoroninAppBot](https://t.me/DnD_Sheet_VoroninAppBot) — the same site
+- **Telegram:** [@voronin_dnd_bot](https://t.me/voronin_dnd_bot) — the same site
   as a Mini App, signed in automatically.
 
 ## Features

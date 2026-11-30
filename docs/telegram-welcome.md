@@ -1,7 +1,7 @@
 # Welcome message from the bot
 
 When someone signs in to the site for the first time (a new account, through the login widget on
-the site or through the Mini App), or presses **Start** in the bot, the bot (@DnD_Sheet_VoroninAppBot) sends them one message: a
+the site or through the Mini App), or presses **Start** in the bot, the bot (@voronin_dnd_bot) sends them one message: a
 picture, a short caption in Ukrainian and a **"🎲 Відкрити лист персонажа"** button that opens the
 site as a Mini App.
 
