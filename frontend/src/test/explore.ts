@@ -4,7 +4,7 @@ import type userEvent from "@testing-library/user-event";
 type User = ReturnType<typeof userEvent.setup>;
 
 /** Buttons that leave the screen under test (navigation, sign-out). */
-const LEAVE = /^(← |Вийти|Мої персонажі|Головна|Довідник|Знайшли помилку|Увійти|Світла тема|Темна тема)/;
+const LEAVE = /^(← |Вийти|Мої персонажі|Головна|Довідник|Знайшли помилку|Увійти)/;
 
 function label(element: HTMLElement): string {
   return (element.getAttribute("aria-label") ?? element.textContent ?? "").trim().slice(0, 80);

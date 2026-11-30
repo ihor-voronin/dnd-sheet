@@ -193,7 +193,7 @@ function CharactersList({ navigate }: { navigate: (next: Route) => void }) {
         </h2>
         <button
           type="button"
-          className="button button--primary"
+          className="button"
           disabled={full}
           title={full ? "Досягнуто межі персонажів" : undefined}
           onClick={() => navigate({ name: "create" })}
@@ -433,13 +433,12 @@ function Shell() {
     [route.name, navigate],
   );
 
-  // Лист персонажа має темну «дошку» на всю ширину; решта застосунку світла.
-  // Клас ставимо і на <html>, інакше за межами body видно світлий canvas.
+  // Лист персонажа — ширша «дошка» (sheet.css: .app--board, body.board). Тема одна, темна,
+  // тож клас змінює лише розкладку; на <html> він теж, щоб тло за межами body було тим самим.
   useEffect(() => {
     const board = route.name === "character" || route.name === "shared";
     document.body.classList.toggle("board", board);
     document.documentElement.classList.toggle("board", board);
-    // Нічна сесія = ті самі токени theme.css, лише інші значення.
     return () => {
       document.body.classList.remove("board");
       document.documentElement.classList.remove("board");

@@ -589,7 +589,7 @@ export function ItemCatalogBrowser({
                     {onAdd ? (
                       <button
                         type="button"
-                        className="button button--primary inv-catalog__add"
+                        className="button inv-catalog__add"
                         disabled={disabled || busy}
                         onClick={() => void add(entry)}
                       >

@@ -63,7 +63,7 @@ export function SharePanel({ characterId, onClose }: { characterId: string; onCl
       <header className="share-panel__head">
         <h2 className="share-panel__title">Поділитися листом</h2>
         <button type="button" className="link-button" onClick={onClose}>
-          закрити
+          Закрити
         </button>
       </header>
       <p className="share-panel__lead">
@@ -107,7 +107,7 @@ export function SharePanel({ characterId, onClose }: { characterId: string; onCl
                 {inTelegram ? (
                   <button
                     type="button"
-                    className="button button--primary"
+                    className="button"
                     onClick={() => shareToTelegram(telegramLink, "Мій персонаж D&D")}
                   >
                     Надіслати в Telegram
