@@ -83,7 +83,8 @@ class IdProfile:
     """Перевірений вхід через id.voronin.app: claim'и id_token.
 
     `merged_subs` — старі `sub` акаунтів, які id обʼєднав із цим (docs/accounts.md у voronin.app.id);
-    `sid` — сесія id, з якої прийшов вхід (за нею back-channel logout закриває нашу).
+    `sid` — сесія id, з якої прийшов вхід (за нею back-channel logout закриває нашу);
+    `id_token` — сам id_token: на виході він іде в `end_session` як `id_token_hint`.
     """
 
     subject: str
@@ -94,9 +95,10 @@ class IdProfile:
     photo_url: str = ""
     merged_subs: tuple[str, ...] = ()
     sid: str | None = None
+    id_token: str | None = None
 
 
-def id_profile(claims: Mapping[str, Any]) -> IdProfile:
+def id_profile(claims: Mapping[str, Any], id_token: str | None = None) -> IdProfile:
     """Профіль із claim'ів перевіреного id_token; без `sub` — `ValidationError`.
 
     `telegram_id` id віддає десятковим рядком; щось інше (чи його відсутність) — гравець без Telegram.
@@ -126,6 +128,7 @@ def id_profile(claims: Mapping[str, Any]) -> IdProfile:
         photo_url=str(claims.get("picture") or ""),
         merged_subs=merged_subs,
         sid=str(sid) if isinstance(sid, str) and sid else None,
+        id_token=id_token or None,
     )
 
 

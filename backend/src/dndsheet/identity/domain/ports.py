@@ -75,14 +75,16 @@ class WelcomeBot(Protocol):
 
 
 class SessionStore(Protocol):
-    def create(self, user_id: str, token_hash: str, expires_at: float, sid: str | None = None) -> None:
-        """Записати сесію (зберігається лише хеш токена); `sid` — сесія id.voronin.app, з якої вона."""
+    def create(
+        self, user_id: str, token_hash: str, expires_at: float, sid: str | None = None, id_token: str | None = None
+    ) -> None:
+        """Записати сесію (зберігається лише хеш токена); `sid` і `id_token` — сесія id.voronin.app, з якої вона."""
 
     def user_id(self, token_hash: str, now: float) -> str | None:
         """Чия це сесія, якщо вона ще дійсна."""
 
-    def delete(self, token_hash: str) -> None:
-        """Вийти: прибрати сесію."""
+    def delete(self, token_hash: str) -> str | None:
+        """Вийти: прибрати сесію; її `id_token` (підказка для виходу з id) або `None`."""
 
     def delete_by_sid(self, sid: str) -> int:
         """Вихід з id.voronin.app: прибрати сесії, видані з його сесії `sid`; скільки прибрано."""

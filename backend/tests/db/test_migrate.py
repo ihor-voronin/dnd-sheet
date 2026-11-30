@@ -95,10 +95,12 @@ def test_database_url_comes_from_the_environment(monkeypatch: pytest.MonkeyPatch
 
 
 def test_id_login_migration_allows_players_without_telegram(migrated_url: str) -> None:
-    """0003: `subject` UNIQUE, `telegram_id` без NOT NULL (NULL-и не конфліктують), `sessions.sid`."""
+    """0003: `subject` UNIQUE, `telegram_id` без NOT NULL (NULL-и не конфліктують), `sessions.sid`; 0004: `id_token`."""
     with psycopg.connect(migrated_url) as connection:
         connection.execute("INSERT INTO users (id, subject) VALUES ('a', 'sub-a'), ('b', 'sub-b')")
-        connection.execute("INSERT INTO sessions (token_hash, user_id, expires_at, sid) VALUES ('h', 'a', 1, 's')")
+        connection.execute(
+            "INSERT INTO sessions (token_hash, user_id, expires_at, sid, id_token) VALUES ('h', 'a', 1, 's', 't')"
+        )
         rows = connection.execute("SELECT id, telegram_id FROM users ORDER BY id").fetchall()
         assert rows == [("a", None), ("b", None)]
         with pytest.raises(psycopg.errors.UniqueViolation):
@@ -136,5 +138,8 @@ def test_old_sqlite_file_is_upgraded_in_place(tmp_dir: Path) -> None:
     assert fresh.telegram_id is None
     store.create(fresh.id, "h2", expires_at=10.0, sid="sid")
     assert store.delete_by_sid("sid") == 1
+    store.create(fresh.id, "h3", expires_at=10.0, sid="sid", id_token="tok")
+    assert store.delete("h3") == "tok"
+    assert store.delete("h") is None  # стара сесія без id_token
     SqliteIdentityStore(path)  # вдруге — без змін
     assert store.get("old").first_name == "Старий"

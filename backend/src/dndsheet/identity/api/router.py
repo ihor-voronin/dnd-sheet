@@ -233,13 +233,14 @@ def login_dev(
 
 @router.post("/logout")
 def logout(request: Request, response: Response) -> dict[str, Any]:
-    _service(request).logout(session_token(request))
+    id_token = _service(request).logout(session_token(request))
     response.delete_cookie(COOKIE, path="/")
     client = _id_client(request)
     if _login_mode(request) == "id" and client is not None:
         # Далі браузер іде на вихід з id: інакше наступне «Увійти» мовчки впустило б того самого.
+        # З id_token сесії id виходить одразу, без сторінки вибору сесії.
         try:
-            end_session = client.end_session_url(request.app.state.id_post_logout)
+            end_session = client.end_session_url(request.app.state.id_post_logout, id_token)
         except IdError:
             end_session = None
         if end_session:
@@ -367,8 +368,8 @@ def login_id_callback(request: Request, tasks: BackgroundTasks) -> Response:
     if not code:
         return _refused("id не передав код входу")
     try:
-        claims = client.exchange(code, str(flow.get("verifier", "")), str(flow.get("nonce", "")))
-        profile = id_profile(claims)
+        claims, id_token = client.exchange(code, str(flow.get("verifier", "")), str(flow.get("nonce", "")))
+        profile = id_profile(claims, id_token)
     except (IdError, ValidationError) as exc:
         return _refused(str(exc))
     try:
