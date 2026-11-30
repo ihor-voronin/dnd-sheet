@@ -55,6 +55,7 @@ from dndsheet.identity.infrastructure.client_metadata import fetch_client_metada
 from dndsheet.identity.infrastructure.id_oidc import IdClient
 from dndsheet.identity.infrastructure.telegram_bot import TelegramBot, welcome_photo
 from dndsheet.sheets.application.demo import build_demo_character, build_demo_document
+from dndsheet.site.api import status_pages
 from dndsheet.site.api.router import router as site_router
 from dndsheet.visuals.api.router import router as visuals_router
 
@@ -210,6 +211,8 @@ def create_app() -> FastAPI:
     _configure_crawlers(app)
     app.include_router(site_router)
     _configure_spa_paths(app, dist / "index.html")
+    # Помилки: сторінки сім'ї voronin.app для браузера, problem+json для /api (site/api/status_pages.py).
+    status_pages.install(app)
 
     if dist.is_dir():
         # TODO(етап 3): SPA-fallback на index.html для клієнтських маршрутів.
