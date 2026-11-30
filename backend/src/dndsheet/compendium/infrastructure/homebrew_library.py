@@ -32,6 +32,12 @@ log = logging.getLogger(__name__)
 TIMEOUT = 5.0
 #: Скільки гравців тримати в кеші бібліотек (кожен — кілька десятків записів).
 CACHE_SIZE = 256
+#: Найбільша відповідь homebrew, яку читаємо (байти). Справжня бібліотека — десятки КБ; у
+#: найгіршому випадку homebrew віддасть ~100 МБ JSON, а розібраний у Python він ще в кілька разів
+#: більший — і контейнер dnd (512 МБ) упав би для всіх. Більше — «homebrew недоступний».
+MAX_RESPONSE = 2 * 1024 * 1024
+#: Скільки байтів відповідей разом тримає кеш бібліотек; найстаріші випадають першими.
+CACHE_BYTES = 32 * 1024 * 1024
 #: homebrew приймає щонайбільше стільки id в одному запиті версій.
 MAX_IDS = 200
 
@@ -59,22 +65,25 @@ class HomebrewLibrary:
         self.base_url = base_url.rstrip("/")
         self.signer = signer
         self._lock = threading.Lock()
-        self._cache: OrderedDict[str, tuple[str, tuple[HomebrewEntry, ...]]] = OrderedDict()
+        self._cache: OrderedDict[str, tuple[str, tuple[HomebrewEntry, ...], int]] = OrderedDict()
+        self._cached_bytes = 0
 
     def library(self, subject: str) -> tuple[HomebrewEntry, ...]:
         with self._lock:
             cached = self._cache.get(subject)
         headers = {"If-None-Match": cached[0]} if cached else {}
-        status, body, etag = self._get(subject, "/api/v1/library", headers)
+        status, body, etag, size = self._get(subject, "/api/v1/library", headers)
         if status == 304 and cached:
             return cached[1]
         entries = tuple(self._entries(body.get("entries") if isinstance(body, Mapping) else None))
         if etag:
             with self._lock:
-                self._cache[subject] = (etag, entries)
-                self._cache.move_to_end(subject)
-                while len(self._cache) > CACHE_SIZE:
-                    self._cache.popitem(last=False)
+                old = self._cache.pop(subject, None)
+                self._cached_bytes -= old[2] if old else 0
+                self._cache[subject] = (etag, entries, size)
+                self._cached_bytes += size
+                while len(self._cache) > CACHE_SIZE or (self._cached_bytes > CACHE_BYTES and len(self._cache) > 1):
+                    self._cached_bytes -= self._cache.popitem(last=False)[1][2]
         return entries
 
     def latest(self, subject: str, ids: Iterable[str]) -> dict[str, int]:
@@ -83,14 +92,15 @@ class HomebrewLibrary:
         if not wanted:
             return {}
         query = urllib.parse.urlencode({"ids": ",".join(wanted)})
-        _, body, _ = self._get(subject, f"/api/v1/versions/latest?{query}", {})
+        _, body, _, _ = self._get(subject, f"/api/v1/versions/latest?{query}", {})
         if not isinstance(body, Mapping):
             return {}
         return {
             str(key): value for key, value in body.items() if isinstance(value, int) and not isinstance(value, bool)
         }
 
-    def _get(self, subject: str, path: str, headers: Mapping[str, str]) -> tuple[int, Any, str | None]:
+    def _get(self, subject: str, path: str, headers: Mapping[str, str]) -> tuple[int, Any, str | None, int]:
+        """(статус, розібраний JSON, ETag, розмір тіла в байтах)."""
         request = urllib.request.Request(
             self.base_url + path,
             headers={
@@ -102,11 +112,16 @@ class HomebrewLibrary:
         )
         try:
             with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310 — адреса наша
-                raw = response.read()
-                return response.status, json.loads(raw) if raw else None, response.headers.get("ETag")
+                raw = response.read(MAX_RESPONSE + 1)
+                if len(raw) > MAX_RESPONSE:
+                    raise HomebrewUnavailable(
+                        f"бібліотека homebrew завелика: понад {MAX_RESPONSE // (1024 * 1024)} МБ"
+                    )
+                status, etag = response.status, response.headers.get("ETag")
+                return status, json.loads(raw) if raw else None, etag, len(raw)
         except urllib.error.HTTPError as exc:
             if exc.code == 304:
-                return 304, None, exc.headers.get("ETag")
+                return 304, None, exc.headers.get("ETag"), 0
             raise HomebrewUnavailable(f"homebrew відповів {exc.code}") from exc
         # http.client.HTTPException — зокрема IncompleteRead: homebrew шле бібліотеку потоком (chunked),
         # і якщо він упаде посеред відповіді, тіло обірветься. Гравцеві — «не відповідає», не 500.

@@ -17,6 +17,9 @@ use it. The API is in voronin.app.homebrew `docs/dnd-integration.md`; the record
 - **Library:** `GET /api/v1/library` (with `If-None-Match`; an unchanged library is `304`),
   `GET /api/v1/versions/latest?ids=…` — `compendium/infrastructure/homebrew_library.py`.
   Records that break the contract are dropped with a warning in the log.
+- **Limits:** a response over 2 MB is «homebrew unavailable» (a real library is tens of KB; the
+  abuse case is ~100 MB of JSON, which would take down the 512 MB container). The library cache
+  keeps 256 players and 32 MB of responses at most; a cut-off stream is «unavailable» too.
 
 ## Configuration (`deploy/secrets/prod.env`, git-crypt)
 
