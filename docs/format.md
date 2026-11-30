@@ -46,6 +46,33 @@ Test — `backend/tests/contract/test_compendium_format.py`.
    Plus shared hygiene: no soft hyphens (`U+00AD`), no BOM, no trailing whitespace, no
    three or more empty lines in a row.
 
+## Homebrew records
+
+Records from homebrew.voronin.app (`homebrew` in `contract/compendium-format.json`; the API is in
+voronin.app.homebrew `docs/dnd-integration.md`) use the same `compendium-entry/1` form with these
+differences:
+
+- `license` and `source_id` are `homebrew`, `edition` `2014`, `status` `verified`, the id is
+  `homebrew/<category>/hb-xxxxxxxxxx` (`class`, `subclass`, `species`, `background`, `feat`,
+  `optionalfeature`, `spell`, `item`).
+- They never come from the corpus and never reach `/kb`, sitemaps or search: they arrive through
+  the player's library and live only in that player's characters.
+- `text_en` = `text_uk` = the author's Markdown with no book skeleton; readers use `data` only.
+- What dnd-sheet's formats have no key for lives in `data.homebrew`, never as new keys. Today it's
+  only features with uses:
+
+  ```json
+  { "homebrew": { "features": [ { "name": "Лють предків", "level": 3, "uses": { "count": 2, "per": "long" } } ] } }
+  ```
+
+  `per` is `short` or `long`, `count` ≥ 1; without such features there is no `data.homebrew`. Only
+  homebrew records may carry it. Changes to this shape are agreed with homebrew's owner first.
+- A character keys what it took as `hb:<id>@<n>` (versions are immutable once published).
+
+The validator is `compendium/domain/homebrew.py`; examples — `contract/fixtures/homebrew/records.json`;
+tests — `backend/tests/contract/test_homebrew_format.py`. Mechanics records name skills by the keys in
+`contract/mechanics-format.json` → `rules.skills`.
+
 ## 2. Categories
 
 | Category | `data` keys (in this order) | Text |
