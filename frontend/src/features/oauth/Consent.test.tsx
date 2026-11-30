@@ -49,7 +49,8 @@ describe("app consent screen", () => {
     expect(screen.getByText("Бачити й змінювати ваших персонажів")).toBeInTheDocument();
     expect(screen.getAllByText("claude.example").length).toBeGreaterThan(0);
     expect(screen.queryByText(/localhost/)).not.toBeInTheDocument();
-    expect(screen.getByText(/підключення застосунку/)).toBeInTheDocument();
+    // Шапка сім'ї voronin.app: «dnd.voronin.app» веде на головну.
+    expect(screen.getByRole("link", { name: /^dnd\.voronin\.app/ })).toHaveAttribute("href", "/#/");
 
     const { browser } = await consentModule();
     const go = vi.spyOn(browser, "go").mockImplementation(() => undefined);

@@ -1258,39 +1258,74 @@ textarea:focus-visible {
 
 .topbar {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 16px;
   font-family: var(--ui);
 }
 
-.topbar .badge {
-  margin: 0;
+/* Шапка сім'ї voronin.app: знак проєкту 28 px + «dnd» (Onest 600) + «.voronin.app» (JetBrains Mono, ink-muted). */
+.site-brand {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
 }
 
-/* Знак dnd у шапці, як у всіх проєктів сім'ї voronin.app. */
-.topbar__mark {
-  display: inline-block;
-  width: 20px;
-  height: 20px;
-  margin-right: 8px;
-  vertical-align: -4px;
+.site-brand__mark {
+  display: block;
+  width: 28px;
+  height: 28px;
+  margin-right: var(--space-2);
 }
 
-/* Телефон: знак і назва одним рядком, меню під ними (було три рядки назви поруч із меню, 134 px). */
+.site-brand__name {
+  font-family: var(--ui);
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.site-brand__domain {
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-muted);
+}
+
+.site-brand:hover .site-brand__domain,
+.site-brand:focus-visible .site-brand__domain {
+  color: var(--ink);
+}
+
+/* Меню: пункти тихі (ink-muted), активний — ink і підкреслення заливкою --accent 2 px. */
+.topnav .link-button {
+  color: var(--ink-muted);
+  text-decoration: none;
+}
+
+.topnav .link-button:hover,
+.topnav .link-button:focus-visible {
+  color: var(--ink);
+}
+
+.topnav [aria-current="page"] {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+/* Телефон: знак і назва одним рядком, меню під ними. */
 @media (max-width: 560px) {
   .topbar {
     flex-direction: column;
     align-items: stretch;
     gap: 4px;
-  }
-
-  .topbar .badge--home {
-    display: block;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
   }
 
   .topnav {
