@@ -74,6 +74,14 @@ the JWKS when it sees an unknown `kid` (at most once a minute).
       species has `mechanics` in the origin-mechanics shape, a subspecies merged with its parent
       (`subrace_of`: a dnd key or `homebrew/species/hb-…` with `parent_version`). Examples:
       `contract/fixtures/homebrew/wave2-library.json`. Format 1 records still read as before.
+      Character side is in: a character (and a draft) keeps the chosen records as copies,
+      `homebrew_rules` = library items as received, keys `hb:<id>@<n>` in `species_key`,
+      `subspecies_key` (and later `subclass_key`). `characters/domain/homebrew_rules.py` checks a copy
+      (format 2, species `mechanics`, credit) and `HomebrewRules` serves those keys to the same rules
+      code as the compendium, so the sheet never asks homebrew again. A subspecies on a homebrew
+      parent points at `hb:<parent>@<parent_version>`, on a dnd species at its key (`halfling`); only
+      the copies the character uses (and their parents) are saved. Next: the wizard and level-up
+      offer the catalog, and the sheet shows names, traits and credit from the copies.
 - [ ] «A newer version exists» hints (`/api/v1/versions/latest`).
 
 API: `GET /api/v1/characters/{id}/homebrew` → `{status: ok|off|no_id|unavailable, entries}` (each

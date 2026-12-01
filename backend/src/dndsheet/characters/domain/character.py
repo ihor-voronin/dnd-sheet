@@ -23,6 +23,7 @@ from typing import Any, Iterable, Mapping
 from dndsheet.characters.domain import derived_choices
 from dndsheet.characters.domain.class_level import CharacterClass, MulticlassWaiver
 from dndsheet.characters.domain.custom_features import MAX_CUSTOM_FEATURES, CustomFeature
+from dndsheet.characters.domain.homebrew_rules import HomebrewSnapshot, referenced, with_snapshots
 from dndsheet.characters.domain.inventory import MAX_ATTUNED, Inventory, InventoryItem
 from dndsheet.characters.domain.pick_rules import is_choice_label, validate_pick
 from dndsheet.characters.domain.ports import RulesSource
@@ -134,10 +135,15 @@ class Character:
     hp: HitPointState = field(default_factory=HitPointState)
     #: Лічильники й виправлення листа (комірки, кістки хітів, кидки смерті, нотатки).
     state: SheetState = field(default_factory=SheetState)
+    #: Копії записів homebrew (вид, підраса, підклас), з яких персонаж бере правила: `hb:<id>@<n>` у
+    #: ключах вище читається з них (`homebrew_rules.HomebrewRules`), тож лист не залежить від homebrew.
+    homebrew_rules: tuple[HomebrewSnapshot, ...] = ()
     version: int = 1
     events: list[DomainEvent] = field(default_factory=list, repr=False, compare=False)
 
     def __post_init__(self) -> None:
+        self.homebrew_rules = tuple(self.homebrew_rules)
+        self.rules = with_snapshots(self.rules, self.homebrew_rules)
         if not self.name or not self.name.strip():
             raise ValidationError("Імʼя персонажа не може бути порожнім")
         self.name = self.name.strip()
@@ -163,6 +169,12 @@ class Character:
     # ------------------------------------------------------------------
     # похідні властивості
     # ------------------------------------------------------------------
+
+    @property
+    def used_homebrew_rules(self) -> tuple[HomebrewSnapshot, ...]:
+        """Копії homebrew, на які персонаж справді посилається (вид, підраса, підкласи й батьки підрас)."""
+        keys = (self.species_key, self.subspecies_key, *(entry.subclass_key for entry in self.classes))
+        return referenced(self.homebrew_rules, keys)
 
     @property
     def total_level(self) -> int:
