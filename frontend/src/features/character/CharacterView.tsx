@@ -66,7 +66,7 @@ import { CustomFeaturesPanel } from "./customFeatures";
 import { EditableNumber, NumberField, Pips } from "./editing";
 import { EffectSenseRows, EffectsCard, HomebrewSpeciesCard } from "./effects";
 import { ExpertisePicker } from "./expertise";
-import { HomebrewAdd } from "./homebrew";
+import { HomebrewAdd, HomebrewUpdatesHint } from "./homebrew";
 import { HitDiceBlock, HitPointsBlock } from "./hp";
 import { InventoryPanel } from "./inventory";
 import { NotesPanel, downloadNotes } from "./notes";
@@ -1015,6 +1015,7 @@ export function CharacterView({
             </section>
 
             {character.species?.homebrew?.length ? <HomebrewSpeciesCard parts={character.species.homebrew} /> : null}
+            {readOnly ? null : <HomebrewUpdatesHint characterId={id} />}
             {sheet.effects?.length ? (
               <EffectsCard
                 effects={sheet.effects}
