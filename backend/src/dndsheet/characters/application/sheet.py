@@ -499,6 +499,7 @@ class SheetService:
             pact_weapon=bool(payload.get("pact_weapon", False)),
             hex_weapon=bool(payload.get("hex_weapon", False)),
             kensei_weapon=bool(payload.get("kensei_weapon", False)),
+            magic_bonus=_int(payload.get("magic_bonus", 0) or 0, "магічний бонус"),
         )
 
     @staticmethod
@@ -527,6 +528,8 @@ class SheetService:
                 fields[flag] = bool(payload.get(flag))
         if "entry_id" in payload:
             fields["entry_id"] = _optional_str(payload.get("entry_id"))
+        if "magic_bonus" in payload:
+            fields["magic_bonus"] = _int(payload.get("magic_bonus") or 0, "магічний бонус")
         if "armor_base" in payload:
             fields["armor_base"] = _optional_int(payload.get("armor_base"), "базовий КЗ")
         if "dex_cap" in payload:

@@ -52,6 +52,25 @@ describe("inventory", () => {
     await waitFor(() => expect(sent("DELETE", /\/items\/1$/)).toBe(true));
   });
 
+  it("sends a magic bonus for armor and weapons", async () => {
+    const { user } = await openInventory();
+    const magic = rows().find((row) => within(row).queryByTitle("Змінити предмет"));
+    await user.click(within(magic!).getByTitle("Змінити предмет"));
+    const form = document.querySelector<HTMLElement>(".inv-form")!;
+    const kind = within(form).getAllByRole("combobox")[0] as HTMLSelectElement;
+    await user.selectOptions(kind, "weapon");
+    expect(within(form).getByText("Магічний бонус")).toBeInTheDocument();
+    await user.click(
+      within(form)
+        .getAllByRole("button")
+        .find((button) => /Зберегти|Додати/.test(button.textContent ?? ""))!,
+    );
+    await waitFor(() => {
+      const patch = requests.filter((item) => item.method === "PATCH" && /\/items\/\d+$/.test(item.url)).at(-1);
+      expect((patch?.body as { fields?: { magic_bonus?: number } })?.fields?.magic_bonus).toBe(0);
+    });
+  });
+
   it("cancels a removal", async () => {
     const { user } = await openInventory();
     await user.click(within(rows()[0]).getByTitle("Прибрати з інвентаря"));

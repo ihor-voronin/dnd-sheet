@@ -68,7 +68,7 @@ def attacks_for(
     for item in character.inventory.items:
         if item.kind is not ItemKind.WEAPON:
             continue
-        profile = _profile(item, service, store)
+        profile = _profile(item, service, store, _base_weapon(character, item))
         if profile is None:
             if not item.damage:
                 continue
@@ -145,7 +145,6 @@ class _AttackRules:
 
 #: Луки й арбалети, які Improved Pact Weapon дозволяє зробити зброєю угоди (XGtE, p. 57).
 _PACT_RANGED = ("shortbow", "longbow", "light crossbow", "heavy crossbow")
-_MAGIC_BONUS = re.compile(r"\+\s*[123]\b")
 
 
 def _note(view, text: str):  # noqa: ANN001, ANN202 — AttackProfile
@@ -163,7 +162,8 @@ def _weapon_row(
     properties = profile.properties.casefold()
     name = profile.name_en.casefold()
     ranged = "ammunition" in properties
-    magic = bool(_MAGIC_BONUS.search(item.name_en)) or item.attuned
+    bonus = item.effective_magic_bonus
+    magic = bonus > 0 or item.attuned
     proficient = _weapon_proficient(profile, computed)
     alternatives: dict[Ability, int] = {}
     notes: list[str] = []
@@ -219,6 +219,9 @@ def _weapon_row(
     )
     if view is None:
         return None
+    # Магічна зброя +1…+3: до кидка атаки й урону (DMG, p. 213).
+    if bonus:
+        view = replace(view, attack_bonus=view.attack_bonus + bonus, damage=_add_damage(view.damage, bonus))
     # Fighting Style: Archery — +2 до атак дальньою зброєю (PHB, p. 72).
     if ranged and character.has_class_choice("archery"):
         view = replace(view, attack_bonus=view.attack_bonus + 2)
@@ -472,10 +475,19 @@ def _weapon_proficient(profile: WeaponProfile, computed: ComputedSheet) -> bool:
     return _singular(profile.name_en) in owned
 
 
+def _base_weapon(character: Character, item: InventoryItem) -> str | None:
+    """Назва базової зброї книжкового предмета з шару ефектів (Dwarven Thrower → warhammer)."""
+    lookup = getattr(character.rules, "record_effects", None)
+    book = lookup(item.entry_id) if lookup is not None and item.entry_id else None
+    base = (book.item_base or {}) if book is not None else {}
+    return str(base["key"]) if base.get("kind") == "weapon" and base.get("key") else None
+
+
 def _profile(
     item: InventoryItem,
     service: CompendiumService,
     cache: dict[str, WeaponProfile | None],
+    base_name: str | None = None,
 ) -> WeaponProfile | None:
     key = item.name_en.strip().casefold()
     # Той самий запис довідника — той самий профіль; назва предмета може бути своя.
@@ -496,6 +508,11 @@ def _profile(
             iter(same), None
         )
     profile: WeaponProfile | None = None
+    if base_name and (entry is None or not (entry.data or {}).get("damage")):
+        # Магічна зброя без кістки в записі — кістка й властивості з бази (contract: item_base).
+        page = service.entries(EntryQuery(category=Category.ITEM, q=base_name, limit=10))
+        same = [candidate for candidate in page.items if candidate.name_en.casefold() == base_name.casefold()]
+        entry = next((candidate for candidate in same if (candidate.data or {}).get("damage")), entry)
     if entry is not None:
         data = dict(entry.data or {})
         damage = data.get("damage")

@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from dataclasses import replace as _replace
 from enum import StrEnum
@@ -23,6 +24,10 @@ CARRY_PER_STRENGTH = 15
 #: (TCoE, p. 12–13), тож тут — абсолютна стеля, а ліміт персонажа перевіряє `Character`.
 MAX_ATTUNED = 3
 ABSOLUTE_MAX_ATTUNED = 6
+
+
+#: «+1» у назві магічного предмета (DMG): «Longsword +1», «Shield, +2».
+_NAME_BONUS = re.compile(r"\+\s*([123])\b")
 
 
 class ItemKind(StrEnum):
@@ -65,6 +70,16 @@ class InventoryItem:
     homebrew: str | None = None
     #: Подяка за відкритий матеріал, на якому збудовано запис homebrew.
     homebrew_credit: HomebrewCredit | None = None
+    #: Магічний бонус (+1…+3): броня й щит — до КЗ, зброя й боєприпаси — до атаки й урону (DMG, p. 150–152).
+    magic_bonus: int = 0
+
+    @property
+    def effective_magic_bonus(self) -> int:
+        """Бонус предмета: поле, а якщо його не задано — «+N» у назві («Longsword +1»)."""
+        if self.magic_bonus:
+            return self.magic_bonus
+        found = _NAME_BONUS.search(self.name_en)
+        return int(found.group(1)) if found else 0
 
     def __post_init__(self) -> None:
         if not self.name_en.strip():
@@ -89,6 +104,12 @@ class InventoryItem:
                 raise ValidationError(f"{self.name_en}: порожній урон зброї")
             if self.kind is not ItemKind.WEAPON:
                 raise ValidationError(f"{self.name_en}: власний урон буває лише у зброї")
+        if (
+            isinstance(self.magic_bonus, bool)
+            or not isinstance(self.magic_bonus, int)
+            or not 0 <= self.magic_bonus <= 3
+        ):
+            raise ValidationError(f"{self.name_en}: магічний бонус — ціле 0–3")
         check_homebrew_key(self.name_en, self.homebrew, self.homebrew_credit)
 
     @property

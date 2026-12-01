@@ -24,7 +24,7 @@ from dndsheet.characters.domain import derived_choices
 from dndsheet.characters.domain.class_level import CharacterClass, MulticlassWaiver
 from dndsheet.characters.domain.custom_features import MAX_CUSTOM_FEATURES, CustomFeature
 from dndsheet.characters.domain.homebrew_rules import HomebrewSnapshot, referenced, with_snapshots
-from dndsheet.characters.domain.inventory import MAX_ATTUNED, Inventory, InventoryItem
+from dndsheet.characters.domain.inventory import MAX_ATTUNED, Inventory, InventoryItem, ItemKind
 from dndsheet.characters.domain.pick_rules import is_choice_label, validate_pick
 from dndsheet.characters.domain.ports import RulesSource
 from dndsheet.characters.domain.proficiencies import (
@@ -46,6 +46,7 @@ from dndsheet.shared.events import (
 )
 from dndsheet.shared.kernel import MAX_LEVEL, Ability, AbilityScore, Money, Skill
 from dndsheet.shared.rules import (
+    ARMOR_STATS,
     ARTIFICER_ATTUNEMENT,
     SPECIES_WITH_FEAT,
     BackgroundMechanics,
@@ -771,11 +772,31 @@ class Character:
     # ------------------------------------------------------------------
 
     def add_item(self, item: InventoryItem) -> None:
-        inventory = self.inventory.add(item)
+        inventory = self.inventory.add(self._with_book_base(item))
         self._check_kensei(inventory)
         self._check_attunement(inventory)
         self.inventory = inventory
         self.bump_version()
+
+    def _with_book_base(self, item: InventoryItem) -> InventoryItem:
+        """Книжковий предмет з базою й бонусом у шарі ефектів (Dwarven Plate — латні +2) стає бронею чи зброєю."""
+        lookup = getattr(self.rules, "record_effects", None)
+        book = lookup(item.entry_id) if lookup is not None and item.entry_id else None
+        if book is None:
+            return item
+        fields: dict[str, Any] = {}
+        if book.magic_bonus and not item.magic_bonus:
+            fields["magic_bonus"] = book.magic_bonus
+        base = book.item_base or {}
+        kind, key = base.get("kind"), str(base.get("key") or "")
+        if kind == "armor" and item.kind is not ItemKind.ARMOR and key in ARMOR_STATS:
+            armor_class, dex_cap = ARMOR_STATS[key]
+            fields.update(kind=ItemKind.ARMOR, armor_base=armor_class, dex_cap=dex_cap, damage=None)
+        elif kind == "shield" and item.kind is not ItemKind.SHIELD:
+            fields.update(kind=ItemKind.SHIELD, armor_base=None, damage=None)
+        elif kind == "weapon" and item.kind is not ItemKind.WEAPON:
+            fields.update(kind=ItemKind.WEAPON, armor_base=None)
+        return replace(item, **fields) if fields else item
 
     def update_item(self, index: int, fields: Mapping[str, Any]) -> None:
         """Змінити предмет інвентаря за порядком: назва, тип, урон, вага тощо."""
