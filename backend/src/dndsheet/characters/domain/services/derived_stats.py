@@ -390,6 +390,8 @@ class DerivedStatsCalculator:
             capped = dexterity if cap is None else min(dexterity, cap)
             if capped:
                 parts.append(ArmorClassPart(label="dexterity", value=capped))
+            if armor.effective_magic_bonus:
+                parts.append(ArmorClassPart(label=f"magic:{armor.name_en}", value=armor.effective_magic_bonus))
         else:
             # Без броні — найкращий з доступних способів, а не перший і не сума
             # (PHB, p. 14: «якщо кілька способів рахувати КЗ — оберіть один»):
@@ -441,8 +443,11 @@ class DerivedStatsCalculator:
             parts.extend(part for part in best if part.value or part.label != "dexterity")
         # База з ефекту («КЗ 13 + Спр»): одна формула з усіх — найкраща (PHB, p. 14).
         parts = _best_base(parts, bases, character, modifiers)
-        if character.inventory.worn_shield is not None:
+        shield = character.inventory.worn_shield
+        if shield is not None:
             parts.append(ArmorClassPart(label="shield", value=SHIELD_AC_BONUS))
+            if shield.effective_magic_bonus:
+                parts.append(ArmorClassPart(label=f"magic:{shield.name_en}", value=shield.effective_magic_bonus))
         # Бонуси правил — одним «бонусом»; від предметів і рис (ефекти) — кожен зі своїм джерелом.
         rules_bonus = sum(
             item.value

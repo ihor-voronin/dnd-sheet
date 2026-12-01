@@ -107,6 +107,7 @@ function partLabel(raw: string): string {
   if (raw === "shield") return "щит";
   if (raw === "bonus") return "бонус";
   if (raw.startsWith("from:")) return `від «${raw.slice("from:".length)}»`;
+  if (raw.startsWith("magic:")) return `магія «${raw.slice("magic:".length)}»`;
   if (raw.startsWith("ability:")) return abilityLabel(raw.slice("ability:".length));
   if (raw === "override") return "вручну";
   if (raw === "manual-override") return "вписано вручну";

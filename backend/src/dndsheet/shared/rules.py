@@ -1560,3 +1560,21 @@ _SIMPLE_MELEE_ONE_HANDED = (
     "sickle",
     "spear",
 )
+
+
+#: Обладунки PHB (p. 145): базовий КЗ і межа Спритності (None — без межі, 0 — без Спритності).
+#: Ключі — як `item_base.key` у контракті ефектів (contract/effects.schema.json).
+ARMOR_STATS: Mapping[str, tuple[int, int | None]] = {
+    "padded": (11, None),
+    "leather": (11, None),
+    "studded leather": (12, None),
+    "hide": (12, 2),
+    "chain shirt": (13, 2),
+    "scale mail": (14, 2),
+    "breastplate": (14, 2),
+    "half plate": (15, 2),
+    "ring mail": (14, 0),
+    "chain mail": (16, 0),
+    "splint": (17, 0),
+    "plate": (18, 0),
+}

@@ -564,6 +564,8 @@ export interface ItemBody {
   hex_weapon?: boolean;
   /** Зброя кенсея (Path of the Kensei) — кілька, ліміт за рівнем. */
   kensei_weapon?: boolean;
+  /** Магічний бонус +1…+3: броня й щит — до КЗ, зброя — до атаки й урону. */
+  magic_bonus?: number;
 }
 
 export function addCharacterItem(id: string, item: ItemBody, version: number): Promise<SheetMutation> {

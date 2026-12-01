@@ -454,6 +454,8 @@ export interface SheetItem {
   pact_weapon?: boolean;
   hex_weapon?: boolean;
   kensei_weapon?: boolean;
+  /** Магічний бонус +1…+3 (поле або «+N» у назві). */
+  magic_bonus?: number;
   /** Предмет з homebrew.voronin.app: `hb:<id>@<n>`. */
   homebrew?: string | null;
   homebrew_credit?: HomebrewCreditInfo | null;

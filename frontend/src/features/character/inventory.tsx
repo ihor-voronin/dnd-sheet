@@ -89,6 +89,9 @@ const OTHER = "інше";
 /** Назви книг — спільні для всього застосунку (`labels.SOURCE_SHORT`). */
 const SOURCE_LABELS = SOURCE_SHORT;
 
+/** Що може мати магічний бонус +1…+3 (DMG, p. 150–152). */
+const MAGIC_KINDS = new Set(["armor", "shield", "weapon"]);
+
 interface Draft {
   name_en: string;
   kind: string;
@@ -105,6 +108,7 @@ interface Draft {
   pact_weapon: boolean;
   hex_weapon: boolean;
   kensei_weapon: boolean;
+  magic_bonus: number;
 }
 
 /** Які позначки зброї має персонаж: угода клинка, хексблейд, скільки зброї кенсея. */
@@ -125,6 +129,7 @@ const EMPTY: Draft = {
   pact_weapon: false,
   hex_weapon: false,
   kensei_weapon: false,
+  magic_bonus: 0,
 };
 
 function draftFromItem(item: SheetItem): Draft {
@@ -136,6 +141,7 @@ function draftFromItem(item: SheetItem): Draft {
     equipped: item.equipped,
     armorBase: item.armor_base ?? 11,
     dexCap: item.dex_cap,
+    magic_bonus: item.magic_bonus ?? 0,
     notes: item.notes ?? "",
     damage: item.damage ?? "",
     damageHint: item.damage ?? "",
@@ -256,6 +262,7 @@ function bodyFromDraft(draft: Draft, withEntry: boolean): ItemBody {
     pact_weapon: draft.kind === "weapon" && draft.pact_weapon,
     hex_weapon: draft.kind === "weapon" && draft.hex_weapon,
     kensei_weapon: draft.kind === "weapon" && draft.kensei_weapon,
+    magic_bonus: MAGIC_KINDS.has(draft.kind) ? draft.magic_bonus : 0,
     ...(withEntry ? { entry_id: draft.entry_id } : {}),
   };
 }
@@ -866,6 +873,19 @@ export function InventoryPanel({
                   value={form.draft.damage}
                   placeholder={form.draft.damageHint || "напр. 1d8+3 slashing"}
                   onChange={(event) => setForm({ ...form, draft: { ...form.draft, damage: event.target.value } })}
+                />
+              </label>
+            ) : null}
+            {MAGIC_KINDS.has(form.draft.kind) ? (
+              <label className="field inv-form__num">
+                <span>Магічний бонус</span>
+                <NumberField
+                  value={form.draft.magic_bonus}
+                  min={0}
+                  max={3}
+                  size="sm"
+                  title="Магічний бонус: броня й щит — до КЗ, зброя — до атаки й урону"
+                  onChange={(value) => setForm({ ...form, draft: { ...form.draft, magic_bonus: value } })}
                 />
               </label>
             ) : null}
