@@ -39,6 +39,27 @@ WORKERS = 8
 FIRST_SECTION = re.compile(r"\n#{2,4} ")
 
 
+#: Абзац-риса книги: «**Темний зір.** Ви бачите…».
+BOLD_TRAIT = re.compile(r"^\*\*(?P<name>[^*\n]+?)\.?\*\*\.?\s*(?P<text>.*)$", re.S)
+PARAGRAPHS = re.compile(r"\n\s*\n")
+
+
+def text_traits(text: str) -> tuple[str, list[tuple[str, str]]]:
+    """Вступ і риси з тексту, де кожна риса — абзац із жирною назвою; абзаци без назви після риси — її."""
+    intro: list[str] = []
+    traits: list[tuple[str, str]] = []
+    for paragraph in PARAGRAPHS.split(text.strip()):
+        found = BOLD_TRAIT.match(paragraph.strip())
+        if found:
+            traits.append((found["name"].strip(), found["text"].strip()))
+        elif traits:
+            name, body = traits[-1]
+            traits[-1] = (name, f"{body}\n\n{paragraph.strip()}".strip())
+        else:
+            intro.append(paragraph.strip())
+    return "\n\n".join(intro), traits
+
+
 def system_note(game_system: str | None) -> str | None:
     """«Інша система: …» для запису не з 5e 2014 (як у подяці)."""
     if not game_system or game_system == DEFAULT_SYSTEM:
@@ -87,12 +108,13 @@ def species_payload(snapshot: HomebrewSnapshot, item: CatalogItem | None) -> dic
     record = snapshot.item.get("compendium") or {}
     text = str(record.get("text_uk") or record.get("text_en") or "").strip()
     payload["name_uk"] = snapshot.name_uk
-    payload["traits"] = [
-        {"name_en": feature.name, "name_uk": feature.name, "text": feature.text, "text_uk": feature.text}
-        for feature in homebrew.features(snapshot.data)
-    ]
+    traits = [(feature.name, feature.text) for feature in homebrew.features(snapshot.data)]
     # Текст запису homebrew — українською; опис — до першого розділу-вміння (вміння — у `traits`).
     description = FIRST_SECTION.split("\n" + text, maxsplit=1)[0].strip()
+    if not traits:
+        # Відкриті матеріали (Open5e) пишуть риси абзацами «**Темний зір.** …», без features.
+        description, traits = text_traits(description)
+    payload["traits"] = [{"name_en": name, "name_uk": name, "text": body, "text_uk": body} for name, body in traits]
     payload["description"] = description
     payload["description_uk"] = description
     payload["text_lang"] = "uk"
