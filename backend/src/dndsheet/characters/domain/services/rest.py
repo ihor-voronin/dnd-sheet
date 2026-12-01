@@ -17,13 +17,18 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import random
+import re
+from dataclasses import dataclass, replace
 
 from dndsheet.characters.domain.character import Character
 from dndsheet.characters.domain.services.derived_stats import DerivedStatsCalculator
 from dndsheet.characters.domain.services.feature_resources import SHORT, resources_for
 from dndsheet.shared.errors import ValidationError
 from dndsheet.shared.kernel import Ability
+
+#: Кості відновлення зарядів: «1d6+1», «2d4», «d3» (contract/effects.schema.json → dice).
+DICE = re.compile(r"^(\d*)d(\d+)([+-]\d+)?$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,13 +46,17 @@ class RestReport:
     features_reset: tuple[str, ...]
     exhaustion_before: int
     exhaustion_after: int
+    #: Заряди предметів, що відновилися: «Wand of Magic Missiles: +5 (1d6+1)».
+    items_recharged: tuple[str, ...] = ()
 
 
 class RestService:
     """Відпочинок і витрата кісток хітів."""
 
-    def __init__(self, calculator: DerivedStatsCalculator | None = None) -> None:
+    def __init__(self, calculator: DerivedStatsCalculator | None = None, rng: random.Random | None = None) -> None:
         self._calculator = calculator or DerivedStatsCalculator()
+        #: Кості відновлення зарядів кидає dnd (рішення власника 11); тести дають свій генератор.
+        self._rng = rng or random.Random()  # noqa: S311 — кидок кубика, не криптографія
 
     def long_rest(self, character: Character) -> RestReport:
         sheet = self._calculator.compute(character)
@@ -77,6 +86,8 @@ class RestService:
         # Тимчасові хіти не чіпаємо: за правилами вони живуть до зняття.
         character.set_hp(current=sheet.hit_points.maximum)
         character.set_state(state.cleared_slots().restored_hit_dice(restored).healed_state().reset_features())
+        # Світанок і сутінки — на тривалому відпочинку (рішення власника 10).
+        recharged = self._recharge(character, {"short", "long", "dawn", "dusk"})
         after = character.state
         return RestReport(
             kind="long",
@@ -90,6 +101,7 @@ class RestService:
             features_reset=reset_names,
             exhaustion_before=exhaustion_before,
             exhaustion_after=after.exhaustion,
+            items_recharged=recharged,
         )
 
     def short_rest(self, character: Character) -> RestReport:
@@ -104,6 +116,7 @@ class RestService:
         ready = [resource.key for resource in resources if resource.recharge == SHORT]
         reset_names = tuple(resource.name_en for resource in resources if resource.recharge == SHORT and resource.used)
         character.set_state(character.state.with_pact_used(0).reset_features(ready))
+        recharged = self._recharge(character, {"short"})
         after = character.state
         return RestReport(
             kind="short",
@@ -117,7 +130,42 @@ class RestService:
             features_reset=reset_names,
             exhaustion_before=exhaustion,
             exhaustion_after=exhaustion,
+            items_recharged=recharged,
         )
+
+    def _recharge(self, character: Character, rests: set[str]) -> tuple[str, ...]:
+        """Повернути заряди предметам, що відновлюються на цьому відпочинку; кості кидає dnd."""
+        report: list[str] = []
+        for index, item in enumerate(character.inventory.items):
+            charges = character.item_charges(item) if item.charges_used else None
+            recharge = (charges or {}).get("recharge") or {}
+            if recharge.get("on") not in rests:
+                continue
+            amount = recharge.get("amount")
+            if amount == "all":
+                back, rolled = item.charges_used, ""
+            elif isinstance(amount, int) and not isinstance(amount, bool):
+                back, rolled = amount, ""
+            elif isinstance(amount, str) and DICE.match(amount):
+                back = self._roll(amount)
+                rolled = f" ({amount}: {back})"
+            else:
+                continue
+            give = min(item.charges_used, max(0, back))
+            if give:
+                character.inventory = character.inventory.replace_at(
+                    index, replace(item, charges_used=item.charges_used - give)
+                )
+                report.append(f"{item.name_en}: +{give}{rolled}")
+        if report:
+            character.bump_version()
+        return tuple(report)
+
+    def _roll(self, dice: str) -> int:
+        found = DICE.match(dice)
+        assert found is not None  # noqa: S101 — перевірено вище
+        count, sides = int(found.group(1) or 1), int(found.group(2))
+        return sum(self._rng.randint(1, sides) for _ in range(count)) + int(found.group(3) or 0)
 
     @staticmethod
     def _spent_slots(state) -> int:  # noqa: ANN001 — SheetState

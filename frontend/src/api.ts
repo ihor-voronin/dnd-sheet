@@ -566,6 +566,8 @@ export interface ItemBody {
   kensei_weapon?: boolean;
   /** Магічний бонус +1…+3: броня й щит — до КЗ, зброя — до атаки й урону. */
   magic_bonus?: number;
+  /** Скільки зарядів витрачено (0 — повний). */
+  charges_used?: number;
 }
 
 export function addCharacterItem(id: string, item: ItemBody, version: number): Promise<SheetMutation> {

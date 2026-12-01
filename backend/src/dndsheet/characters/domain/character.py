@@ -778,6 +778,12 @@ class Character:
         self.inventory = inventory
         self.bump_version()
 
+    def item_charges(self, item: InventoryItem) -> Mapping[str, Any] | None:
+        """Заряди предмета з його ефектів: `{max, recharge: {on, amount?}, on_empty?}` або None."""
+        lookup = getattr(self.rules, "record_effects", None)
+        book = lookup(item.entry_id) if lookup is not None and item.entry_id and not item.homebrew else None
+        return book.effects.charges if book is not None else None
+
     def _with_book_base(self, item: InventoryItem) -> InventoryItem:
         """Книжковий предмет з базою й бонусом у шарі ефектів (Dwarven Plate — латні +2) стає бронею чи зброєю."""
         lookup = getattr(self.rules, "record_effects", None)
@@ -801,7 +807,11 @@ class Character:
     def update_item(self, index: int, fields: Mapping[str, Any]) -> None:
         """Змінити предмет інвентаря за порядком: назва, тип, урон, вага тощо."""
         item = self.inventory.item_at(index)
-        inventory = self.inventory.replace_at(index, replace(item, **fields))
+        changed = replace(item, **fields)
+        limit = self.item_charges(changed)
+        if changed.charges_used and (limit is None or changed.charges_used > int(limit.get("max") or 0)):
+            raise ValidationError(f"{item.name_en}: зарядів усього {int((limit or {}).get('max') or 0)}")
+        inventory = self.inventory.replace_at(index, changed)
         self._check_kensei(inventory)
         self._check_attunement(inventory)
         self.inventory = inventory
