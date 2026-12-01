@@ -14,6 +14,7 @@ from __future__ import annotations
 import http.client
 import json
 import logging
+import re
 import threading
 import urllib.error
 import urllib.parse
@@ -26,7 +27,7 @@ from typing import Any
 from dndsheet.compendium.domain import homebrew
 from dndsheet.compendium.domain.entry import CompendiumEntry
 from dndsheet.compendium.infrastructure.homebrew_signing import HomebrewSigner
-from dndsheet.shared.errors import ValidationError
+from dndsheet.shared.errors import NotFoundError, UnavailableError, ValidationError
 
 log = logging.getLogger(__name__)
 
@@ -44,8 +45,45 @@ CACHE_BYTES = 16 * 1024 * 1024
 MAX_IDS = 200
 
 
+#: Від чийого імені dnd читає каталог homebrew для візарда: лише публічні записи, без гравця
+#: (voronin.app.homebrew api/dnd-catalog.md).
+CATALOG_SUBJECT = "dnd-catalog"
+#: Скільки записів окремих версій тримати в кеші: версія незмінна, тож це лише межа памʼяті.
+RECORD_CACHE = 512
+#: Записи каталогу: вид чи підклас; id — як у записах homebrew.
+CATALOG_KINDS = frozenset({"species", "subclass"})
+ENTRY_ID = re.compile(r"^hb-[a-z0-9]{10}$")
+CLASS_KEY = re.compile(r"^([a-z][a-z0-9_-]{0,63}|homebrew/class/hb-[a-z0-9]{10})$")
+#: Система правил запису, якщо homebrew її не назвав: власний запис гравця — 5e 2014.
+DEFAULT_SYSTEM = "5e-2014"
+
+
 class HomebrewUnavailable(Exception):
     """homebrew не відповів або відмовив: бібліотека зараз недоступна."""
+
+
+class HomebrewNotFound(HomebrewUnavailable):
+    """homebrew відповів 404: такого публічного запису (такої версії) немає."""
+
+
+@dataclass(frozen=True, slots=True)
+class CatalogItem:
+    """Рядок каталогу homebrew для візарда: назви й батько, без тексту й механіки."""
+
+    id: str
+    category: str
+    version: int
+    name_uk: str
+    name_en: str
+    #: Підраса: ключ виду dnd («halfling») або `homebrew/species/hb-…`; підклас: клас так само.
+    parent: str | None
+    #: Система правил: `5e-2014`, `a5e`, `5e-2024`… (null у homebrew уже розгорнуто тут).
+    game_system: str
+    credit: homebrew.HomebrewCredit | None = None
+
+    @property
+    def key(self) -> str:
+        return f"hb:{self.id}@{self.version}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +109,53 @@ class HomebrewLibrary:
         self._lock = threading.Lock()
         self._cache: OrderedDict[str, tuple[str, tuple[HomebrewEntry, ...], int]] = OrderedDict()
         self._cached_bytes = 0
+        self._catalogs: dict[str, tuple[str, tuple[CatalogItem, ...]]] = {}
+        self._records: OrderedDict[tuple[str, int], Mapping[str, Any]] = OrderedDict()
+
+    def catalog(self, kind: str, class_key: str | None = None) -> tuple[CatalogItem, ...]:
+        """Публічні види (`species`) чи підкласи класу (`subclass`) — `GET /api/v1/dnd/catalog`."""
+        if kind not in CATALOG_KINDS:
+            raise ValueError(f"невідомий вид каталогу {kind!r}")
+        params = {"kind": kind}
+        if kind == "subclass":
+            if not class_key or not CLASS_KEY.match(class_key):
+                raise ValueError(f"недійсний клас {class_key!r}")
+            params["class"] = class_key
+        cache_key = urllib.parse.urlencode(params)
+        with self._lock:
+            cached = self._catalogs.get(cache_key)
+        headers = {"If-None-Match": cached[0]} if cached else {}
+        status, body, etag, _ = self._get(CATALOG_SUBJECT, f"/api/v1/dnd/catalog?{cache_key}", headers)
+        if status == 304 and cached:
+            return cached[1]
+        items = tuple(self._catalog_items(body.get("entries") if isinstance(body, Mapping) else None, kind))
+        if etag:
+            with self._lock:
+                self._catalogs[cache_key] = (etag, items)
+        return items
+
+    def record(self, entry_id: str, version: int) -> Mapping[str, Any]:
+        """Запис однієї версії як є (форма запису бібліотеки) — `GET /api/v1/dnd/entries/{id}?version=n`.
+
+        Версія незмінна, тож відповідь кешується назавжди (у межах `RECORD_CACHE`). 404 —
+        `HomebrewNotFound`: запис уже не публічний або такої версії немає.
+        """
+        if not ENTRY_ID.match(entry_id) or isinstance(version, bool) or not isinstance(version, int) or version < 1:
+            raise HomebrewNotFound(f"недійсний запис homebrew {entry_id!r}@{version!r}")
+        with self._lock:
+            found = self._records.get((entry_id, version))
+            if found is not None:
+                self._records.move_to_end((entry_id, version))
+                return found
+        query = urllib.parse.urlencode({"version": version})
+        _, body, _, _ = self._get(CATALOG_SUBJECT, f"/api/v1/dnd/entries/{entry_id}?{query}", {})
+        if not isinstance(body, Mapping) or body.get("id") != entry_id or body.get("version") != version:
+            raise HomebrewUnavailable(f"homebrew віддав не той запис замість {entry_id}@{version}")
+        with self._lock:
+            self._records[(entry_id, version)] = body
+            while len(self._records) > RECORD_CACHE:
+                self._records.popitem(last=False)
+        return body
 
     def library(self, subject: str) -> tuple[HomebrewEntry, ...]:
         with self._lock:
@@ -126,6 +211,8 @@ class HomebrewLibrary:
         except urllib.error.HTTPError as exc:
             if exc.code == 304:
                 return 304, None, exc.headers.get("ETag"), 0
+            if exc.code == 404:
+                raise HomebrewNotFound(f"homebrew відповів 404: {path.split('?', maxsplit=1)[0]}") from exc
             raise HomebrewUnavailable(f"homebrew відповів {exc.code}") from exc
         # http.client.HTTPException — зокрема IncompleteRead: homebrew шле бібліотеку потоком (chunked),
         # і якщо він упаде посеред відповіді, тіло обірветься. Гравцеві — «не відповідає», не 500.
@@ -154,3 +241,57 @@ class HomebrewLibrary:
                 log.warning(
                     "homebrew: запис %r відкинуто: %s", item.get("id") if isinstance(item, Mapping) else item, exc
                 )
+
+    @staticmethod
+    def _catalog_items(items: Any, kind: str) -> Iterable[CatalogItem]:  # noqa: ANN401 — довільний JSON
+        """Рядки каталогу; хибний рядок відкидається з попередженням (як і записи бібліотеки)."""
+        parent_field = "subrace_of" if kind == "species" else "class"
+        for item in items or ():
+            try:
+                entry_id, version = str(item["id"]), item["version"]
+                name_uk = item["name_uk"]
+                parent = item.get(parent_field)
+                if not ENTRY_ID.match(entry_id) or item.get("category") != kind:
+                    raise ValueError("id чи категорія")
+                if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+                    raise ValueError("версія")
+                if not isinstance(name_uk, str) or not name_uk.strip():
+                    raise ValueError("без name_uk")
+                if parent is not None and (not isinstance(parent, str) or not parent.strip()):
+                    raise ValueError(parent_field)
+                credit = homebrew.library_credit(item)
+                system = item.get("game_system") or (credit.game_system if credit else None) or DEFAULT_SYSTEM
+                yield CatalogItem(
+                    id=entry_id,
+                    category=kind,
+                    version=version,
+                    name_uk=name_uk.strip(),
+                    name_en=str(item.get("name_en") or name_uk).strip(),
+                    parent=parent.strip() if parent else None,
+                    game_system=str(system),
+                    credit=credit,
+                )
+            except (KeyError, TypeError, ValueError) as exc:
+                log.warning(
+                    "homebrew: рядок каталогу %r відкинуто: %s",
+                    item.get("id") if isinstance(item, Mapping) else item,
+                    exc,
+                )
+
+
+class HomebrewRecords:
+    """Записи homebrew для правил персонажа (`characters.application.homebrew_picks.RecordSource`).
+
+    Помилки клієнта перекладено в помилки домену: 404 — `NotFoundError`, решта — `UnavailableError`.
+    """
+
+    def __init__(self, library: HomebrewLibrary) -> None:
+        self.library = library
+
+    def record(self, entry_id: str, version: int) -> Mapping[str, Any]:
+        try:
+            return self.library.record(entry_id, version)
+        except HomebrewNotFound as exc:
+            raise NotFoundError(str(exc)) from exc
+        except HomebrewUnavailable as exc:
+            raise UnavailableError(str(exc)) from exc

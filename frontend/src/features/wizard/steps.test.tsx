@@ -92,6 +92,66 @@ describe("species step", () => {
     for (const button of grid) await user.click(button);
   });
 
+  it("lists homebrew species after the books, marked, with their credit", async () => {
+    const recorded = body<{ options: { species: Record<string, unknown>[] } }>(
+      "GET",
+      "/api/v1/characters/wizard/drf_any/steps/species",
+    );
+    const base = recorded.options.species[0];
+    const homebrew = {
+      ...base,
+      key: "hb:hb-g7ybfk2m4q@3",
+      name_en: "Mushroomfolk",
+      name_uk: "Грибовик",
+      source_id: "homebrew",
+      subspecies: [],
+      traits: [{ name_en: "Спори", name_uk: "Спори", text: "Отруйна хмара.", text_uk: "Отруйна хмара." }],
+      description: "Народ підземних грибів.",
+      description_uk: "Народ підземних грибів.",
+      homebrew: { key: "hb:hb-g7ybfk2m4q@3", system: "Інша система: Advanced 5th Edition" },
+      homebrew_credit: {
+        kind: "source",
+        document_key: "toh",
+        document_title: "Tome of Heroes",
+        publisher: "Kobold Press",
+        authors: "Kobold Press",
+        game_system: "a5e",
+        license: "OGL-1.0a",
+        url: "https://open5e.com/species/toh_alseid",
+        line: "Джерело: Tome of Heroes, Kobold Press · OGL 1.0a",
+        source_line: "Джерело: Tome of Heroes, Kobold Press",
+        license_name: "OGL 1.0a",
+        license_url: "https://homebrew.voronin.app/licenses#toh",
+        system: "Інша система: Advanced 5th Edition",
+      },
+    };
+    override("GET", `/api/v1/characters/wizard/${ids["draft-gnome-wizard"]}/steps/species`, {
+      status: 200,
+      body: {
+        ...recorded,
+        answers: { ...(recorded as unknown as { answers: object }).answers, species_key: null, subspecies_key: null },
+        options: {
+          ...recorded.options,
+          species: [...recorded.options.species, homebrew],
+          homebrew_status: "unavailable",
+        },
+      },
+    });
+    const { user } = await openStep("species");
+    const card = await screen.findByRole("button", { name: "Mushroomfolk" });
+    const cards = Array.from(step().querySelectorAll<HTMLButtonElement>(".species-grid button"));
+    expect(cards.at(-1)).toBe(card);
+    expect(within(card).getByText("Грибовик")).toBeInTheDocument();
+    expect(within(card).getByText("homebrew")).toBeInTheDocument();
+    expect(screen.getByText(/зараз не відповідає/)).toBeInTheDocument();
+    await user.click(card);
+    expect(await screen.findByText(/з homebrew.voronin.app, не з книг/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Ліцензія OGL 1.0a/ })).toHaveAttribute(
+      "href",
+      "https://homebrew.voronin.app/licenses#toh",
+    );
+  });
+
   it("splits the bonuses of a species without fixed ones", async () => {
     const { user } = await openStep("species");
     // The MotM deep gnome is its own card (the last one), besides the gnome subrace.

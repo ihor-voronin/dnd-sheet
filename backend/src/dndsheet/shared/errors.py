@@ -17,3 +17,7 @@ class NotFoundError(DomainError):
 
 class ConflictError(DomainError):
     """Конфлікт версій (optimistic locking)."""
+
+
+class UnavailableError(DomainError):
+    """Зовнішня служба (homebrew.voronin.app) зараз не відповідає: спробувати пізніше."""

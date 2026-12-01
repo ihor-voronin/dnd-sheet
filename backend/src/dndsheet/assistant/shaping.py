@@ -247,7 +247,12 @@ def _species_options(options: dict[str, Any], answers: dict[str, Any]) -> dict[s
         "species": [
             {
                 **_named(item, "ability_bonuses", "ability_choice", "subspecies_required"),
-                **({"subspecies": [_named(sub) for sub in item["subspecies"]]} if item.get("subspecies") else {}),
+                **_homebrew_mark(item),
+                **(
+                    {"subspecies": [{**_named(sub), **_homebrew_mark(sub)} for sub in item["subspecies"]]}
+                    if item.get("subspecies")
+                    else {}
+                ),
             }
             for item in species
         ],
@@ -271,6 +276,20 @@ def _species_options(options: dict[str, Any], answers: dict[str, Any]) -> dict[s
         shaped["species_with_feat"] = options["species_with_feat"]
     if options.get("hint"):
         shaped["hint"] = options["hint"]
+    if options.get("homebrew_status") == "unavailable":
+        shaped["homebrew_note"] = "homebrew.voronin.app is not answering: only book species are listed now"
+    return shaped
+
+
+def _homebrew_mark(item: dict[str, Any]) -> dict[str, Any]:
+    """Вид із homebrew.voronin.app: позначка, система правил (не 5e 2014) і подяка за відкритий матеріал."""
+    mark = item.get("homebrew")
+    if not mark:
+        return {}
+    credit = item.get("homebrew_credit") or {}
+    shaped = {"homebrew": mark.get("system") or "homebrew"}
+    if credit.get("line"):
+        shaped["credit"] = credit["line"]
     return shaped
 
 

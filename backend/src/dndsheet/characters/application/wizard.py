@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Any, Mapping
 from uuid import uuid4
 
+from dndsheet.characters.application.homebrew_picks import RecordSource, fetch_snapshots
 from dndsheet.characters.domain.character import Character
 from dndsheet.characters.domain.inventory import InventoryItem, ItemKind
 from dndsheet.characters.domain.ports import (
@@ -64,6 +65,8 @@ class WizardService:
     subclasses: SubclassCatalog
     #: Риси довідника — для риси виду (варіантна людина, власна лінія).
     feats: FeatCatalog | None = None
+    #: Записи homebrew для виду й підраси з каталогу (`homebrew_picks`); None — homebrew вимкнено.
+    homebrew: RecordSource | None = None
 
     # ------------------------------------------------------------------
     # чернетка
@@ -104,6 +107,9 @@ class WizardService:
     def _apply_step(self, draft: Draft, step: WizardStep, body: Mapping[str, Any]) -> None:
         if step is WizardStep.SPECIES:
             feat_key = _optional_text(body, "species_feat")
+            # Вид чи підраса з homebrew: спершу копія запису в чернетку, далі — ті самі перевірки.
+            picked = (_optional_text(body, "species_key"), _optional_text(body, "subspecies_key"))
+            draft.attach_homebrew(fetch_snapshots(self.homebrew, picked, draft.homebrew_rules))
             draft.apply_species(
                 name=_text(body, "name"),
                 gender=_optional_text(body, "gender"),
