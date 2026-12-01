@@ -38,7 +38,7 @@ from dndsheet.characters.infrastructure.compendium_rules import (
 )
 from dndsheet.compendium.api.router import router as compendium_router
 from dndsheet.compendium.infrastructure.factory import build_service
-from dndsheet.compendium.infrastructure.homebrew_library import HomebrewLibrary
+from dndsheet.compendium.infrastructure.homebrew_library import HomebrewLibrary, HomebrewRecords
 from dndsheet.compendium.infrastructure.homebrew_signing import HomebrewSigner
 from dndsheet.export.application.registry import RendererRegistry
 from dndsheet.export.domain.renderer import RendererError, RendererUnavailable, RenderOptions
@@ -365,6 +365,8 @@ def _configure_homebrew(app: FastAPI) -> None:
     signer = HomebrewSigner.from_env(os.environ.get("DNDSHEET_HOMEBREW_SIGNING_KEYS", ""))
     base_url = os.environ.get("DNDSHEET_HOMEBREW_URL", "").strip()
     app.state.homebrew = HomebrewLibrary(base_url, signer) if signer and base_url else None
+    # Візард бере вид і підрасу з каталогу homebrew (публічні записи, токен «dnd-catalog»).
+    app.state.wizard.homebrew = HomebrewRecords(app.state.homebrew) if app.state.homebrew else None
     if signer is None:
         return
 

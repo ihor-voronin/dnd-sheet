@@ -68,6 +68,12 @@ export interface SpeciesView {
   /** Підраса обовʼязкова: без неї вид не має всіх чисел. */
   subspecies_required?: boolean;
   subspecies?: SpeciesView[];
+  /** Українська назва виду з homebrew (у перекладах її немає). */
+  name_uk?: string | null;
+  /** Вид із homebrew.voronin.app: ключ версії й система правил («Інша система: …»; 5e 2014 — null). */
+  homebrew?: { key: string; system: string | null } | null;
+  /** Подяка за відкритий матеріал (OGL, CC-BY) — показувати поруч із текстом. */
+  homebrew_credit?: HomebrewCreditInfo | null;
 }
 
 export interface GrantedSpellOption {
@@ -520,6 +526,8 @@ export interface DraftView {
   ready_to_finish: boolean;
   /** Бонуси характеристик від виду й розподілу (без базових значень). */
   ability_bonuses?: Partial<Record<string, number>>;
+  /** Назви обраних записів homebrew: `hb:…@n` → українська назва. */
+  homebrew_names?: Record<string, string>;
 }
 
 export interface StepView<TOptions = unknown> {

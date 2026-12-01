@@ -463,6 +463,8 @@ def draft_payload(draft: Draft) -> dict[str, Any]:
         "ready_to_finish": ready_to_finish(draft),
         # Фіксовані бонуси виду (і вибрані «+1 до будь-якої») — для підсумку.
         "ability_bonuses": {ability.value: value for ability, value in draft.ability_bonuses.items() if value},
+        # Назви обраних записів homebrew (`hb:…@n`) для підсумку: у перекладах їх немає.
+        "homebrew_names": {s.key: s.name_uk or s.name_en for s in draft.homebrew_rules},
     }
 
 

@@ -416,7 +416,10 @@ function DraftSummary({ draft }: { draft: DraftView }) {
         <div className="facts__row">
           <dt>Вид</dt>
           <dd>
-            {species?.species_key ? speciesLabel(titleCaseKey(species.subspecies_key ?? species.species_key)) : "—"}
+            {species?.species_key
+              ? (draft.homebrew_names?.[species.subspecies_key ?? species.species_key] ??
+                speciesLabel(titleCaseKey(species.subspecies_key ?? species.species_key)))
+              : "—"}
           </dd>
         </div>
         <div className="facts__row">

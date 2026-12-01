@@ -1,0 +1,136 @@
+"""Види й підраси з каталогу homebrew на кроці «Вид» візарда.
+
+Власник: «весь каталог, але хомбрю нижче за офіційні і з позначкою хомбрю». Тож тут:
+
+- рядки `GET /api/v1/dnd/catalog?kind=species` (лише назви) + записи тих версій (числа й текст);
+- базовий вид з homebrew — у кінці списку видів; підраса виду dnd («halfling») — у кінці підрас того
+  виду; підраса виду з homebrew — під ним, лише якщо посилається саме на цю його версію;
+- кожен рядок несе `homebrew` (ключ, система правил) і подяку за відкритий матеріал.
+
+homebrew не відповідає — крок показує лише книги (`homebrew_status: unavailable`), а не падає.
+Запис, що не пройшов контракт, просто не показується (у журналі — попередження).
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any
+
+from dndsheet.characters.api.serializers import homebrew_credit
+from dndsheet.characters.domain.homebrew_rules import HomebrewSnapshot
+from dndsheet.compendium.api.serializers import species_mechanics_full
+from dndsheet.compendium.domain import homebrew
+from dndsheet.compendium.infrastructure.homebrew_library import (
+    DEFAULT_SYSTEM,
+    CatalogItem,
+    HomebrewLibrary,
+    HomebrewUnavailable,
+)
+from dndsheet.shared.errors import ValidationError
+
+log = logging.getLogger(__name__)
+
+#: Скільки записів тягнути з homebrew одночасно, коли кеш ще порожній.
+WORKERS = 8
+#: Опис виду — текст запису до першого розділу-вміння («### Спори (1-й рівень)»).
+FIRST_SECTION = re.compile(r"\n#{2,4} ")
+
+
+def system_note(game_system: str | None) -> str | None:
+    """«Інша система: …» для запису не з 5e 2014 (як у подяці)."""
+    if not game_system or game_system == DEFAULT_SYSTEM:
+        return None
+    return homebrew.SYSTEMS.get(game_system, f"Інша система: {game_system}")
+
+
+def species_offer(
+    library: HomebrewLibrary | None,
+    own: Iterable[HomebrewSnapshot] = (),
+) -> tuple[str, list[tuple[HomebrewSnapshot, CatalogItem | None]]]:
+    """`(стан, [(копія, рядок каталогу)])`: стани `ok`, `off` (homebrew не налаштовано), `unavailable`.
+
+    `own` — копії, уже обрані в чернетці: вони лишаються у списку, навіть якщо автор відтоді
+    видав нову версію (рядок каталогу тоді — None).
+    """
+    found: dict[str, tuple[HomebrewSnapshot, CatalogItem | None]] = {
+        snapshot.key: (snapshot, None) for snapshot in own
+    }
+    if library is None:
+        return "off", list(found.values())
+    try:
+        items = library.catalog("species")
+    except HomebrewUnavailable:
+        log.warning("homebrew: каталог видів недоступний", exc_info=True)
+        return "unavailable", list(found.values())
+
+    def load(item: CatalogItem) -> tuple[HomebrewSnapshot, CatalogItem] | None:
+        try:
+            return HomebrewSnapshot.from_item(library.record(item.id, item.version)), item
+        except (HomebrewUnavailable, ValidationError) as exc:
+            log.warning("homebrew: вид %s не показано: %s", item.key, exc)
+            return None
+
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        for loaded in pool.map(load, [item for item in items if item.key not in found]):
+            if loaded is not None:
+                found[loaded[0].key] = loaded
+    return "ok", list(found.values())
+
+
+def species_payload(snapshot: HomebrewSnapshot, item: CatalogItem | None) -> dict[str, Any]:
+    """Рядок виду для візарда в тій самій формі, що й види книг (`wizard_options._species_entry`)."""
+    assert snapshot.species is not None  # noqa: S101 — категорія species завжди має механіку
+    payload = species_mechanics_full(snapshot.species)
+    record = snapshot.item.get("compendium") or {}
+    text = str(record.get("text_uk") or record.get("text_en") or "").strip()
+    payload["name_uk"] = snapshot.name_uk
+    payload["traits"] = [
+        {"name_en": feature.name, "name_uk": feature.name, "text": feature.text, "text_uk": feature.text}
+        for feature in homebrew.features(snapshot.data)
+    ]
+    # Текст запису homebrew — українською; опис — до першого розділу-вміння (вміння — у `traits`).
+    description = FIRST_SECTION.split("\n" + text, maxsplit=1)[0].strip()
+    payload["description"] = description
+    payload["description_uk"] = description
+    payload["text_lang"] = "uk"
+    payload["text_from"] = None
+    payload["subspecies_required"] = False
+    payload["portrait"] = None
+    # Подяка — поточна з каталогу (homebrew може її виправити без нової версії), інакше з копії.
+    credit = item.credit if item is not None else snapshot.credit
+    system = item.game_system if item is not None else (credit.game_system if credit else None)
+    payload["homebrew"] = {"key": snapshot.key, "system": system_note(system)}
+    payload["homebrew_credit"] = homebrew_credit(credit)
+    return payload
+
+
+def merge_species(
+    official: list[dict[str, Any]],
+    offer: Iterable[tuple[HomebrewSnapshot, CatalogItem | None]],
+) -> None:
+    """Дописати види з homebrew до списку книг (на місці): базові — у кінець, підраси — до батьків."""
+    loaded = list(offer)
+    by_key: dict[str, dict[str, Any]] = {str(entry.get("key")): entry for entry in official}
+    bases = sorted(
+        (pair for pair in loaded if not pair[0].parent_key),
+        key=lambda pair: (pair[0].name_uk or pair[0].name_en).casefold(),
+    )
+    for snapshot, item in bases:
+        payload = species_payload(snapshot, item)
+        payload["subspecies"] = []
+        official.append(payload)
+        by_key[snapshot.key] = payload
+    subs = sorted(
+        (pair for pair in loaded if pair[0].parent_key),
+        key=lambda pair: (pair[0].name_uk or pair[0].name_en).casefold(),
+    )
+    for snapshot, item in subs:
+        parent = by_key.get(str(snapshot.parent_key))
+        if parent is None:
+            # Батька немає у списку: вид dnd не з цього довідника або інша версія виду з homebrew.
+            log.info("homebrew: підрасу %s не показано — немає батька %s", snapshot.key, snapshot.parent_key)
+            continue
+        parent.setdefault("subspecies", []).append(species_payload(snapshot, item))

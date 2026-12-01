@@ -41,6 +41,7 @@ import {
 } from "../../labels";
 import { FeatPicker } from "../character/LevelUp";
 import { ClassChoices } from "../character/classChoices";
+import { HomebrewCredit, HomebrewMark } from "../character/homebrew";
 import { ItemCatalogBrowser, ItemFacts, bodyFromEntry } from "../character/inventory";
 import { RuleText } from "../character/panels";
 import {
@@ -236,6 +237,8 @@ export function SpeciesStep({
   class_cantrips?: Record<string, EntryBrief[]>;
   species_with_feat?: string[];
   feat_abilities?: Record<string, string[]>;
+  /** Каталог homebrew: `unavailable` — не відповів, показано лише книги. */
+  homebrew_status?: "ok" | "off" | "unavailable";
 }>) {
   const initial = answers as unknown as SpeciesAnswers;
   const [name, setName] = useState(initial.name ?? "");
@@ -399,7 +402,9 @@ export function SpeciesStep({
         <div ref={summaryRef} data-jump="Вид">
           <section className="wizard-block species-card">
             <header className="species-card__head">
-              <h3>{speciesLabel(selected.name_en)}</h3>
+              <h3>
+                {speciesName(selected)} {selected.homebrew ? <HomebrewMark /> : null}
+              </h3>
               <button type="button" className="link-button" onClick={() => toggleGrid(gridOpen, setGridOpen, listRef)}>
                 {gridOpen ? "Згорнути список видів" : "Змінити вид"}
               </button>
@@ -417,14 +422,15 @@ export function SpeciesStep({
                       aria-label={child.name_en}
                       onClick={() => setSubspeciesKey(child.key)}
                     >
-                      <span>{speciesLabel(child.name_en)}</span>
+                      <span>{speciesName(child)}</span>
+                      {child.homebrew ? <HomebrewMark /> : null}
                       <span className="meta">{bonusesText(child.ability_bonuses)}</span>
                     </button>
                   ))}
                 </div>
                 {subspeciesMissing ? (
                   <p className="hint hint--warn">
-                    Частину бонусів {speciesLabel(selected.name_en)} дає підраса — оберіть її, щоб перейти далі.
+                    Частину бонусів {speciesName(selected)} дає підраса — оберіть її, щоб перейти далі.
                   </p>
                 ) : null}
               </div>
@@ -514,7 +520,7 @@ export function SpeciesStep({
       {gridOpen ? (
         <div className="choice-grid species-grid">
           {options.species
-            .filter((item) => matches(speciesQuery, item.name_en, speciesLabel(item.name_en)))
+            .filter((item) => matches(speciesQuery, item.name_en, speciesName(item)))
             .map((item) => (
               <button
                 key={item.key}
@@ -534,7 +540,7 @@ export function SpeciesStep({
                     decoding="async"
                   />
                 ) : null}
-                <strong>{speciesLabel(item.name_en)}</strong>
+                <strong>{speciesName(item)}</strong>
                 <span className="choice-meta">
                   {SIZE_LABELS[item.size] ?? item.size} · {item.speed} фт
                 </span>
@@ -543,19 +549,27 @@ export function SpeciesStep({
                 {item.subspecies?.length ? (
                   <span className="choice-meta">підраси: {item.subspecies.length}</span>
                 ) : null}
-                {item.source_id && item.source_id !== "phb-2014" ? (
+                {item.homebrew ? (
+                  <span className="choice-meta">
+                    <HomebrewMark />
+                    {item.homebrew.system ? ` ${item.homebrew.system}` : null}
+                  </span>
+                ) : item.source_id && item.source_id !== "phb-2014" ? (
                   <span className="choice-meta choice-meta--source">{sourceLabel(item.source_id)}</span>
                 ) : null}
               </button>
             ))}
         </div>
       ) : null}
+      {gridOpen && options.homebrew_status === "unavailable" ? (
+        <p className="hint">homebrew.voronin.app зараз не відповідає — показано лише види з книг.</p>
+      ) : null}
 
       {choice ? (
         <section className="wizard-block">
           <h3>Бонуси на вибір</h3>
           <p className="hint">
-            {effective ? speciesLabel(effective.name_en) : ""}: оберіть {choice.count} здібності, кожна отримає{" "}
+            {effective ? speciesName(effective) : ""}: оберіть {choice.count} здібності, кожна отримає{" "}
             {modifierLabel(choice.amount)}. Обрано {choices.length} з {choice.count}.
           </p>
           <div className="chip-row">
@@ -588,7 +602,7 @@ export function SpeciesStep({
         <section className="wizard-block">
           <h3>Заговір від виду</h3>
           <p className="hint">
-            {effective ? speciesLabel(effective.name_en) : ""}: оберіть {cantripChoice.count} заговір зі списку{" "}
+            {effective ? speciesName(effective) : ""}: оберіть {cantripChoice.count} заговір зі списку{" "}
             {cantripChoice.from_class === "wizard" ? "мага" : termLabel(cantripChoice.from_class)}. Обрано{" "}
             {spellChoices.length} з {cantripChoice.count}. <Term k="cantrip">Заговір</Term> можна творити скільки
             завгодно.
@@ -622,8 +636,8 @@ export function SpeciesStep({
         <section className="wizard-block">
           <h3>Книга виду</h3>
           <p className="hint">
-            {speciesLabel(selected.name_en)} є в кількох книгах, і кістка природної зброї (
-            {selected.natural_weapon.name_en}) у них різна. Оберіть ту, за якою граєте.
+            {speciesName(selected)} є в кількох книгах, і кістка природної зброї ({selected.natural_weapon.name_en}) у
+            них різна. Оберіть ту, за якою граєте.
           </p>
           <div className="chip-row">
             {Object.entries(selected.natural_weapon.dice).map(([source, die]) => {
@@ -650,8 +664,8 @@ export function SpeciesStep({
             <Term k="feat">Риса</Term> виду
           </h3>
           <p className="hint">
-            {effective ? speciesLabel(effective.name_en) : ""} бере одну рису вже на 1 рівні. Якщо риса дає вибір
-            (навички, закляття, маневри), він з’явиться під рисою.
+            {effective ? speciesName(effective) : ""} бере одну рису вже на 1 рівні. Якщо риса дає вибір (навички,
+            закляття, маневри), він з’явиться під рисою.
           </p>
           {feats.isPending ? <p className="meta">Читаємо риси…</p> : null}
           <FeatPicker
@@ -768,10 +782,7 @@ export function SpeciesSummary({ base, effective }: { base: SpeciesView; effecti
       ) : null}
 
       {base.traits?.length ? (
-        <TraitList
-          title={isSub ? `Спільні особливості: ${speciesLabel(base.name_en)}` : "Особливості"}
-          traits={base.traits}
-        />
+        <TraitList title={isSub ? `Спільні особливості: ${speciesName(base)}` : "Особливості"} traits={base.traits} />
       ) : null}
 
       {isSub && effective.traits?.length ? <TraitList title="Додає підраса" traits={effective.traits} /> : null}
@@ -779,8 +790,29 @@ export function SpeciesSummary({ base, effective }: { base: SpeciesView; effecti
       {hasText && !base.description_uk ? (
         <p className="hint">Частина тексту ще не перекладена — показано оригінал книги англійською.</p>
       ) : null}
+
+      {base.homebrew ? <HomebrewNote species={base} /> : null}
+      {isSub && effective.homebrew ? <HomebrewNote species={effective} /> : null}
     </div>
   );
+}
+
+/** Вид із homebrew: звідки він, система правил і подяка за відкритий матеріал (ліцензія вимагає). */
+function HomebrewNote({ species }: { species: SpeciesView }) {
+  return (
+    <div className="species-homebrew">
+      <p className="hint">
+        <HomebrewMark /> {speciesName(species)} — з homebrew.voronin.app, не з книг.
+        {species.homebrew?.system ? ` ${species.homebrew.system}.` : null}
+      </p>
+      <HomebrewCredit credit={species.homebrew_credit} />
+    </div>
+  );
+}
+
+/** Назва виду: українська з homebrew, інакше — переклад назви з книги. */
+function speciesName(item: SpeciesView): string {
+  return item.name_uk || speciesLabel(item.name_en);
 }
 
 export function TraitList({ title, traits }: { title: string; traits: TraitView[] }) {

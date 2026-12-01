@@ -80,8 +80,20 @@ the JWKS when it sees an unknown `kid` (at most once a minute).
       (format 2, species `mechanics`, credit) and `HomebrewRules` serves those keys to the same rules
       code as the compendium, so the sheet never asks homebrew again. A subspecies on a homebrew
       parent points at `hb:<parent>@<parent_version>`, on a dnd species at its key (`halfling`); only
-      the copies the character uses (and their parents) are saved. Next: the wizard and level-up
-      offer the catalog, and the sheet shows names, traits and credit from the copies.
+      the copies the character uses (and their parents) are saved.
+      Wizard species are in: the «Вид» step lists homebrew's public catalog (`GET /api/v1/dnd/catalog
+      ?kind=species`, signed for `sub = "dnd-catalog"`, ETag) after the books. A homebrew base species
+      goes to the end of the list, a subspecies of a book species («halfling») to the end of that
+      species' subspecies, a subspecies of a homebrew species under the exact parent version it names.
+      Each carries the «homebrew» mark, the rule system when it isn't 5e 2014 and the credit. Numbers and
+      text come from the record of that version (`GET /api/v1/dnd/entries/{id}?version=n`, cached
+      forever: a version never changes). Picking one stores the copy (and a homebrew parent's) in the
+      draft; a record that is gone (404) asks the player to pick again (422), homebrew down is a 503,
+      and the step itself then shows the books only (`homebrew_status: unavailable`) plus whatever the
+      draft already holds. MCP gets the same list with `homebrew` and `credit` per species. The API
+      description is pinned in `contract/homebrew-api/` (homebrew `api/` at 3c0e30f).
+      Next: subclasses on level-up, and the sheet, PDF and MCP showing names, traits and credit from
+      the copies.
 - [ ] «A newer version exists» hints (`/api/v1/versions/latest`).
 
 API: `GET /api/v1/characters/{id}/homebrew` → `{status: ok|off|no_id|unavailable, entries}` (each

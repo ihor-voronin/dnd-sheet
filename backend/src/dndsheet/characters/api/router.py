@@ -42,6 +42,7 @@ from dndsheet.characters.api.features import (
     subclass_features,
     subclass_intro,
 )
+from dndsheet.characters.api.homebrew_options import species_offer
 from dndsheet.characters.api.level_up import level_up_payload, report_payload
 from dndsheet.characters.api.print_view import build_print_view
 from dndsheet.characters.api.school_limits import check_schools
@@ -70,7 +71,7 @@ from dndsheet.compendium.infrastructure.homebrew_library import HomebrewUnavaila
 from dndsheet.export.application.registry import RendererRegistry
 from dndsheet.export.domain.renderer import RendererError, RendererUnavailable, RenderOptions
 from dndsheet.identity.api.router import require_user
-from dndsheet.shared.errors import ConflictError, DomainError, NotFoundError
+from dndsheet.shared.errors import ConflictError, DomainError, NotFoundError, UnavailableError
 from dndsheet.shared.kernel import Ability
 from dndsheet.shared.rules import (
     dragon_damage_type,
@@ -389,6 +390,11 @@ def _http_error(exc: DomainError) -> HTTPException:
         return HTTPException(status_code=404, detail=str(exc))
     if isinstance(exc, ConflictError):
         return HTTPException(status_code=409, detail=str(exc))
+    if isinstance(exc, UnavailableError):
+        return HTTPException(
+            status_code=503,
+            detail="homebrew.voronin.app зараз не відповідає, спробуйте за хвилину або оберіть вид із книг",
+        )
     return HTTPException(status_code=422, detail=str(exc))
 
 
@@ -413,6 +419,9 @@ def _step_payload(request: Request, draft: Draft, step: WizardStep) -> dict[str,
             draft,
             _compendium(request),
             _step_cache(request, step),
+            species_offer(getattr(request.app.state, "homebrew", None), draft.homebrew_rules)
+            if step is WizardStep.SPECIES
+            else None,
         ),
         "errors": [],
     }

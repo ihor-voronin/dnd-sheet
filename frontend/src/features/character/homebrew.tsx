@@ -28,6 +28,15 @@ export function HomebrewTag({ value }: { value?: string | null }) {
   );
 }
 
+/** «homebrew» біля виду з каталогу homebrew.voronin.app (візард): нижче за книги й позначено. */
+export function HomebrewMark() {
+  return (
+    <span className="spell-tag spell-tag--homebrew" title="З homebrew.voronin.app — не з книг">
+      homebrew
+    </span>
+  );
+}
+
 /** Посилання на оригінал — лише http(s): сервер перевіряє це теж, але адресі ззовні сліпо не віримо. */
 const WEB_URL = /^https?:\/\/[^\s/?#]+\S*$/;
 

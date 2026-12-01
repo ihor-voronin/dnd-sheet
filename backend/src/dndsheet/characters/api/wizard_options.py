@@ -18,6 +18,7 @@ from typing import Any
 from dndsheet.characters.api import classes_uk, subclasses_uk
 from dndsheet.characters.api.background_info import background_details, parse_equipment
 from dndsheet.characters.api.features import class_details
+from dndsheet.characters.api.homebrew_options import merge_species
 from dndsheet.characters.api.species_traits import species_details
 from dndsheet.characters.domain.wizard import (
     POINT_BUY_BUDGET,
@@ -66,9 +67,10 @@ def build_options(
     draft: Draft,
     service: CompendiumService,
     cache: dict[str, Any] | None = None,
+    homebrew_offer: tuple[str, list[Any]] | None = None,
 ) -> dict[str, Any]:
     if step is WizardStep.SPECIES:
-        return _species_options(draft, service, cache)
+        return _species_options(draft, service, cache, homebrew_offer)
     if step is WizardStep.CLASS:
         return _class_options(draft, service, cache)
     if step is WizardStep.ABILITIES:
@@ -97,6 +99,7 @@ def _species_options(
     draft: Draft,
     service: CompendiumService,
     cache: dict[str, Any] | None = None,
+    homebrew_offer: tuple[str, list[Any]] | None = None,
 ) -> dict[str, Any]:
     """Види з числами й **особливостями з книги**.
 
@@ -137,8 +140,12 @@ def _species_options(
         except NotFoundError:
             continue
         class_cantrips[class_key] = [entry_brief(entry) for entry in spells.spells]
+    # Види з homebrew — після книг і з позначкою (homebrew_options.py).
+    homebrew_status, offer = homebrew_offer or ("off", [])
+    merge_species(species, offer)
     return {
         "species": species,
+        "homebrew_status": homebrew_status,
         "class_cantrips": class_cantrips,
         # Варіантна людина й власна лінія: риса на 1 рівні (PHB, p. 31; TCoE, p. 8).
         "species_with_feat": sorted(SPECIES_WITH_FEAT),
