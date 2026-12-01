@@ -265,6 +265,36 @@ class SheetService:
         self.characters.save(character)
         return character
 
+    def set_effect_choice(
+        self,
+        character_id: str,
+        payload: Mapping[str, Any],
+        *,
+        expected_version: int | None = None,
+    ) -> Character:
+        """Вибір гравця для ефекту з `choose`: `{"key": "<джерело>#<id>", "values": [...]}`; порожньо — забути."""
+        from dndsheet.characters.domain.services.effect_modifiers import choice_valid, collect  # noqa: PLC0415
+
+        character = self._load_versioned(character_id, expected_version)
+        key = str(payload.get("key") or "")
+        raw = payload.get("values")
+        if not isinstance(raw, list) or not all(isinstance(item, str) for item in raw):
+            raise ValidationError("values має бути списком")
+        values = tuple(dict.fromkeys(item.strip() for item in raw if item.strip()))
+        offered = next(
+            (item for item in collect(character) if item.choice is not None and item.choice["key"] == key), None
+        )
+        if offered is None:
+            raise ValidationError("цей ефект не просить вибору")
+        if values:
+            original = offered.original
+            if any(len(value) > 60 for value in values) or not choice_valid(original, values):
+                count = offered.choice["count"]
+                raise ValidationError(f"оберіть рівно {count} з варіантів ефекту")
+        character.set_effect_choice(key, values)
+        self.characters.save(character)
+        return character
+
     def set_expertise(
         self,
         character_id: str,

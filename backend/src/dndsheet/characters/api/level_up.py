@@ -39,10 +39,13 @@ def level_up_payload(
     compendium: CompendiumService,
     cache: dict[str, Any] | None = None,
     homebrew_library: Any = None,  # noqa: ANN401 — HomebrewLibrary | None
+    homebrew_feats: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """План наступного рівня для кожного класу."""
     plans = service.planner.plans(character)
     return {
+        # Риси з бібліотеки гравця на homebrew — окремою групою після книжкових (крок «Покращення»).
+        "homebrew_feats": homebrew_feats or {"status": "off", "options": []},
         "character_id": character.id,
         "name": character.name,
         "version": character.version,

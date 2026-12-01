@@ -399,6 +399,7 @@ def character_to_record(character: Character) -> dict[str, Any]:
         "expertise": list(character.expertise),
         "feat_abilities": {key: ability.value for key, ability in character.feat_abilities.items()},
         "class_choices": {key: list(values) for key, values in character.class_choices.items()},
+        "effect_choices": {key: list(values) for key, values in character.effect_choices.items()},
         "species_feat": character.species_feat,
         "species_source": character.species_source,
         "choice_spell_levels": dict(character.choice_spell_levels),
@@ -457,6 +458,11 @@ def character_from_record(record: Mapping[str, Any], rules: RulesSource) -> Char
             for key, values in (record.get("class_choices") or {}).items()
         },
         feat_abilities={str(key): Ability(str(value)) for key, value in (record.get("feat_abilities") or {}).items()},
+        effect_choices={
+            str(key): tuple(str(value) for value in values)
+            for key, values in (record.get("effect_choices") or {}).items()
+            if isinstance(values, list)
+        },
         species_feat=record.get("species_feat") or None,
         species_source=record.get("species_source") or None,
         choice_spell_levels={str(key): int(value) for key, value in (record.get("choice_spell_levels") or {}).items()},

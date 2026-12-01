@@ -132,7 +132,11 @@ def _homebrew_subclass_features(snapshot: Any, entry: Any, definition: Any) -> l
 def _feat_details(store: dict[str, Any], service: CompendiumService, character: Character) -> list[dict[str, Any]]:
     """Вибрані риси з текстом: на екрані вони живуть разом з уміннями."""
     details: list[dict[str, Any]] = []
+    snapshots = {snapshot.key: snapshot for snapshot in getattr(character, "homebrew_rules", ())}
     for key in character.feats:
+        if key in snapshots:
+            details.append(_homebrew_feat(snapshots[key]))
+            continue
         entry = _feat_entry(store, service, key)
         if entry is None:
             details.append({"key": key, "name_en": key, "description": ""})
@@ -148,6 +152,24 @@ def _feat_details(store: dict[str, Any], service: CompendiumService, character: 
             }
         )
     return details
+
+
+def _homebrew_feat(snapshot: Any) -> dict[str, Any]:  # noqa: ANN401 — HomebrewSnapshot
+    """Риса з homebrew: назва й текст копії, позначка й подяка."""
+    from dndsheet.characters.api.serializers import homebrew_credit  # noqa: PLC0415
+
+    record = snapshot.item.get("compendium") or {}
+    text = str(record.get("text_uk") or record.get("text_en") or "")
+    return {
+        "key": snapshot.key,
+        "name_en": snapshot.name_en,
+        "name_uk": snapshot.name_uk or snapshot.name_en,
+        "source_id": "homebrew",
+        "description": text,
+        "description_uk": text,
+        "homebrew": snapshot.key,
+        "homebrew_credit": homebrew_credit(snapshot.credit),
+    }
 
 
 def _feat_entry(store: dict[str, Any], service: CompendiumService, key: str) -> Any:

@@ -295,6 +295,15 @@ export interface SheetEffect {
   /** Запис описано не повністю: решту — з тексту. */
   partial: boolean;
   credit: HomebrewCreditInfo | null;
+  /** Ефект із вибором гравця: ключ, скільки обрати, варіанти (null — вільне значення) і що обрано. */
+  choice?: EffectChoice | null;
+}
+
+export interface EffectChoice {
+  key: string;
+  count: number;
+  options: string[] | null;
+  chosen: string[];
 }
 
 export interface HomebrewCreditInfo {
@@ -899,6 +908,8 @@ export interface LevelUpView {
   plans: LevelUpPlan[];
   /** Риса → характеристики, одну з яких вона підвищує на 1. */
   feat_abilities?: Record<string, string[]>;
+  /** Риси з бібліотеки гравця на homebrew (стан: ok / off / no_id / unavailable). */
+  homebrew_feats?: { status: string; options: HomebrewFeatOption[] };
 }
 
 export interface LevelUpReport {
@@ -963,3 +974,21 @@ export type ClassChoiceGroup = {
     school?: string | null;
   }[];
 };
+
+export interface HomebrewFeatChoice {
+  id: string;
+  kind: string;
+  count: number;
+  options: string[] | null;
+}
+
+export interface HomebrewFeatOption {
+  key: string;
+  name: string;
+  name_en: string;
+  text: string;
+  prerequisite?: string | null;
+  choices: HomebrewFeatChoice[];
+  homebrew: { key: string; system: string | null };
+  homebrew_credit: HomebrewCreditInfo | null;
+}

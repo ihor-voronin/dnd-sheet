@@ -42,7 +42,7 @@ from dndsheet.characters.api.features import (
     subclass_features,
     subclass_intro,
 )
-from dndsheet.characters.api.homebrew_options import species_offer
+from dndsheet.characters.api.homebrew_options import feat_offer, species_offer
 from dndsheet.characters.api.level_up import level_up_payload, report_payload
 from dndsheet.characters.api.print_view import build_print_view
 from dndsheet.characters.api.school_limits import check_schools
@@ -62,6 +62,7 @@ from dndsheet.characters.application.homebrew import homebrew_id
 from dndsheet.characters.application.level_up import LevelUpService
 from dndsheet.characters.application.sheet import SheetService
 from dndsheet.characters.application.wizard import WizardService
+from dndsheet.characters.domain.homebrew_rules import HomebrewSnapshot, is_homebrew_key
 from dndsheet.characters.domain.services.derived_stats import DerivedStatsCalculator
 from dndsheet.characters.domain.wizard import Draft, WizardStep
 from dndsheet.characters.infrastructure.compendium_rules import CompendiumRulesSource
@@ -71,7 +72,7 @@ from dndsheet.compendium.infrastructure.homebrew_library import HomebrewUnavaila
 from dndsheet.export.application.registry import RendererRegistry
 from dndsheet.export.domain.renderer import RendererError, RendererUnavailable, RenderOptions
 from dndsheet.identity.api.router import require_user
-from dndsheet.shared.errors import ConflictError, DomainError, NotFoundError, UnavailableError
+from dndsheet.shared.errors import ConflictError, DomainError, NotFoundError, UnavailableError, ValidationError
 from dndsheet.shared.kernel import Ability
 from dndsheet.shared.rules import (
     dragon_damage_type,
@@ -885,6 +886,17 @@ def _homebrew_library(request: Request) -> tuple[str, Any]:
         return "unavailable", ()
 
 
+def _homebrew_feat(request: Request, key: str) -> HomebrewSnapshot:
+    """Риса з бібліотеки гравця для підвищення рівня: копія саме цієї версії."""
+    status, entries = _homebrew_library(request)
+    if status == "unavailable":
+        raise UnavailableError("homebrew.voronin.app зараз не відповідає, спробуйте за хвилину")
+    entry = next((item for item in entries if item.key == key and item.category == "feat"), None)
+    if entry is None:
+        raise ValidationError("цієї риси (цієї версії) немає у вашій бібліотеці homebrew: оберіть іншу")
+    return HomebrewSnapshot.from_item(entry.item)
+
+
 @router.get("/{character_id}/homebrew")
 def homebrew_library(character_id: str, request: Request) -> dict:
     """Що з бібліотеки гравця можна додати цьому персонажу (і що вже додано)."""
@@ -954,6 +966,22 @@ def prepare_spells(
     version = _pop_version(body)
     try:
         character = _sheet_service(request).prepare_spells(character_id, body, expected_version=version)
+    except DomainError as exc:
+        raise _http_error(exc) from exc
+    return {"sheet": _sheet_payload(request, character), "version": character.version}
+
+
+@router.post("/{character_id}/effect-choices")
+def set_effect_choice(
+    character_id: str,
+    request: Request,
+    payload: dict[str, Any] = Body(default_factory=dict),
+) -> dict:
+    """Вибір для ефекту з `choose`: `{"key": "<джерело>#<id ефекту>", "values": [...], "version": N}`."""
+    body = dict(payload or {})
+    version = _pop_version(body)
+    try:
+        character = _sheet_service(request).set_effect_choice(character_id, body, expected_version=version)
     except DomainError as exc:
         raise _http_error(exc) from exc
     return {"sheet": _sheet_payload(request, character), "version": character.version}
@@ -1107,12 +1135,14 @@ def level_up_preview(character_id: str, request: Request) -> dict:
         character, _ = _level_up_service(request).preview(character_id)
     except DomainError as exc:
         raise _http_error(exc) from exc
+    status, entries = _homebrew_library(request)
     return level_up_payload(
         character,
         _level_up_service(request),
         _compendium(request),
         getattr(request.app.state, "feature_cache", {}),
         getattr(request.app.state, "homebrew", None),
+        feat_offer(status, entries),
     )
 
 
@@ -1137,6 +1167,8 @@ def level_up(
             level=current.class_level(class_key) + 1,
             subclass_key=body.get("subclass_key"),
         )
+        if is_homebrew_key(body.get("feat_key")):
+            body["homebrew_feat"] = _homebrew_feat(request, str(body["feat_key"]))
         character, report = _level_up_service(request).apply(character_id, body, expected_version=version)
     except DomainError as exc:
         raise _http_error(exc) from exc
