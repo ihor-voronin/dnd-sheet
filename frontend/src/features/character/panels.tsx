@@ -266,6 +266,7 @@ const SPELL_SOURCE_TAGS: Record<string, string> = {
   "pact-boon": "від дару угоди",
   secrets: "магічні таємниці",
   feature: "від уміння класу",
+  effect: "від предметів і рис",
   // Власне закляття поза класом: дар майстра, сила предмета.
   other: "поза класом",
 };
@@ -625,8 +626,12 @@ export function FeatureResources({
           <span className="feature-resource__main">
             <span className="feature-resource__name">{featureLabel(resource.name_en, resource.name_uk)}</span>
             <span className="feature-resource__meta">
-              {resource.class_key === "custom" ? "власне" : termLabel(resource.class_name)} ·{" "}
-              {resource.recharge === "short" ? "короткий або тривалий відпочинок" : "тривалий відпочинок"}
+              {resource.class_key === "custom"
+                ? "власне"
+                : resource.class_key === "effect"
+                  ? `від «${resource.class_name}»`
+                  : termLabel(resource.class_name)}{" "}
+              · {resource.recharge === "short" ? "короткий або тривалий відпочинок" : "тривалий відпочинок"}
             </span>
           </span>
           <Counter

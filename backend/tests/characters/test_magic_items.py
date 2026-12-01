@@ -132,3 +132,28 @@ def test_a_book_weapon_takes_its_dice_from_its_base(client: TestClient) -> None:
     assert added.status_code == 200, added.text
     row = next(r for r in added.json()["sheet"]["attacks"] if r["name_en"] == "Dwarven Thrower")
     assert row["damage"].startswith("1d8+") and row.get("base_name_en", "").casefold() == "warhammer"
+
+
+def test_an_item_spell_without_a_level_takes_it_from_the_book(client: TestClient) -> None:
+    from dataclasses import replace
+
+    if OVERLAY.lookup("dmg-2014/item/cape-of-the-mountebank") is None:
+        pytest.skip("немає шару ефектів")
+    case = next(item for item in client.app.state.golden_cases if item.key == "fighter-1")  # type: ignore[attr-defined]
+    client.app.state.characters.save(replace(case.character, id="magic-3"))  # type: ignore[attr-defined]
+    added = client.post(
+        "/api/v1/characters/magic-3/items",
+        json={
+            "item": {
+                "name_en": "Cape of the Mountebank",
+                "entry_id": "dmg-2014/item/cape-of-the-mountebank",
+                "equipped": True,
+            }
+        },
+    )
+    assert added.status_code == 200, added.text
+    sheet = added.json()["sheet"]
+    door = next(spell for spell in sheet["spells"] if spell["source"] == "effect")
+    assert (door["name_en"], door["level"]) == ("Dimension Door", 4)
+    counter = next(item for item in sheet["feature_resources"] if item["key"].startswith("effect:"))
+    assert (counter["total"], counter["recharge"]) == (1, "long")

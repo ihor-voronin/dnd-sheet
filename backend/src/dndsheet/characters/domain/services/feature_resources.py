@@ -341,7 +341,47 @@ def resources_for(character: "Character", ability_modifiers: Mapping[Ability, in
                 action="action",
             ),
         )
-    return tuple(_with_feat_resources(character, resources)) + _custom_resources(character)
+    return (
+        tuple(_with_feat_resources(character, resources)) + _custom_resources(character) + _effect_resources(character)
+    )
+
+
+#: Як ефект чарується чи діє → тип дії в «Діях».
+_EFFECT_ACTIONS = {"action": "action", "bonus": "bonus", "reaction": "reaction"}
+
+
+def _effect_resources(character: "Character") -> tuple[FeatureResource, ...]:
+    """Лічильники з ефектів предметів і рис: «3 рази до тривалого», «1 раз на світанок» (docs/effects.md).
+
+    Світанок і сутінки — тривалий відпочинок (рішення власника 10). Заряди предмета — не тут, а на рядку
+    інвентарю: ефект із `cost.charges` витрачає їх.
+    """
+    from dndsheet.characters.domain.services import effect_modifiers  # noqa: PLC0415
+
+    found: list[FeatureResource] = []
+    for entry in effect_modifiers.collect(character):
+        grant = entry.grant
+        if not entry.active or grant.kind not in ("spell", "action", "feature") or "uses" not in grant.params:
+            continue
+        total = max(1, effect_modifiers.scaled(grant.get("uses"), character, entry.level))
+        key = f"effect:{entry.source.key}:{grant.id}"
+        spell = grant.get("spell") or {}
+        found.append(
+            FeatureResource(
+                key=key,
+                name_en=str(grant.get("name") or spell.get("name_en") or grant.id),
+                class_key="effect",
+                class_name=entry.label,
+                level=entry.level,
+                total=total,
+                used=min(character.state.feature_used.get(key, 0), total),
+                recharge=SHORT if grant.get("per") == "short" else LONG,
+                action=_EFFECT_ACTIONS.get(
+                    str(grant.get("activation")), "action" if grant.kind == "spell" else "other"
+                ),
+            )
+        )
+    return tuple(found)
 
 
 def _custom_resources(character: "Character") -> tuple[FeatureResource, ...]:

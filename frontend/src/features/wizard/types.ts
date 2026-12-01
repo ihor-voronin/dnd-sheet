@@ -317,6 +317,26 @@ export interface HomebrewCreditInfo {
   system: string | null;
 }
 
+export interface EffectAction {
+  id: string;
+  kind: "action" | "feature";
+  name: string;
+  text: string;
+  /** action | bonus | reaction | free | minute | special | other */
+  activation: string;
+  range: string;
+  attack_bonus: number | null;
+  save: { ability: string | null; dc: number | null } | null;
+  damage: { dice: string; type: string | null } | null;
+  /** Скільки зарядів предмета коштує. */
+  cost_charges: number | null;
+  /** Ключ лічильника «N разів до відпочинку» у feature_resources. */
+  resource_key: string | null;
+  /** «від предмета «Ring of the Ram»». */
+  source: string;
+  homebrew: boolean;
+}
+
 export interface SheetSpell {
   name_en: string;
   level: number;
@@ -324,8 +344,11 @@ export interface SheetSpell {
   entry_id: string | null;
   prepared: boolean;
   always_prepared: boolean;
-  /** class | species | subclass | feat | fighting-style | invocation */
+  /** class | species | subclass | feat | fighting-style | invocation | effect (від предметів і рис) */
   source: string;
+  /** Закляття з предмета: свій КС і бонус атаки (паличка: КС 15). */
+  dc?: number;
+  attack_bonus?: number;
   /** Власне закляття: у довіднику його немає, текст дав гравець. */
   custom?: boolean;
   /** Власне закляття з homebrew.voronin.app: `hb:<id>@<n>`. */
@@ -726,6 +749,8 @@ export interface SheetViewPayload {
     description_uk?: string | null;
   }[];
   feature_resources: SheetFeatureResource[];
+  /** Дії й уміння з ефектів предметів і рис: атака чи КС і урон уже пораховані. */
+  effect_actions?: EffectAction[];
   background_details: BackgroundDetails | null;
   attacks: {
     name_en: string;

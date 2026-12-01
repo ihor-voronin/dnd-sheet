@@ -22,7 +22,7 @@ from dndsheet.compendium.domain.homebrew import HomebrewCredit
 
 #: Звідки взялося закляття: від класу (вибір гравця), виду або підкласу.
 SpellSource = Literal[
-    "class", "species", "subclass", "feat", "fighting-style", "invocation", "pact-boon", "secrets", "feature"
+    "class", "species", "subclass", "feat", "fighting-style", "invocation", "pact-boon", "secrets", "feature", "effect"
 ]
 
 #: Як чарується закляття поза класом — українською для листа й PDF.
@@ -60,6 +60,9 @@ class SpellRow:
     #: Власне закляття з homebrew.voronin.app: `hb:<id>@<n>`.
     homebrew: str | None = None
     homebrew_credit: HomebrewCredit | None = None
+    #: Закляття з предмета зі своїм КС чи бонусом атаки (паличка: КС 15); None — як у персонажа.
+    fixed_dc: int | None = None
+    fixed_attack: int | None = None
 
     @property
     def is_cantrip(self) -> bool:
@@ -227,7 +230,59 @@ def spell_rows(character: Character, computed: ComputedSheet) -> tuple[SpellRow,
                 ),
             )
         )
+    rows.extend(_effect_spell_rows(computed))
     return tuple(rows)
+
+
+_PER_UK = {"short": "короткий відпочинок", "long": "тривалий відпочинок", "dawn": "світанок", "dusk": "сутінки"}
+_SOURCE_UK = {
+    "item": "від предмета",
+    "feat": "від риси",
+    "background": "від передісторії",
+    "species": "від виду",
+    "class": "від підкласу",
+}
+
+
+def _effect_spell_rows(computed: ComputedSheet) -> list[SpellRow]:
+    """Закляття, які дають предмети й риси (ефекти `spell`): ціна, КС предмета, від кого (docs/effects.md).
+
+    Окремим рядком навіть тоді, коли гравець знає те саме закляття класом: паличка чарує його своїм КС і зарядами.
+    Рівень — `cast_level` ефекту, інакше з довідника (рядок без рівня допише `spell_meta`).
+    """
+    rows: list[SpellRow] = []
+    for entry in computed.effects:
+        grant = entry.grant
+        spell = grant.get("spell") or {}
+        if not entry.active or grant.kind != "spell" or not spell.get("name_en"):
+            continue
+        cost = (grant.get("cost") or {}).get("charges")
+        how = []
+        if cost:
+            how.append(f"{cost} {'заряд' if cost == 1 else 'заряди' if cost < 5 else 'зарядів'}")
+        if grant.get("uses"):
+            how.append(f"{grant.get('uses')} раз(и) на {_PER_UK.get(str(grant.get('per')), '')}".strip())
+        dc, attack = grant.get("dc"), grant.get("attack")
+        if isinstance(dc, int):
+            how.append(f"КС {dc}")
+        if isinstance(attack, int):
+            how.append(f"атака {attack:+d}")
+        how.append(f"{_SOURCE_UK.get(entry.source.kind.value, 'від')} «{entry.label}»")
+        level = grant.get("cast_level")
+        rows.append(
+            SpellRow(
+                name_en=str(spell["name_en"]),
+                level=int(level) if isinstance(level, int) else -1,
+                class_key=None,
+                prepared=True,
+                always_prepared=True,
+                source="effect",
+                note=" · ".join(how),
+                fixed_dc=dc if isinstance(dc, int) else None,
+                fixed_attack=attack if isinstance(attack, int) else None,
+            )
+        )
+    return rows
 
 
 def proficiency_rows(collected: Proficiencies) -> tuple[ProficiencyRow, ...]:

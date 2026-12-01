@@ -185,6 +185,42 @@ function availableSpells(sheet: SheetViewPayload): SheetSpell[] {
   );
 }
 
+const ACTIVATION: Record<string, ActionType> = { action: "action", bonus: "bonus", reaction: "reaction" };
+
+/** Дії й уміння з ефектів предметів і рис (docs/effects.md): атака чи КС, урон, ціна в зарядах, джерело. */
+export function effectActionRows(sheet: SheetViewPayload): ActionRow[] {
+  return (sheet.effect_actions ?? []).map((item) => {
+    const resource = item.resource_key
+      ? sheet.feature_resources.find((entry) => entry.key === item.resource_key)
+      : undefined;
+    const hit =
+      item.attack_bonus !== null
+        ? modifierLabel(item.attack_bonus)
+        : item.save?.dc
+          ? `КС ${item.save.dc}${item.save.ability ? ` ${item.save.ability.toUpperCase()}` : ""}`
+          : "—";
+    const cost = item.cost_charges
+      ? `${item.cost_charges} ${item.cost_charges === 1 ? "заряд" : item.cost_charges < 5 ? "заряди" : "зарядів"}`
+      : "";
+    return {
+      id: item.id,
+      name: item.name,
+      typeLabel: item.kind === "feature" ? "Уміння" : "З предмета чи риси",
+      range: item.range || "—",
+      hit,
+      damage: item.damage
+        ? `${item.damage.dice} ${item.damage.type ? damageTypeLabel(item.damage.type) : ""}`.trim()
+        : "—",
+      notes: [cost, item.source].filter(Boolean).join(" · "),
+      actionType: ACTIVATION[item.activation] ?? "other",
+      attack: item.attack_bonus !== null,
+      limited: Boolean(resource || item.cost_charges),
+      resource,
+      description: item.text,
+    };
+  });
+}
+
 function buildRows(sheet: SheetViewPayload): ActionRow[] {
   const rows: ActionRow[] = [];
   for (const [index, attack] of sheet.attacks.entries()) {
@@ -229,10 +265,11 @@ function buildRows(sheet: SheetViewPayload): ActionRow[] {
     // Власне закляття поза класом не має КС і атаки класу — не позичаємо їх в іншого.
     const caster =
       spell.class_key === "other" ? undefined : (casters.find((item) => item.key === spell.class_key) ?? casters[0]);
+    // Закляття з предмета має свій КС чи бонус атаки (паличка: КС 15).
     const hit = spell.save
-      ? `КС ${caster?.save_dc ?? "—"}`
+      ? `КС ${spell.dc ?? caster?.save_dc ?? "—"}`
       : spell.attack_roll
-        ? modifierLabel(caster?.attack_bonus ?? 0)
+        ? modifierLabel(spell.attack_bonus ?? caster?.attack_bonus ?? 0)
         : "—";
     const notes = [
       spell.components ? `компоненти ${componentsLabel(spell.components)}` : "",
@@ -256,7 +293,12 @@ function buildRows(sheet: SheetViewPayload): ActionRow[] {
     });
   }
 
+  rows.push(...effectActionRows(sheet));
+  const effectKeys = new Set((sheet.effect_actions ?? []).map((item) => item.resource_key).filter(Boolean));
+
   for (const resource of sheet.feature_resources) {
+    // Лічильник дії з предмета вже на її рядку.
+    if (effectKeys.has(resource.key)) continue;
     const feature = sheet.features.find((item) => item.name_en === resource.name_en);
     rows.push({
       id: `resource-${resource.key}`,

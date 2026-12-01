@@ -708,6 +708,8 @@ def _spell_value(row: SpellRow) -> str:
     level = spell_level_label(row.level).uk
     if row.custom:
         return f"{level} · власне" + (" · поза класом" if row.class_key == "other" else "")
+    if row.source == "effect":
+        return f"{level} · {row.note}" if row.note else level
     if row.source != "class":
         return f"{level} · {spell_source_label(row.source).uk}"
     if row.always_prepared:
