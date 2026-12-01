@@ -31,8 +31,10 @@ def _code_files() -> list[Path]:
 
 
 def _content_files() -> list[Path]:
-    folder = ROOT / "content" / "translations"
-    return sorted(folder.rglob("*.json")) if folder.is_dir() else []
+    """Переклади корпусу й тексти розмітки ефектів (content/effects)."""
+    translations, effects = ROOT / "content" / "translations", ROOT / "content" / "effects"
+    files = sorted(translations.rglob("*.json")) if translations.is_dir() else []
+    return files + (sorted(effects.rglob("*.jsonl")) if effects.is_dir() else [])
 
 
 def _problems(files: list[Path], rules: list[tuple[re.Pattern[str], str]]) -> list[str]:
