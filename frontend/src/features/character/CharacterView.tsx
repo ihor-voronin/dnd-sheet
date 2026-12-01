@@ -55,7 +55,7 @@ import {
   subclassLabel,
 } from "../../labels";
 import { inTelegram, openTelegramFile } from "../../telegram";
-import type { RestReport, SheetEffect, SheetViewPayload } from "../wizard/types";
+import type { RestReport, SheetViewPayload } from "../wizard/types";
 
 import { SharePanel } from "./SharePanel";
 import { ActionPanel } from "./actions";
@@ -63,8 +63,9 @@ import { BackgroundPanel } from "./background";
 import { ClassChoices, SpeciesFeat, SpeciesSource } from "./classChoices";
 import { CustomFeaturesPanel } from "./customFeatures";
 import { EditableNumber, NumberField, Pips } from "./editing";
+import { EffectsCard } from "./effects";
 import { ExpertisePicker } from "./expertise";
-import { HomebrewAdd, HomebrewCredit, HomebrewTag } from "./homebrew";
+import { HomebrewAdd } from "./homebrew";
 import { HitDiceBlock, HitPointsBlock } from "./hp";
 import { InventoryPanel } from "./inventory";
 import { NotesPanel, downloadNotes } from "./notes";
@@ -121,50 +122,6 @@ function partLabel(raw: string): string {
     return `безбронний захист (${abilityLabel(raw.split(":")[1])})`;
   }
   return raw;
-}
-
-/** «Від предметів і рис»: що дає кожне джерело; недіюче — сірим із причиною (docs/effects.md). */
-function EffectsCard({ effects }: { effects: SheetEffect[] }) {
-  const groups = new Map<string, SheetEffect[]>();
-  for (const effect of effects) {
-    const key = `${effect.source.kind}:${effect.source.key}`;
-    groups.set(key, [...(groups.get(key) ?? []), effect]);
-  }
-  return (
-    <section className="sheet-card">
-      <h2 className="sheet-card__title">
-        <span>Від предметів і рис</span>
-      </h2>
-      <ul className="sheet-rows effects-list">
-        {[...groups.values()].map((items) => {
-          const first = items[0];
-          return (
-            <li key={`${first.source.kind}:${first.source.key}`} className="effects-list__source">
-              <span className="sheet-rows__label">
-                {first.source.line}
-                {first.homebrew ? (
-                  <>
-                    {" "}
-                    <HomebrewTag value={first.source.key} />
-                  </>
-                ) : null}
-              </span>
-              <ul>
-                {items.map((effect) => (
-                  <li key={effect.id} className={effect.active ? undefined : "effects-list__off"}>
-                    {effect.text}
-                    {effect.reason ? <span className="hint"> — {effect.reason}</span> : null}
-                  </li>
-                ))}
-              </ul>
-              {first.partial ? <span className="hint">Частково автоматично: решта — у тексті предмета.</span> : null}
-              <HomebrewCredit credit={first.credit} />
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
 }
 
 function partList(parts: { label: string; value: number }[]): string {

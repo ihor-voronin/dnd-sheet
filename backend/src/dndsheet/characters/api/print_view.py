@@ -525,7 +525,8 @@ def _senses(sheet: Mapping[str, Any]) -> list[tuple[str, str]]:
     # Що дають предмети й риси — з джерелом (docs/effects.md); недіюче не друкуємо.
     for effect in sheet.get("effects", []):
         if effect.get("active"):
-            rows.append((effect["source"]["line"].capitalize(), effect["text"]))
+            line = effect["source"]["line"]
+            rows.append((line[:1].upper() + line[1:], effect["text"]))
     return rows
 
 
