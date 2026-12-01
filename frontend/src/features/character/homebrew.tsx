@@ -9,7 +9,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { fetchHomebrew } from "../../api";
+import { fetchHomebrew, fetchHomebrewUpdates } from "../../api";
 import type { HomebrewEntry } from "../../api";
 import { LoadError } from "../../components/StatusNotes";
 import type { HomebrewCreditInfo, HomebrewFeatOption, LevelUpSubclassOption } from "../wizard/types";
@@ -367,5 +367,35 @@ export function HomebrewFeatGroup({
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** «Є новіша версія»: копії на листі не змінюються самі — підказуємо, що автор щось оновив. */
+export function HomebrewUpdatesHint({ characterId }: { characterId: string }) {
+  const updates = useQuery({
+    queryKey: ["homebrew-updates", characterId],
+    queryFn: () => fetchHomebrewUpdates(characterId),
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+  });
+  const rows = updates.data?.updates ?? [];
+  if (!rows.length) return null;
+  return (
+    <section className="sheet-card homebrew-updates">
+      <h2 className="sheet-card__title">
+        <span>Новіші версії з homebrew</span>
+      </h2>
+      <ul className="sheet-rows">
+        {rows.map((row) => (
+          <li key={row.key}>
+            {row.where} «{row.name}»: у вас в. {row.version}, у бібліотеці в. {row.latest}
+          </li>
+        ))}
+      </ul>
+      <p className="hint">
+        Копія на листі лишається такою, як ви її взяли. Щоб узяти нову версію вміння, закляття чи предмета, приберіть
+        стару й додайте її знову з homebrew.
+      </p>
+    </section>
   );
 }

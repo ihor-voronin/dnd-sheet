@@ -849,6 +849,21 @@ export function fetchHomebrew(id: string): Promise<HomebrewLibrary> {
   return request<HomebrewLibrary>(`/api/v1/characters/${encodeURIComponent(id)}/homebrew`);
 }
 
+export interface HomebrewUpdate {
+  key: string;
+  id: string;
+  version: number;
+  latest: number;
+  name: string;
+  /** Де копія: «уміння», «закляття», «предмет», «вид», «підклас», «риса». */
+  where: string;
+}
+
+/** Копії homebrew, для яких у бібліотеці гравця є новіша версія (лише підказка). */
+export function fetchHomebrewUpdates(id: string): Promise<{ status: string; updates: HomebrewUpdate[] }> {
+  return request(`/api/v1/characters/${encodeURIComponent(id)}/homebrew/updates`);
+}
+
 export function addHomebrew(id: string, key: string, version: number): Promise<SheetMutation> {
   return request<SheetMutation>(`/api/v1/characters/${encodeURIComponent(id)}/homebrew`, {
     method: "POST",

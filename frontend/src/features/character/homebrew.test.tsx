@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { override, requests } from "../../test/setup";
 
-import { HomebrewAdd, HomebrewCredit, HomebrewTag } from "./homebrew";
+import { HomebrewAdd, HomebrewCredit, HomebrewTag, HomebrewUpdatesHint } from "./homebrew";
 
 const LIBRARY = {
   status: "ok",
@@ -148,5 +148,47 @@ describe("HomebrewCredit", () => {
     expect(screen.getByText(/Джерело: Deep Magic/)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Оригінал (нове вікно)" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Інша система/)).not.toBeInTheDocument();
+  });
+});
+
+describe("homebrew updates hint", () => {
+  function renderHint() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={client}>
+        <HomebrewUpdatesHint characterId="c1" />
+      </QueryClientProvider>,
+    );
+  }
+
+  it("lists copies whose library version is newer", async () => {
+    override("GET", "/api/v1/characters/c1/homebrew/updates", {
+      status: 200,
+      body: {
+        status: "ok",
+        updates: [
+          {
+            key: "hb:hb-k3x9q2m7pa@3",
+            id: "hb-k3x9q2m7pa",
+            version: 3,
+            latest: 4,
+            name: "Мандрівник",
+            where: "уміння",
+          },
+        ],
+      },
+    });
+    renderHint();
+    expect(await screen.findByText(/уміння «Мандрівник»: у вас в. 3, у бібліотеці в. 4/)).toBeInTheDocument();
+  });
+
+  it("stays silent when nothing is newer or homebrew is down", async () => {
+    override("GET", "/api/v1/characters/c1/homebrew/updates", {
+      status: 200,
+      body: { status: "unavailable", updates: [] },
+    });
+    const { container } = renderHint();
+    await waitFor(() => expect(requests.some((item) => item.url.endsWith("/homebrew/updates"))).toBe(true));
+    expect(container).toBeEmptyDOMElement();
   });
 });

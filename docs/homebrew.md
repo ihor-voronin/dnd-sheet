@@ -94,7 +94,9 @@ the JWKS when it sees an unknown `kid` (at most once a minute).
       description is pinned in `contract/homebrew-api/` (homebrew `api/` at 3c0e30f).
       Next: subclasses on level-up, and the sheet, PDF and MCP showing names, traits and credit from
       the copies.
-- [ ] «A newer version exists» hints (`/api/v1/versions/latest`).
+- [x] «A newer version exists» hints: `GET /api/v1/characters/{id}/homebrew/updates` asks
+      `/api/v1/versions/latest` for every copy (features, spells, items, species, subclass, feat) and the
+      sheet lists those with a newer library version. Copies never change by themselves.
 
 API: `GET /api/v1/characters/{id}/homebrew` → `{status: ok|off|no_id|unavailable, entries}` (each
 with `taken`); `POST /api/v1/characters/{id}/homebrew` `{key, version}` adds a copy of exactly that

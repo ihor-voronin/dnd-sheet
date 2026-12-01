@@ -115,3 +115,45 @@ def _spell(name: str, text: str, data: Mapping[str, Any], key: str, credit: Home
 def _clip(text: str, limit: int) -> str:
     text = text.strip()
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+#: Де в персонажі живе копія: для підказки «є новіша версія».
+WHERE_UK = {
+    "feature": "уміння",
+    "spell": "закляття",
+    "item": "предмет",
+    "species": "вид",
+    "subclass": "підклас",
+    "feat": "риса",
+}
+
+
+def copies(character: Any) -> list[dict[str, Any]]:  # noqa: ANN401 — Character
+    """Копії homebrew у персонажі: ключ, id запису, версія, назва й де вона (без повторів за ключем)."""
+    found: dict[str, dict[str, Any]] = {}
+
+    def add(key: str | None, name: str, where: str) -> None:
+        matched = homebrew.VERSION_KEY.match(key or "")
+        if matched and key not in found:
+            found[key] = {
+                "key": key,
+                "id": matched.group(1),
+                "version": int(matched.group(2)),
+                "name": name,
+                "where": WHERE_UK.get(where, where),
+            }
+
+    for feature in character.custom_features:
+        add(feature.homebrew, feature.name, "feature")
+    for spell in character.spells:
+        add(spell.homebrew, spell.name_en, "spell")
+    for item in character.inventory.items:
+        add(item.homebrew, item.name_en, "item")
+    for snapshot in character.used_homebrew_rules:
+        add(snapshot.key, snapshot.name_uk or snapshot.name_en, snapshot.category)
+    return list(found.values())
+
+
+def newer(copied: list[dict[str, Any]], latest: dict[str, int]) -> list[dict[str, Any]]:
+    """Копії, для яких у бібліотеці гравця є новіша версія: `latest` — id → остання версія."""
+    return [{**row, "latest": latest[row["id"]]} for row in copied if latest.get(row["id"], 0) > row["version"]]
