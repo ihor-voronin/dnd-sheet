@@ -198,6 +198,11 @@ def test_rules_the_schema_cannot_say() -> None:
         )
     )
     assert any("magic_bonus" in p for p in rule_problems(_record("item", {"magic_bonus": 1})))
+    arrows = _record("item", {"magic_bonus": 1, "item_base": {"kind": "ammunition", "key": "arrow"}})
+    assert rule_problems(arrows) == []
+    assert any(
+        "magic_bonus" in p for p in rule_problems(_record("item", {"magic_bonus": 1, "item_base": {"kind": "other"}}))
+    )
     assert any("лише в предметі" in p for p in rule_problems(_record("feat", {"effects": _effects(charges=charges)})))
     assert any("лише в предметі" in p for p in rule_problems(_record("feat", {"item_base": {"kind": "other"}})))
     assert any("не для категорії" in p for p in rule_problems(_record("spell", {"effects": _effects()})))
