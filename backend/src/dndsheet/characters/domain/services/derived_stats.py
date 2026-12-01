@@ -520,7 +520,7 @@ class DerivedStatsCalculator:
             notes.append(
                 "У люті (Rage): опір усім видам урону, крім психічного — Тотемний дух Ведмедя"
                 if bear
-                else "У люті (Rage): опір дробильному, колючому й рубаному урону"
+                else "У люті (Rage): опір дробильному, колотому й рубаному урону"
             )
         if character.class_level("monk") >= 10:
             notes.append("Імунітет до отрути й хвороб (Purity of Body)")
