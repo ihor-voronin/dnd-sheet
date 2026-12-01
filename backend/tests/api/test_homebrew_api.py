@@ -247,6 +247,14 @@ def test_a_character_with_a_homebrew_species_renders_everywhere(client: TestClie
     assert [snapshot.key for snapshot in again.homebrew_rules] == [parent.key, child.key]
     species = sheet.json()["sheet"]["character"]["species"]
     assert (species["key"], species["name_en"], species["subspecies"]) == (child.key, "Acid Cap", child.key)
+    # Українська назва, вміння й подяка — з копій у персонажі (батько й підраса).
+    assert species["name_uk"] == child.name_uk
+    assert [part["key"] for part in species["homebrew"]] == [parent.key, child.key]
+    assert all(part["traits"] for part in species["homebrew"])
+    from dndsheet.characters.api.print_view import _homebrew_traits
+
+    printed_traits = _homebrew_traits(species)
+    assert printed_traits and all(item["meta"] in ("вид · homebrew", "подяка") for item in printed_traits)
     printed = client.get(f"{API}/hb-species/print")
     assert printed.status_code == 200, printed.text[:500]
     listed = client.get(API)

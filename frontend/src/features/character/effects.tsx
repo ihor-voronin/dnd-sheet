@@ -3,7 +3,7 @@
  * недіюче сірим із причиною (docs/effects.md). Числа вже враховано на листі; тут — звідки вони.
  */
 import { damageTypeLabel } from "../../labels";
-import type { SheetEffect, SheetViewPayload } from "../wizard/types";
+import type { HomebrewSpeciesPart, SheetEffect, SheetViewPayload } from "../wizard/types";
 
 import { HomebrewCredit, HomebrewTag } from "./homebrew";
 
@@ -100,5 +100,32 @@ export function EffectSenseRows({ sheet }: { sheet: SenseSheet }) {
         </li>
       ))}
     </>
+  );
+}
+
+/** Вид і підраса з homebrew: їхні вміння й подяка за відкритий матеріал (лист не має їх у довіднику). */
+export function HomebrewSpeciesCard({ parts }: { parts: HomebrewSpeciesPart[] }) {
+  return (
+    <section className="sheet-card">
+      <h2 className="sheet-card__title">
+        <span>Вид з homebrew</span>
+      </h2>
+      {parts.map((part) => (
+        <div key={part.key} className="homebrew-species">
+          <h3 className="sheet-card__subtitle">
+            {part.name} <HomebrewTag value={part.key} />
+          </h3>
+          <ul className="sheet-rows">
+            {part.traits.map((trait) => (
+              <li key={trait.name}>
+                <span className="sheet-rows__label">{trait.name}</span>
+                <span>{trait.text}</span>
+              </li>
+            ))}
+          </ul>
+          <HomebrewCredit credit={part.credit} />
+        </div>
+      ))}
+    </section>
   );
 }
