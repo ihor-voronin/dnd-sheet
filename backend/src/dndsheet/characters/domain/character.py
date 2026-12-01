@@ -123,6 +123,8 @@ class Character:
     #: Вибори класу «клас:група» → назви: {"fighter:Fighting Style": ("Defense",)}.
     #: Тут же вибори рис і стилів: «feat:skilled:Skills or Tools» (див. `derived_choices`).
     class_choices: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    #: Вибір гравця для ефектів із `choose` («оберіть навичку»): «<джерело>#<id ефекту>» → обране.
+    effect_choices: dict[str, tuple[str, ...]] = field(default_factory=dict)
     #: Риса виду на 1 рівні (варіантна людина, власна лінія) — ключ із `feats`.
     species_feat: str | None = None
     #: Книга, за якою граєте вид («MPMM», «VGM»); порожньо — книга запису виду.
@@ -1074,6 +1076,13 @@ class Character:
                 f"({base} + {self.ability_bonus_from_origin(ability)} бонус виду + {amount})"
             )
         self.set_ability(ability, base + amount)
+
+    def set_effect_choice(self, key: str, values: Iterable[str]) -> None:
+        """Запамʼятати вибір для ефекту з `choose` (перевіряє API за варіантами); порожньо — забути."""
+        chosen = tuple(dict.fromkeys(str(value).strip() for value in values if str(value).strip()))
+        rest = {name: picked for name, picked in self.effect_choices.items() if name != key}
+        self.effect_choices = {**rest, key: chosen} if chosen else rest
+        self.bump_version()
 
     def take_asi(
         self,

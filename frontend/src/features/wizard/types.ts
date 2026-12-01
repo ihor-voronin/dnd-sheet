@@ -295,6 +295,15 @@ export interface SheetEffect {
   /** Запис описано не повністю: решту — з тексту. */
   partial: boolean;
   credit: HomebrewCreditInfo | null;
+  /** Ефект із вибором гравця: ключ, скільки обрати, варіанти (null — вільне значення) і що обрано. */
+  choice?: EffectChoice | null;
+}
+
+export interface EffectChoice {
+  key: string;
+  count: number;
+  options: string[] | null;
+  chosen: string[];
 }
 
 export interface HomebrewCreditInfo {

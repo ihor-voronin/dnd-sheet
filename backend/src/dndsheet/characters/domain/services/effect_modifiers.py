@@ -19,7 +19,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from dndsheet.characters.domain.proficiencies import GrantSource, SourceKind
@@ -49,6 +49,66 @@ class ActiveGrant:
     active: bool = True
     reason: str | None = None
     coverage: str = "full"
+    #: Ефект із `choose`: ключ вибору, скільки обрати, з чого (None — вільне значення) і що обрано.
+    choice: Mapping[str, Any] | None = None
+    #: Сам ефект із `choose` до підстановки обраного (щоб перевірити новий вибір).
+    original: Grant | None = None
+
+
+#: Типи урону PHB — варіанти для `choose.from: "any"` в опорі чи імунітеті.
+DAMAGE_TYPES = (
+    "acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic",
+    "piercing", "poison", "psychic", "radiant", "slashing", "thunder",
+)  # fmt: skip
+
+
+def choice_key(source_key: str, grant_id: str) -> str:
+    """Ключ вибору гравця в персонажі: «<джерело>#<id ефекту>»."""
+    return f"{source_key}#{grant_id}"
+
+
+def choice_options(grant: Grant) -> list[str] | None:
+    """З чого обирати для ефекту з `choose`; None — вільне значення (будь-яка мова, інструмент, закляття)."""
+    choose = grant.get("choose")
+    if not isinstance(choose, Mapping):
+        return None
+    source = choose.get("from")
+    if isinstance(source, list):
+        return [str(item.get("name_en")) if isinstance(item, Mapping) else str(item) for item in source]
+    if grant.kind == "ability" or (grant.kind == "proficiency" and grant.get("category") == "save"):
+        return [ability.value for ability in Ability]
+    if grant.kind == "proficiency" and grant.get("category") == "skill":
+        return [skill.value for skill in Skill]
+    if grant.kind == "defense":
+        return list(DAMAGE_TYPES)
+    return None
+
+
+def choice_valid(grant: Grant, values: tuple[str, ...]) -> bool:
+    choose = grant.get("choose") or {}
+    options = choice_options(grant)
+    return len(values) == choose.get("count") and (options is None or all(value in options for value in values))
+
+
+def resolve_choice(grant: Grant, values: tuple[str, ...]) -> tuple[Grant, ...]:
+    """Ефект із `choose` і вибір гравця → звичайні ефекти (обране стає на місце ключа: ability / keys / damage / spell)."""
+    params = {key: value for key, value in grant.params.items() if key != "choose"}
+
+    def one(grant_id: str, extra: Mapping[str, Any]) -> Grant:
+        return replace(grant, id=grant_id, params={**params, **extra})
+
+    if grant.kind == "proficiency":
+        return (one(grant.id, {"keys": list(values)}),)
+    if grant.kind == "defense":
+        return (one(grant.id, {"damage": list(values)}),)
+    key = "ability" if grant.kind == "ability" else "spell"
+    return tuple(
+        one(
+            grant.id if len(values) == 1 else f"{grant.id}:{value}",
+            {key: value if key == "ability" else {"name_en": value}},
+        )
+        for value in values
+    )
 
 
 def _record_effects(character: Any, entry_id: str | None) -> Any:  # noqa: ANN401 — BookEffects | None
@@ -71,29 +131,55 @@ def collect(character: Any) -> tuple[ActiveGrant, ...]:  # noqa: ANN401 — Char
     found: list[ActiveGrant] = []
     seen: set[tuple[str, str]] = set()
 
+    choices = getattr(character, "effect_choices", None) or {}
+    coverage = ["full"]  # повнота блоку, що зараз додається
+    original_of: list[Grant | None] = [None]  # ефект із choose, що зараз розгортається
+
     def add(effects: Effects, source: GrantSource, label: str, *, homebrew: bool, level: int, state=None) -> None:  # noqa: ANN001
-        for grant in effects.grants:
-            if (source.key, grant.id) in seen:
-                continue  # той самий запис двічі — ефект діє раз
-            reason = state(grant) if state is not None else None
-            if reason is None and not grant.at_level(level):
-                reason = "level"
-            if reason is None and "choose" in grant.params:
-                reason = "choose"
-            if reason is None:
-                seen.add((source.key, grant.id))
-            found.append(
-                ActiveGrant(
-                    grant=grant,
-                    source=source,
-                    label=label,
-                    homebrew=homebrew,
-                    level=level,
-                    active=reason is None,
-                    reason=REASONS.get(reason) if reason else None,
-                    coverage=effects.coverage,
-                )
+        coverage[0] = effects.coverage
+        for original in effects.grants:
+            original_of[0] = original if isinstance(original.get("choose"), Mapping) else None
+            if isinstance(original.get("choose"), Mapping):
+                key = choice_key(source.key, original.id)
+                chosen = tuple(choices.get(key, ()))
+                choice = {
+                    "key": key,
+                    "count": original.get("choose", {}).get("count"),
+                    "options": choice_options(original),
+                    "chosen": list(chosen),
+                }
+                if chosen and choice_valid(original, chosen):
+                    for grant in resolve_choice(original, chosen):
+                        _one(grant, source, label, homebrew, level, state, choice)
+                    continue
+                _one(original, source, label, homebrew, level, state, choice)
+                continue
+            _one(original, source, label, homebrew, level, state, None)
+
+    def _one(grant: Grant, source: GrantSource, label: str, homebrew: bool, level: int, state, choice) -> None:  # noqa: ANN001, FBT001
+        if (source.key, grant.id) in seen:
+            return  # той самий запис двічі — ефект діє раз
+        reason = state(grant) if state is not None else None
+        if reason is None and not grant.at_level(level):
+            reason = "level"
+        if reason is None and "choose" in grant.params:
+            reason = "choose"
+        if reason is None:
+            seen.add((source.key, grant.id))
+        found.append(
+            ActiveGrant(
+                grant=grant,
+                source=source,
+                label=label,
+                homebrew=homebrew,
+                level=level,
+                active=reason is None,
+                reason=REASONS.get(reason) if reason else None,
+                coverage=coverage[0],
+                choice=choice,
+                original=original_of[0],
             )
+        )
 
     for item in character.inventory.items:
         if item.quantity <= 0 or item.homebrew:

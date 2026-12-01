@@ -498,6 +498,19 @@ export function setCharacterExpertise(id: string, expertise: string[], version: 
   });
 }
 
+/** Вибір для ефекту з `choose` («+1 до Сили чи Спритності»); порожній список — забути. */
+export function setCharacterEffectChoice(
+  id: string,
+  key: string,
+  values: string[],
+  version: number,
+): Promise<SheetMutation> {
+  return request<SheetMutation>(`/api/v1/characters/${id}/effect-choices`, {
+    method: "POST",
+    body: JSON.stringify({ key, values, version }),
+  });
+}
+
 export function setCharacterClassChoice(
   id: string,
   group: string,

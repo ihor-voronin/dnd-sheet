@@ -190,6 +190,7 @@ def effect_rows(effects: tuple[ActiveGrant, ...], credits: dict[str, Any] | None
                 "active": item.active,
                 "reason": item.reason,
                 "partial": item.coverage == "partial",
+                "choice": dict(item.choice) if item.choice is not None else None,
                 "credit": homebrew_credit((credits or {}).get(item.source.key)),
             }
         )
