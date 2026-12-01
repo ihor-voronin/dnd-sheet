@@ -21,7 +21,7 @@ import urllib.parse
 import urllib.request
 from collections import OrderedDict
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from dndsheet.compendium.domain import homebrew
@@ -95,6 +95,8 @@ class HomebrewEntry:
     mechanics: Mapping[str, Any] | None
     #: Подяка за відкритий матеріал: `source` (сам матеріал) або `based_on` (копія на його основі).
     credit: homebrew.HomebrewCredit | None = None
+    #: Запис бібліотеки як прийшов — з нього роблять копію з правилами (риса на підвищенні рівня).
+    item: Mapping[str, Any] = field(default_factory=dict, repr=False, compare=False)
 
     @property
     def key(self) -> str:
@@ -236,6 +238,7 @@ class HomebrewLibrary:
                     compendium=CompendiumEntry.from_record(record),
                     mechanics=item.get("mechanics"),
                     credit=homebrew.library_credit(item),
+                    item=item,
                 )
             except (KeyError, TypeError, ValueError, ValidationError) as exc:
                 log.warning(

@@ -63,7 +63,7 @@ def test_a_snapshot_reads_species_mechanics_and_names_its_parent(snapshots: dict
 @pytest.mark.parametrize(
     ("change", "problem"),
     [
-        (lambda item: item.update(category="spell"), "лише вид чи підклас"),
+        (lambda item: item.update(category="spell"), "лише вид, підклас чи рису"),
         (lambda item: item.update(version=0), "версія"),
         (lambda item: item.update(id="hb-zzzzzzzzzz"), "не збігаються"),
         (lambda item: item.update(mechanics=None), "без mechanics"),

@@ -221,6 +221,18 @@ def collect(character: Any) -> tuple[ActiveGrant, ...]:  # noqa: ANN401 — Char
                 level=total_level,
             )
     for snapshot, kind, level in _homebrew_sources(character, total_level):
+        top = snapshot.data.get("effects")
+        if isinstance(top, Mapping):  # риса: ефекти всього запису (data.effects)
+            try:
+                add(
+                    Effects.from_json(top),
+                    GrantSource.of(kind, snapshot.key),
+                    snapshot.name_uk or snapshot.name_en,
+                    homebrew=True,
+                    level=level,
+                )
+            except ValueError:
+                pass  # копію перевірено під час вибору
         for feature in (snapshot.data.get("homebrew") or {}).get("features") or ():
             raw = feature.get("effects") if isinstance(feature, Mapping) else None
             if not isinstance(raw, Mapping):
@@ -254,6 +266,9 @@ def _homebrew_sources(character: Any, total_level: int) -> Iterable[tuple[Any, S
     for entry in character.classes:
         if entry.subclass_key in snapshots:
             yield snapshots[entry.subclass_key], SourceKind.CLASS, max(1, entry.level)
+    for key in getattr(character, "feats", ()):
+        if key in snapshots:
+            yield snapshots[key], SourceKind.FEAT, total_level
 
 
 def _slug(name: str) -> str:

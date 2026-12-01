@@ -12,7 +12,7 @@ import { useState } from "react";
 import { fetchHomebrew } from "../../api";
 import type { HomebrewEntry } from "../../api";
 import { LoadError } from "../../components/StatusNotes";
-import type { HomebrewCreditInfo, LevelUpSubclassOption } from "../wizard/types";
+import type { HomebrewCreditInfo, HomebrewFeatOption, LevelUpSubclassOption } from "../wizard/types";
 
 import { RuleText } from "./panels";
 
@@ -256,6 +256,116 @@ export function HomebrewSubclassBrief({
         </>
       ) : null}
       <HomebrewCredit credit={option.homebrew_credit} />
+    </div>
+  );
+}
+
+const FEAT_STATUS: Record<string, string> = {
+  unavailable: "homebrew.voronin.app зараз не відповідає — показано лише риси з книг.",
+  no_id: "Риси з вашої бібліотеки homebrew з’являться, коли ви ввійдете через id.voronin.app.",
+};
+
+/** Риси з бібліотеки гравця на homebrew: окремою групою після книжкових, з текстом, подякою й вибором. */
+export function HomebrewFeatGroup({
+  status,
+  options,
+  value,
+  choices,
+  onPick,
+  onChoices,
+  labelOf,
+}: {
+  status: string;
+  options: HomebrewFeatOption[];
+  value: string | null;
+  choices: Record<string, string[]>;
+  onPick: (key: string) => void;
+  onChoices: (choices: Record<string, string[]>) => void;
+  /** Підпис варіанта вибору: характеристика, навичка, тип урону. */
+  labelOf: (value: string) => string;
+}) {
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  if (FEAT_STATUS[status]) return <p className="hint">{FEAT_STATUS[status]}</p>;
+  if (!options.length) return null;
+  const chosen = options.find((option) => option.key === value) ?? null;
+  const set = (id: string, values: string[]) => onChoices({ ...choices, [id]: values });
+  return (
+    <div className="levelup-homebrew-feats">
+      <h4 className="species-card__h4">З вашої бібліотеки homebrew</h4>
+      <div className="levelup-grid">
+        {options.map((option) => (
+          <button
+            key={option.key}
+            type="button"
+            className={`chip chip--column ${value === option.key ? "chip--active" : ""}`}
+            onClick={() => onPick(option.key)}
+          >
+            <span>
+              {option.name} <HomebrewMark />
+            </span>
+            {option.homebrew.system ? <span className="meta">{option.homebrew.system}</span> : null}
+          </button>
+        ))}
+      </div>
+      {chosen ? (
+        <div className="subclass-brief">
+          {chosen.prerequisite ? <p className="hint">Вимога: {chosen.prerequisite}</p> : null}
+          <RuleText text={chosen.text} />
+          {chosen.choices.map((choice) => {
+            const picked = choices[choice.id] ?? [];
+            const title = choice.count > 1 ? `Оберіть ${choice.count}` : "Оберіть";
+            if (!choice.options) {
+              return (
+                <label key={choice.id} className="field">
+                  <span>{title} (через кому)</span>
+                  <input
+                    value={typed[choice.id] ?? picked.join(", ")}
+                    onChange={(event) => {
+                      setTyped({ ...typed, [choice.id]: event.target.value });
+                      set(
+                        choice.id,
+                        event.target.value
+                          .split(",")
+                          .map((item) => item.trim())
+                          .filter(Boolean),
+                      );
+                    }}
+                  />
+                </label>
+              );
+            }
+            return (
+              <div key={choice.id} className="effect-choice" role="group" aria-label={title}>
+                <span className="hint">{title}: </span>
+                {choice.options.map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    className={`chip ${picked.includes(option) ? "chip--active" : ""}`}
+                    aria-pressed={picked.includes(option)}
+                    onClick={() =>
+                      set(
+                        choice.id,
+                        picked.includes(option)
+                          ? picked.filter((item) => item !== option)
+                          : choice.count === 1
+                            ? [option]
+                            : [...picked, option].slice(-choice.count),
+                      )
+                    }
+                  >
+                    {labelOf(option)}
+                  </button>
+                ))}
+              </div>
+            );
+          })}
+          {chosen.choices.length ? (
+            <p className="hint">Вибір можна відкласти: тоді лист попросить його в «Від предметів і рис».</p>
+          ) : null}
+          <HomebrewCredit credit={chosen.homebrew_credit} />
+        </div>
+      ) : null}
     </div>
   );
 }

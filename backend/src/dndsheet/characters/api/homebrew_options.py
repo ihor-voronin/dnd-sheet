@@ -223,3 +223,58 @@ def subclass_option(snapshot: HomebrewSnapshot, item: CatalogItem, new_level: in
             else {}
         ),
     }
+
+
+# ---------------------------------------------------------------------------
+# риси з бібліотеки гравця на підвищенні рівня
+# ---------------------------------------------------------------------------
+
+
+def feat_option(entry: Any) -> dict[str, Any] | None:  # noqa: ANN401 — HomebrewEntry
+    """Риса з бібліотеки гравця для кроку «Покращення»: назва, текст, подяка і що треба обрати (`choose`)."""
+    from dndsheet.characters.domain.services.effect_modifiers import choice_options  # noqa: PLC0415
+    from dndsheet.compendium.domain.effects import Effects  # noqa: PLC0415
+
+    try:
+        snapshot = HomebrewSnapshot.from_item(entry.item)
+    except ValidationError as exc:
+        log.warning("homebrew: рису %s не показано: %s", entry.key, exc)
+        return None
+    choices = []
+    raw = snapshot.data.get("effects")
+    if isinstance(raw, dict):
+        try:
+            grants = Effects.from_json(raw).grants
+        except ValueError:
+            grants = ()
+        choices = [
+            {
+                "id": grant.id,
+                "kind": grant.kind,
+                "count": grant.get("choose", {}).get("count"),
+                "options": choice_options(grant),
+            }
+            for grant in grants
+            if isinstance(grant.get("choose"), dict)
+        ]
+    record = snapshot.item.get("compendium") or {}
+    return {
+        "key": snapshot.key,
+        "name": snapshot.name_uk or snapshot.name_en,
+        "name_en": snapshot.name_en,
+        "text": str(record.get("text_uk") or record.get("text_en") or ""),
+        "prerequisite": snapshot.data.get("prerequisite"),
+        "choices": choices,
+        "homebrew": {
+            "key": snapshot.key,
+            "system": system_note((snapshot.credit.game_system if snapshot.credit else None)),
+        },
+        "homebrew_credit": homebrew_credit(snapshot.credit),
+    }
+
+
+def feat_offer(status: str, entries: Iterable[Any]) -> dict[str, Any]:  # noqa: ANN401
+    """`{"status", "options"}` — риси бібліотеки гравця (стани як у `_homebrew_library`)."""
+    options = [option for entry in entries if entry.category == "feat" and (option := feat_option(entry))]
+    options.sort(key=lambda item: item["name"].casefold())
+    return {"status": status, "options": options}

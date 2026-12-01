@@ -194,7 +194,12 @@ class LevelUpService:
 
         # 4. покращення характеристик або риса
         if increases or feat_key:
+            homebrew_feat = payload.get("homebrew_feat") if is_homebrew_key(feat_key) else None
+            if homebrew_feat is not None:
+                character.attach_homebrew([homebrew_feat])
             character.take_asi(increases=increases, feat_key=feat_key, feat_ability=feat_ability)
+            if homebrew_feat is not None:
+                _homebrew_feat_choices(character, homebrew_feat, payload.get("effect_choices"))
 
         # 5. закляття
         added: list[str] = []
@@ -324,6 +329,11 @@ class LevelUpService:
             raise ValidationError("це рівень покращення характеристик: оберіть +2 (або +1 і +1) чи рису")
         if increases and feat_key:
             raise ValidationError("покращення характеристик і риса — це окремий вибір")
+        if feat_key is not None and is_homebrew_key(feat_key):
+            snapshot = payload.get("homebrew_feat")
+            if not isinstance(snapshot, HomebrewSnapshot) or snapshot.key != feat_key or snapshot.category != "feat":
+                raise ValidationError("це не риса з вашої бібліотеки homebrew: оберіть іншу")
+            return {}, feat_key
         if feat_key is not None:
             if self.feats is not None and not self.feats.has(feat_key):
                 raise ValidationError(f"невідома риса {feat_key!r}")
@@ -332,8 +342,8 @@ class LevelUpService:
 
     def _feat_ability(self, feat_key: str | None, raw: Any) -> Ability | None:  # noqa: ANN401
         """Яку характеристику підвищує риса: одна можлива — сама, кілька — вибір гравця."""
-        if feat_key is None or self.feats is None:
-            return None
+        if feat_key is None or self.feats is None or is_homebrew_key(feat_key):
+            return None  # homebrew-риса підвищує характеристику своїм ефектом із вибором
         options = self.feats.ability_options(feat_key)
         if not options:
             return None
@@ -408,6 +418,31 @@ def _text(value: Any, what: str) -> str:
     if not text:
         raise ValidationError(f"{what} обовʼязковий")
     return text
+
+
+def _homebrew_feat_choices(character: Character, snapshot: HomebrewSnapshot, raw: Any) -> None:  # noqa: ANN401
+    """Вибір для ефектів homebrew-риси одразу на підвищенні: `{"<id ефекту>": ["dex"]}`; решту — потім на листі."""
+    from dndsheet.characters.domain.services.effect_modifiers import choice_key, choice_valid  # noqa: PLC0415
+    from dndsheet.compendium.domain.effects import Effects  # noqa: PLC0415
+
+    if not raw:
+        return
+    if not isinstance(raw, Mapping):
+        raise ValidationError("effect_choices має бути обʼєктом «id ефекту: [обране]»")
+    try:
+        grants = {grant.id: grant for grant in Effects.from_json(snapshot.data.get("effects")).grants}
+    except ValueError as exc:
+        raise ValidationError("у риси немає ефектів із вибором") from exc
+    for grant_id, values in raw.items():
+        grant = grants.get(str(grant_id))
+        if grant is None or not isinstance(grant.get("choose"), Mapping):
+            raise ValidationError(f"ефект {grant_id!r} не просить вибору")
+        chosen = tuple(str(value).strip() for value in values or () if str(value).strip())
+        if not choice_valid(grant, chosen):
+            raise ValidationError(
+                f"ефект {grant_id!r}: оберіть рівно {grant.get('choose', {}).get('count')} з варіантів"
+            )
+        character.set_effect_choice(choice_key(snapshot.key, grant.id), chosen)
 
 
 def _optional_text(value: Any) -> str | None:

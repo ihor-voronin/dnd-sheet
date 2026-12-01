@@ -183,8 +183,8 @@ class Character:
 
     @property
     def used_homebrew_rules(self) -> tuple[HomebrewSnapshot, ...]:
-        """Копії homebrew, на які персонаж справді посилається (вид, підраса, підкласи й батьки підрас)."""
-        keys = (self.species_key, self.subspecies_key, *(entry.subclass_key for entry in self.classes))
+        """Копії homebrew, на які персонаж справді посилається (вид, підраса, підкласи, риси й батьки підрас)."""
+        keys = (self.species_key, self.subspecies_key, *(entry.subclass_key for entry in self.classes), *self.feats)
         return referenced(self.homebrew_rules, keys)
 
     @property

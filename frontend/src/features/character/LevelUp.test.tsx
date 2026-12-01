@@ -131,6 +131,61 @@ describe("level up", () => {
     expect(screen.getByText("Ви бачите крізь дим.")).toBeInTheDocument();
   });
 
+  it("offers library feats from homebrew and sends the choice", async () => {
+    const url = `/api/v1/characters/${ids["fighter-2-wizard-3"]}/level-up`;
+    const recorded = lookup("GET", url, undefined)!;
+    const body = structuredClone(recorded.body) as Record<string, unknown>;
+    body.homebrew_feats = {
+      status: "ok",
+      options: [
+        {
+          key: "hb:hb-f2tgm5k7qa@1",
+          name: "Загартований дорогою",
+          name_en: "Road-Hardened",
+          text: "Роки на дорогах загартували вас.",
+          prerequisite: "Сила 13",
+          choices: [
+            { id: "asi", kind: "ability", count: 1, options: ["str", "dex"] },
+            { id: "langs", kind: "proficiency", count: 2, options: null },
+          ],
+          homebrew: { key: "hb:hb-f2tgm5k7qa@1", system: null },
+          homebrew_credit: null,
+        },
+      ],
+    };
+    const plans = body.plans as { class_key: string; subclass: unknown; asi: unknown }[];
+    const fighter = plans.find((plan) => plan.class_key === "fighter")!;
+    fighter.subclass = null;
+    fighter.asi = { slots: 1, taken: 0, pending: true };
+    override("GET", `${url}$`, { status: 200, body });
+    override("POST", `${url}$`, { status: 422, body: { detail: "перевірка" } });
+    const { user } = await renderApp(`#${url.replace("/api/v1/characters", "/character")}`);
+    await user.click(await screen.findByRole("button", { name: /Воїн \(Fighter\) 2 → 3/ }));
+    await user.click(await screen.findByRole("radio", { name: /риса замість/ }));
+    await user.click(await screen.findByRole("button", { name: /Загартований дорогою/ }));
+    expect(screen.getByText(/Вимога: Сила 13/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Спритність" }));
+    await user.click(screen.getByRole("button", { name: "Спритність" }));
+    await user.click(screen.getByRole("button", { name: "Спритність" }));
+    await user.type(screen.getByRole("textbox"), "Ельфійська, Гномська");
+    await user.click(document.querySelector<HTMLButtonElement>(".button--seal")!);
+    await waitFor(() => expect(requests.some((item) => item.method === "POST" && item.url === url)).toBe(true));
+    const sent = requests.find((item) => item.method === "POST" && item.url === url)!.body as Record<string, unknown>;
+    expect(sent.feat_key).toBe("hb:hb-f2tgm5k7qa@1");
+    expect(sent.effect_choices).toEqual({ asi: ["dex"], langs: ["Ельфійська", "Гномська"] });
+  });
+
+  it("says why library feats are missing", async () => {
+    const url = `/api/v1/characters/${ids["fighter-2-wizard-3"]}/level-up`;
+    const body = structuredClone(lookup("GET", url, undefined)!.body) as Record<string, unknown>;
+    body.homebrew_feats = { status: "no_id", options: [] };
+    override("GET", `${url}$`, { status: 200, body });
+    const { user } = await renderApp(`#${url.replace("/api/v1/characters", "/character")}`);
+    await user.click(await screen.findByRole("button", { name: /Wizard\) 3 → 4/ }));
+    await user.click(await screen.findByRole("radio", { name: /риса замість/ }));
+    expect(await screen.findByText(/ввійдете через id.voronin.app/)).toBeInTheDocument();
+  });
+
   it("says when the plan can't be loaded", async () => {
     override("GET", `/api/v1/characters/${ids["cleric-5"]}/level-up`, { status: 500, body: { detail: "збій" } });
     await renderApp(`#/character/${ids["cleric-5"]}/level-up`);
