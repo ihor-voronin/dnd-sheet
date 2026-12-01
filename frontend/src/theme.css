@@ -2262,3 +2262,16 @@ textarea:focus-visible {
   white-space: pre-wrap;
   color: var(--ink-muted);
 }
+
+/* «Від предметів і рис»: джерело, під ним — що дає; недіюче сірим (docs/effects.md). */
+.effects-list__source {
+  display: grid;
+  gap: 0.2rem;
+}
+.effects-list__source > ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.effects-list__off {
+  color: var(--ink-muted);
+}

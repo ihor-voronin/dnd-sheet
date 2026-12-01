@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from dndsheet.characters.domain.proficiencies import GrantSource, SourceKind
+from dndsheet.characters.domain.services import effect_modifiers
 from dndsheet.shared.rules import armor_category
 
 
@@ -22,6 +23,8 @@ class ModifierKind(StrEnum):
     """До чого застосовується число."""
 
     ABILITY = "ability"
+    #: Характеристика стає щонайменше такою (рукавиці огра: Сила 19), якщо так більше (ефекти записів).
+    ABILITY_SET = "ability_set"
     ARMOR_CLASS = "armor_class"
     SPEED = "speed"
     MAX_HIT_POINTS_PER_LEVEL = "max_hit_points_per_level"
@@ -56,6 +59,8 @@ class ModifierSet:
     """Усі зібрані модифікатори разом із запитами до них."""
 
     items: tuple[Modifier, ...] = ()
+    #: Ефекти записів з джерелами, діючі й ні (`effect_modifiers.ActiveGrant`): лист показує їх списком.
+    granted: tuple = ()
 
     def __bool__(self) -> bool:
         return bool(self.items)
@@ -81,7 +86,7 @@ class ModifierSet:
         return {source: tuple(values) for source, values in grouped.items()}
 
     def add(self, *items: Modifier) -> "ModifierSet":
-        return ModifierSet(items=self.items + tuple(items))
+        return ModifierSet(items=self.items + tuple(items), granted=self.granted)
 
 
 class ModifierResolver:
@@ -133,7 +138,19 @@ class ModifierResolver:
                 )
 
         collected.extend(_rule_modifiers(character))
-        return ModifierSet(items=tuple(collected))
+        # Ефекти записів (книжкові предмети й риси з шару content/effects, копії homebrew): docs/effects.md.
+        granted = effect_modifiers.collect(character)
+        for kind, value, key, item in effect_modifiers.numbers(character, granted):
+            collected.append(
+                Modifier(
+                    kind=ModifierKind(kind),
+                    value=value,
+                    source=item.source,
+                    key=key,
+                    note_en=f"from:{item.label}",
+                )
+            )
+        return ModifierSet(items=tuple(collected), granted=granted)
 
 
 # ---------------------------------------------------------------------------

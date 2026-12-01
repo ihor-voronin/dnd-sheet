@@ -282,6 +282,21 @@ export interface SpellPayload {
  * `source` — сам матеріал, `based_on` — копія гравця на його основі. Ліцензія вимагає показувати її
  * скрізь, де видно текст запису.
  */
+export interface SheetEffect {
+  id: string;
+  kind: string;
+  /** Готовий рядок: «КЗ +1», «Сила стає 19», «Темний зір 60 фт». */
+  text: string;
+  source: { kind: string; key: string; label: string; line: string };
+  homebrew: boolean;
+  active: boolean;
+  /** Чому не діє: «діє, коли налаштуєте». */
+  reason: string | null;
+  /** Запис описано не повністю: решту — з тексту. */
+  partial: boolean;
+  credit: HomebrewCreditInfo | null;
+}
+
 export interface HomebrewCreditInfo {
   kind: "source" | "based_on";
   document_key: string | null;
@@ -644,6 +659,8 @@ export interface SheetViewPayload {
   resistances: string[];
   /** Опір за умови: у люті, тотем Ведмедя, Стихійна спорідненість. */
   resistance_notes?: string[];
+  /** Що дають предмети й риси (книжкові з шару ефектів і копії homebrew): діючі й ні, з джерелом. */
+  effects?: SheetEffect[];
   /** Перевага й особливі правила кидків (Відчуття небезпеки, Надійний талант…). */
   roll_notes?: string[];
   /** Скільком предметам можна настроїтися (артифіцер — більше 3). */

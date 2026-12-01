@@ -37,6 +37,7 @@ from dndsheet.characters.infrastructure.compendium_rules import (
     CompendiumSubclassCatalog,
 )
 from dndsheet.compendium.api.router import router as compendium_router
+from dndsheet.compendium.infrastructure.effects_overlay import BookEffectsOverlay
 from dndsheet.compendium.infrastructure.factory import build_service
 from dndsheet.compendium.infrastructure.homebrew_library import HomebrewLibrary, HomebrewRecords
 from dndsheet.compendium.infrastructure.homebrew_signing import HomebrewSigner
@@ -142,7 +143,7 @@ def create_app() -> FastAPI:
     # `/summary` чесно про це скаже.
     compendium = build_service()
     app.state.compendium = compendium
-    rules = CompendiumRulesSource(compendium)
+    rules = CompendiumRulesSource(compendium, effects=BookEffectsOverlay())
     app.state.rules = rules
     # Персонажі, чернетки, користувачі, OAuth: SQLite `var/dndsheet.sqlite3` або
     # PostgreSQL, якщо задано `DNDSHEET_DATABASE_URL` (api/storage.py, docs/database.md).

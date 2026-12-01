@@ -1,0 +1,262 @@
+"""Ефекти записів на листі: які діють зараз, від кого, і які числа з них виходять (docs/effects.md, фаза 1).
+
+Джерела:
+
+- предмети в інвентарі — книжкові за `entry_id` (шар `content/effects`, через `rules.record_effects`), за станом
+  «при собі / споряджено / налаштовано»;
+- риси й передісторія з книг — так само з шару;
+- копії homebrew у персонажі — `features[].effects` виду й підраси (рівень персонажа) та підкласу (рівень класу).
+
+Правила складання (contract/compendium-format.json → effects.rules): той самий запис двічі — ефект з тим самим id
+діє раз; бонуси з різних джерел додаються; `set` — найбільше; бонус до характеристики не виводить її за `cap`
+(типово 20, або стелю з `max`). Правила dnd, закодовані за назвами (Alert, Tough…), на ці записи не спрацьовують:
+шар не має рядків для закодованих записів (тест).
+
+Що ще лише текст на листі (наступні PR): база КЗ, швидкості крім ходьби, чуття, захисти, володіння, закляття,
+дії, заряди, вибір гравця (`choose`).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from dndsheet.characters.domain.proficiencies import GrantSource, SourceKind
+from dndsheet.compendium.domain.effects import Effects, Grant
+from dndsheet.shared.kernel import SKILL_ABILITY, Ability, Skill, proficiency_bonus
+
+#: Типова умова предмета без власної: споряджено (книжкові рядки предметів завжди називають active).
+DEFAULT_ITEM_CONDITION = "equipped"
+REASONS = {
+    "equipped": "діє, коли спорядите",
+    "attuned": "діє, коли налаштуєте",
+    "level": "діє з вищого рівня",
+    "choose": "оберіть, до чого",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class ActiveGrant:
+    """Ефект і його джерело: хто дав, підпис, рівень для зростання, чи діє (і чому ні)."""
+
+    grant: Grant
+    source: GrantSource
+    #: Назва джерела для підпису («Cloak of Protection», «Грибовик»).
+    label: str
+    homebrew: bool
+    level: int
+    active: bool = True
+    reason: str | None = None
+    coverage: str = "full"
+
+
+def _record_effects(character: Any, entry_id: str | None) -> Any:  # noqa: ANN401 — BookEffects | None
+    lookup = getattr(character.rules, "record_effects", None)
+    return lookup(entry_id) if lookup is not None and entry_id else None
+
+
+def _item_state(item: Any, condition: str) -> str | None:  # noqa: ANN401
+    """Чому ефект предмета зараз не діє (None — діє)."""
+    if condition == "attuned" and not item.attuned:
+        return "attuned"
+    if condition in ("equipped", "attuned") and not item.equipped and not item.attuned:
+        return "equipped"
+    return None
+
+
+def collect(character: Any) -> tuple[ActiveGrant, ...]:  # noqa: ANN401 — Character, без циклу імпортів
+    """Усі ефекти персонажа з джерелами, діючі й ні (лист показує недіючі сірими з причиною)."""
+    total_level = max(1, character.total_level)
+    found: list[ActiveGrant] = []
+    seen: set[tuple[str, str]] = set()
+
+    def add(effects: Effects, source: GrantSource, label: str, *, homebrew: bool, level: int, state=None) -> None:  # noqa: ANN001
+        for grant in effects.grants:
+            if (source.key, grant.id) in seen:
+                continue  # той самий запис двічі — ефект діє раз
+            reason = state(grant) if state is not None else None
+            if reason is None and not grant.at_level(level):
+                reason = "level"
+            if reason is None and "choose" in grant.params:
+                reason = "choose"
+            if reason is None:
+                seen.add((source.key, grant.id))
+            found.append(
+                ActiveGrant(
+                    grant=grant,
+                    source=source,
+                    label=label,
+                    homebrew=homebrew,
+                    level=level,
+                    active=reason is None,
+                    reason=REASONS.get(reason) if reason else None,
+                    coverage=effects.coverage,
+                )
+            )
+
+    for item in character.inventory.items:
+        if item.quantity <= 0 or item.homebrew:
+            continue
+        book = _record_effects(character, item.entry_id)
+        if book is None:
+            continue
+        effects = book.effects
+        add(
+            effects,
+            GrantSource.of(SourceKind.ITEM, book.id),
+            item.name_en,
+            homebrew=False,
+            level=total_level,
+            state=lambda grant, item=item, effects=effects: _item_state(
+                item, effects.condition(grant, DEFAULT_ITEM_CONDITION)
+            ),
+        )
+    for feat in character.feats:
+        book = _record_effects(character, feat if "/" in feat else f"feat/{feat}")
+        if book is not None:
+            add(
+                book.effects, GrantSource.of(SourceKind.FEAT, book.id), _title(feat), homebrew=False, level=total_level
+            )
+    if character.background_key:
+        book = _record_effects(character, f"background/{character.background_key}")
+        if book is not None:
+            add(
+                book.effects,
+                GrantSource.of(SourceKind.BACKGROUND, book.id),
+                _title(character.background_key),
+                homebrew=False,
+                level=total_level,
+            )
+    for snapshot, kind, level in _homebrew_sources(character, total_level):
+        for feature in (snapshot.data.get("homebrew") or {}).get("features") or ():
+            raw = feature.get("effects") if isinstance(feature, Mapping) else None
+            if not isinstance(raw, Mapping):
+                continue
+            try:
+                effects = Effects.from_json(raw)
+            except ValueError:
+                continue  # копію перевірено під час вибору; сюди хибне не доходить
+            feature_level = feature.get("level") if isinstance(feature.get("level"), int) else 1
+            label = snapshot.name_uk or snapshot.name_en
+            if level < feature_level:
+                add(
+                    effects,
+                    GrantSource.of(kind, snapshot.key),
+                    label,
+                    homebrew=True,
+                    level=level,
+                    state=lambda _g: "level",
+                )
+            else:
+                add(effects, GrantSource.of(kind, snapshot.key), label, homebrew=True, level=level)
+    return tuple(found)
+
+
+def _homebrew_sources(character: Any, total_level: int) -> Iterable[tuple[Any, SourceKind, int]]:  # noqa: ANN401
+    """Копії homebrew, що діють: вид і підраса — з рівнем персонажа, підклас — з рівнем свого класу."""
+    snapshots = {snapshot.key: snapshot for snapshot in getattr(character, "homebrew_rules", ())}
+    for key in (character.species_key, character.subspecies_key):
+        if key in snapshots:
+            yield snapshots[key], SourceKind.SPECIES, total_level
+    for entry in character.classes:
+        if entry.subclass_key in snapshots:
+            yield snapshots[entry.subclass_key], SourceKind.CLASS, max(1, entry.level)
+
+
+def _title(key: str) -> str:
+    return key.rsplit("/", 1)[-1].replace("-", " ").title()
+
+
+# ---------------------------------------------------------------------------
+# числа
+# ---------------------------------------------------------------------------
+
+
+def scaled(value: Any, character: Any, level: int) -> int:  # noqa: ANN401 — число або «proficiency_bonus»…
+    """Значення, що росте: число, бонус майстерності, рівень, модифікатор характеристики."""
+    if isinstance(value, bool):
+        return 0
+    if isinstance(value, int):
+        return value
+    if value == "proficiency_bonus":
+        return proficiency_bonus(max(1, character.total_level))
+    if value == "level":
+        return level
+    if isinstance(value, str) and value.endswith("_mod"):
+        try:
+            ability = Ability(value.removesuffix("_mod"))
+        except ValueError:
+            return 0
+        return (character.ability_total(ability) - 10) // 2
+    return 0
+
+
+def numbers(character: Any, grants: Iterable[ActiveGrant]) -> list[tuple[str, int, str | None, ActiveGrant]]:  # noqa: ANN401, C901
+    """(вид модифікатора, значення, ключ, ефект) для обчислювача — лише безумовні числа з діючих ефектів.
+
+    Види — значення `ModifierKind` (рядки, щоб не тягти сюди резолвер): ability, ability_set, armor_class, speed,
+    saving_throw, skill, initiative, passive, max_hit_points.
+    """
+    out: list[tuple[str, int, str | None, ActiveGrant]] = []
+    active = [item for item in grants if item.active]
+    ceilings: dict[str, int] = {}
+    for item in active:
+        grant = item.grant
+        if grant.kind == "ability" and grant.get("mode") == "max" and grant.get("ability"):
+            ability = str(grant.get("ability"))
+            ceilings[ability] = max(ceilings.get(ability, 20), int(grant.get("value") or 20))
+    added: dict[str, int] = {}
+    armor = character.inventory.worn_armor
+    shield = character.inventory.worn_shield
+    for item in active:
+        grant = item.grant
+        kind = grant.kind
+        if kind == "ability" and grant.get("ability"):
+            ability = str(grant.get("ability"))
+            mode, value = grant.get("mode"), int(grant.get("value") or 0)
+            if mode == "bonus":
+                cap = int(grant.get("cap") or ceilings.get(ability, 20))
+                current = character.ability_total(Ability(ability)) + added.get(ability, 0)
+                room = max(0, min(value, cap - current)) if value > 0 else value
+                if room:
+                    added[ability] = added.get(ability, 0) + room
+                    out.append(("ability", room, ability, item))
+            elif mode == "set":
+                out.append(("ability_set", value, ability, item))
+        elif kind == "armor_class" and grant.get("mode") == "bonus":
+            when = set(grant.get("when") or ())
+            if ("unarmored" in when and armor is not None) or ("no_shield" in when and shield is not None):
+                continue
+            out.append(("armor_class", int(grant.get("value") or 0), None, item))
+        elif kind == "speed" and grant.get("movement") == "walk" and grant.get("mode") == "bonus":
+            out.append(("speed", int(grant.get("value") or 0), None, item))
+        elif kind == "bonus":
+            value = scaled(grant.get("value"), character, item.level)
+            out.extend(_bonus(str(grant.get("target") or ""), value, character, item))
+    return [entry for entry in out if entry[1]]
+
+
+def _bonus(
+    target: str, value: int, character: Any, item: ActiveGrant
+) -> list[tuple[str, int, str | None, ActiveGrant]]:  # noqa: ANN401
+    head, _, key = target.partition(":")
+    if head == "saving_throws":
+        return [("saving_throw", value, key or None, item)]
+    if head == "ability_checks":
+        skills = [skill for skill in Skill if not key or SKILL_ABILITY[skill].value == key]
+        rows = [("skill", value, skill.value, item) for skill in skills]
+        if not key or key == Ability.DEX.value:
+            rows.append(("initiative", value, None, item))  # ініціатива — перевірка Спритності
+        return rows
+    if head == "skill":
+        return [("skill", value, key, item)]
+    if head == "initiative":
+        return [("initiative", value, None, item)]
+    if head == "passive":
+        return [("passive", value, key, item)]
+    if head == "hp_max":
+        return [("max_hit_points", value, None, item)]
+    if head == "hp_per_level":
+        return [("max_hit_points", value * max(1, character.total_level), None, item)]
+    return []  # spell_dc, attack, damage — з закляттями й атаками (фаза 2)

@@ -87,6 +87,8 @@ COPY content/glossary.uk.yml /app/content/glossary.uk.yml
 COPY content/compendium/ /app/content/compendium/
 COPY content/bestiary/ /app/content/bestiary/
 COPY content/index/ /app/content/index/
+# Effects of book records (docs/effects.md): without them magic items add nothing to the sheet.
+COPY content/effects/ /app/content/effects/
 # Translations (Ukrainian names and texts). Without them the service works but shows
 # the book's original — i.e. silently in English, which nobody would notice.
 COPY content/translations/ /app/content/translations/
