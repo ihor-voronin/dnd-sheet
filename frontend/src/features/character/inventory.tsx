@@ -19,6 +19,7 @@ import type { CompendiumEntry, ItemBody, ItemSearchResult } from "../../api";
 import { ITEM_KIND_LABELS, SOURCE_SHORT } from "../../labels";
 import type { SheetItem } from "../wizard/types";
 
+import { ChargesCounter } from "./charges";
 import { NumberField } from "./editing";
 import { HomebrewCredit, HomebrewTag } from "./homebrew";
 import { RuleText } from "./panels";
@@ -1054,6 +1055,13 @@ export function InventoryPanel({
                     </button>
                     <span className="item-meta">{meta.join(" · ")}</span>
                     <HomebrewTag value={item.homebrew} />
+                    {item.charges ? (
+                      <ChargesCounter
+                        charges={item.charges}
+                        disabled={disabled}
+                        onChange={(used) => void onUpdate(index, { charges_used: used })}
+                      />
+                    ) : null}
                   </span>
                   <span className="inv-row__actions">
                     {showAttune ? (

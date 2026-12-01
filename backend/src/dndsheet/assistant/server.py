@@ -275,7 +275,8 @@ def build_server(
                     '"equipped"?, "notes"?, "pact_weapon"?/"hex_weapon"? (bool, a warlock bonded weapon)}. '
                     'name_en may be the item\'s own name ("Pact sword") while entry_id points at the book weapon. '
                     "update: the fields to change (quantity, equipped, attuned, notes, name_en, weight_lb, "
-                    "pact_weapon, hex_weapon, kensei_weapon)"
+                    "pact_weapon, hex_weapon, kensei_weapon, magic_bonus 0-3 for magic armor/shields/weapons, "
+                    "charges_used: how many of the item's charges are spent, 0 = full)"
                 )
             ),
         ] = None,

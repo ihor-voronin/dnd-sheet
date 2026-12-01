@@ -158,6 +158,9 @@ function describeRest(report: RestReport): string {
   if (report.features_reset.length) {
     parts.push(`відновлено: ${report.features_reset.join(", ")}`);
   }
+  if (report.items_recharged?.length) {
+    parts.push(`заряди: ${report.items_recharged.join(", ")}`);
+  }
   if (!parts.length) parts.push("стан уже був повний");
   return `${report.kind === "long" ? "Тривалий" : "Короткий"} відпочинок · ${parts.join(" · ")}`;
 }

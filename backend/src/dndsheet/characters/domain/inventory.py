@@ -72,6 +72,8 @@ class InventoryItem:
     homebrew_credit: HomebrewCredit | None = None
     #: Магічний бонус (+1…+3): броня й щит — до КЗ, зброя й боєприпаси — до атаки й урону (DMG, p. 150–152).
     magic_bonus: int = 0
+    #: Скільки зарядів витрачено (0 — повний). Максимум і відновлення — з ефектів предмета (`charges`).
+    charges_used: int = 0
 
     @property
     def effective_magic_bonus(self) -> int:
@@ -110,6 +112,8 @@ class InventoryItem:
             or not 0 <= self.magic_bonus <= 3
         ):
             raise ValidationError(f"{self.name_en}: магічний бонус — ціле 0–3")
+        if isinstance(self.charges_used, bool) or not isinstance(self.charges_used, int) or self.charges_used < 0:
+            raise ValidationError(f"{self.name_en}: витрачені заряди — ціле ≥ 0")
         check_homebrew_key(self.name_en, self.homebrew, self.homebrew_credit)
 
     @property

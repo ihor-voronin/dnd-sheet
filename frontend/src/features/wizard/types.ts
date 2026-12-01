@@ -434,6 +434,19 @@ export interface RestReport {
   features_reset: string[];
   exhaustion_before: number;
   exhaustion_after: number;
+  /** Заряди предметів, що відновилися: «Wand of Magic Missiles: +5 (1d6+1: 5)». */
+  items_recharged?: string[];
+}
+
+/** Заряди предмета з його ефектів. */
+export interface ItemCharges {
+  max: number;
+  used: number;
+  left: number;
+  /** «+1d6+1 на світанку (на тривалому відпочинку)». */
+  recharge: string;
+  /** Що стається з останнім зарядом — лише підказка. */
+  on_empty?: string | null;
 }
 
 export interface SheetItem {
@@ -456,6 +469,7 @@ export interface SheetItem {
   kensei_weapon?: boolean;
   /** Магічний бонус +1…+3 (поле або «+N» у назві). */
   magic_bonus?: number;
+  charges?: ItemCharges | null;
   /** Предмет з homebrew.voronin.app: `hb:<id>@<n>`. */
   homebrew?: string | null;
   homebrew_credit?: HomebrewCreditInfo | null;

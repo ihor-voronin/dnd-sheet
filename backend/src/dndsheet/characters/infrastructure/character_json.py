@@ -130,6 +130,7 @@ def inventory_to_record(inventory: Inventory) -> dict[str, Any]:
                 "hex_weapon": item.hex_weapon,
                 "kensei_weapon": item.kensei_weapon,
                 **({"magic_bonus": item.magic_bonus} if item.magic_bonus else {}),
+                **({"charges_used": item.charges_used} if item.charges_used else {}),
                 # Лише в предметів з homebrew.voronin.app: старі записи не змінюються.
                 **({"homebrew": item.homebrew} if item.homebrew else {}),
                 **_credit_record(item.homebrew_credit),
@@ -163,6 +164,7 @@ def inventory_from_record(record: Mapping[str, Any] | None) -> Inventory:
                     homebrew=raw.get("homebrew") or None,
                     homebrew_credit=_credit(raw),
                     magic_bonus=int(raw.get("magic_bonus") or 0),
+                    charges_used=int(raw.get("charges_used") or 0),
                 )
             )
         except (KeyError, ValueError, TypeError) as exc:

@@ -31,6 +31,38 @@ from dndsheet.visuals.application import avatars
 _RESOURCE_UK = {"Superiority Dice": "Кістки переваги", "Luck Points": "Очки удачі"}
 
 
+RECHARGE_WHEN = {
+    "short": "на короткому відпочинку",
+    "long": "на тривалому відпочинку",
+    "dawn": "на світанку (на тривалому відпочинку)",
+    "dusk": "у сутінки (на тривалому відпочинку)",
+}
+
+
+def _charges(character: Character, item: Any) -> dict[str, Any] | None:  # noqa: ANN401 — InventoryItem
+    charges = character.item_charges(item)
+    if not charges:
+        return None
+    maximum = int(charges.get("max") or 0)
+    used = min(item.charges_used, maximum)
+    recharge = charges.get("recharge") or {}
+    on, amount = recharge.get("on"), recharge.get("amount")
+    if on == "never":
+        text = "не відновлюються"
+    elif on == "special":
+        text = "відновлюються за умовою з тексту — змініть вручну"
+    else:
+        how = "усі" if amount == "all" else f"+{amount}"
+        text = f"{how} {RECHARGE_WHEN.get(str(on), '')}".strip()
+    return {
+        "max": maximum,
+        "used": used,
+        "left": maximum - used,
+        "recharge": text,
+        "on_empty": charges.get("on_empty"),
+    }
+
+
 def _effect_notes(computed: ComputedSheet, place: str) -> list[str]:
     """Примітки й перевага з ефектів на своєму місці листа: «Перевага: Скритність — від предмета «Плащ ельфів»»."""
     from dndsheet.characters.api.effects_text import note_line  # noqa: PLC0415
@@ -206,6 +238,8 @@ def computed_sheet(
                     "hex_weapon": item.hex_weapon,
                     "kensei_weapon": item.kensei_weapon,
                     "magic_bonus": item.effective_magic_bonus,
+                    # Заряди з ефектів предмета: скільки є, як відновлюються, що коли скінчаться.
+                    "charges": _charges(character, item),
                     "entry_id": item.entry_id,
                     "armor_base": item.armor_base,
                     "dex_cap": item.dex_cap,

@@ -530,6 +530,8 @@ class SheetService:
             fields["entry_id"] = _optional_str(payload.get("entry_id"))
         if "magic_bonus" in payload:
             fields["magic_bonus"] = _int(payload.get("magic_bonus") or 0, "магічний бонус")
+        if "charges_used" in payload:
+            fields["charges_used"] = _int(payload.get("charges_used") or 0, "витрачені заряди")
         if "armor_base" in payload:
             fields["armor_base"] = _optional_int(payload.get("armor_base"), "базовий КЗ")
         if "dex_cap" in payload:

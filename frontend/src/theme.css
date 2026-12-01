@@ -2275,3 +2275,11 @@ textarea:focus-visible {
 .effects-list__off {
   color: var(--ink-muted);
 }
+
+/* Заряди предмета в рядку інвентарю: − заряди 5/7 + */
+.item-charges {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: var(--t-xs);
+}

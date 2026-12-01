@@ -167,6 +167,13 @@ def summary(sheet: dict[str, Any]) -> dict[str, Any]:
                 # Звʼязки зброї й нотатка гравця — інакше їх не видно і не перевірити.
                 **{flag: True for flag in ("pact_weapon", "hex_weapon", "kensei_weapon") if item.get(flag)},
                 **({"notes": compact(item["notes"])} if item.get("notes") else {}),
+                **({"magic_bonus": item["magic_bonus"]} if item.get("magic_bonus") else {}),
+                # Заряди: «5/7, +1d6+1 на світанку»; змінити — manage_inventory, поле charges_used.
+                **(
+                    {"charges": f"{item['charges']['left']}/{item['charges']['max']}, {item['charges']['recharge']}"}
+                    if item.get("charges")
+                    else {}
+                ),
             }
             for index, item in enumerate(inventory.get("items") or [])
         ],
