@@ -58,7 +58,9 @@ from dndsheet.characters.api.uk_text import with_english
 from dndsheet.characters.api.wizard_options import build_options
 from dndsheet.characters.application.golden import GoldenCase, build_golden_cases
 from dndsheet.characters.application.homebrew import CATEGORY_UK as HOMEBREW_CATEGORY_UK
+from dndsheet.characters.application.homebrew import copies as homebrew_copies
 from dndsheet.characters.application.homebrew import homebrew_id
+from dndsheet.characters.application.homebrew import newer as homebrew_newer
 from dndsheet.characters.application.level_up import LevelUpService
 from dndsheet.characters.application.sheet import SheetService
 from dndsheet.characters.application.wizard import WizardService
@@ -928,6 +930,24 @@ def homebrew_library(character_id: str, request: Request) -> dict:
             for entry in entries
         ],
     }
+
+
+@router.get("/{character_id}/homebrew/updates")
+def homebrew_updates(character_id: str, request: Request) -> dict:
+    """Копії homebrew у персонажі, для яких у бібліотеці гравця вже є новіша версія (лише підказка)."""
+    character = _sheet_service(request).load(character_id)
+    copied = homebrew_copies(character)
+    library = getattr(request.app.state, "homebrew", None)
+    if library is None or not copied:
+        return {"status": "off" if library is None else "ok", "updates": []}
+    subject = getattr(require_user(request), "subject", None)
+    if not subject:
+        return {"status": "no_id", "updates": []}
+    try:
+        latest = library.latest(subject, [row["id"] for row in copied])
+    except HomebrewUnavailable:
+        return {"status": "unavailable", "updates": []}
+    return {"status": "ok", "updates": homebrew_newer(copied, latest)}
 
 
 @router.post("/{character_id}/homebrew")
