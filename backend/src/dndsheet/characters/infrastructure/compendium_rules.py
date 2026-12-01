@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from dndsheet.compendium.application.service import CompendiumService
+from dndsheet.compendium.infrastructure.effects_overlay import BookEffects, BookEffectsOverlay
 from dndsheet.shared.errors import NotFoundError
 from dndsheet.shared.kernel import Ability
 from dndsheet.shared.rules import (
@@ -31,7 +32,13 @@ class CompendiumRulesSource:
     """Правила з `CompendiumService` (з кешем на час життя застосунку)."""
 
     service: CompendiumService
+    #: Ефекти книжкових записів (content/effects, docs/effects.md); None — лист без них.
+    effects: BookEffectsOverlay | None = None
     _cache: dict[tuple[str, str], Any] = field(default_factory=dict, init=False, repr=False)
+
+    def record_effects(self, entry_id: str) -> BookEffects | None:
+        """Що дає книжковий запис (предмет, риса, передісторія) — рядок шару ефектів або None."""
+        return self.effects.lookup(entry_id) if self.effects is not None else None
 
     def class_mechanics(self, key: str) -> ClassMechanics | None:
         return self._lookup("class", key, self.service.class_mechanics)

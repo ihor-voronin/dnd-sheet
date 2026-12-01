@@ -31,6 +31,13 @@ from dndsheet.visuals.application import avatars
 _RESOURCE_UK = {"Superiority Dice": "Кістки переваги", "Luck Points": "Очки удачі"}
 
 
+def _effect_rows(character: Character, computed: ComputedSheet) -> list[dict[str, Any]]:
+    from dndsheet.characters.api.effects_text import effect_rows  # noqa: PLC0415 — effects_text бере звідси подяку
+
+    credits = {snapshot.key: snapshot.credit for snapshot in getattr(character, "homebrew_rules", ())}
+    return effect_rows(computed.effects, credits)
+
+
 def computed_sheet(
     character: Character,
     computed: ComputedSheet,
@@ -89,6 +96,8 @@ def computed_sheet(
         "resistances": list(computed.resistances),
         "resistance_notes": list(computed.resistance_notes),
         "roll_notes": list(computed.roll_notes),
+        # Ефекти записів (предмети й риси з книг, копії homebrew): що дають, від кого, чи діють (docs/effects.md).
+        "effects": _effect_rows(character, computed),
         "attunement_limit": character.attunement_limit,
         "hit_points": {
             "maximum": computed.hit_points.maximum,

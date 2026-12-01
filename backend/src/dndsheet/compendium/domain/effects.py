@@ -2,13 +2,111 @@
 
 Форма блоку — contract/effects.schema.json (scripts/effects_schema.py), правила — contract/compendium-format.json
 → `effects`. Тут — те, що потребує всього запису: унікальні id ефектів, поля лише для предметів, рівні вмінь.
-Читача, що застосовує ефекти до листа, ще немає (фаза 1); цей модуль — спільна перевірка для контракту й читача.
+Тут же — читач: `Effects.from_json` робить із блоку незмінні значення, з яких лист бере числа (docs/effects.md).
+Повну форму блоку перевіряє схема в CI (книжкові ефекти) і `rule_problems` під час копіювання (homebrew);
+читач лише відкидає те, з чим лист не впорається.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import Any
+
+#: Види ефектів (contract/effects.schema.json → grant.type).
+KINDS = frozenset(
+    {
+        "ability",
+        "armor_class",
+        "speed",
+        "sense",
+        "proficiency",
+        "defense",
+        "bonus",
+        "advantage",
+        "spell",
+        "spell_list",
+        "action",
+        "feature",
+        "note",
+    }
+)
+ACTIVE = ("carried", "equipped", "attuned")
+
+
+@dataclass(frozen=True, slots=True)
+class Grant:
+    """Один ефект: вид, з якого й до якого рівня діє, коли (для предмета) і власні параметри."""
+
+    id: str
+    kind: str
+    level: int | None = None
+    level_max: int | None = None
+    active: str | None = None
+    params: Mapping[str, Any] = field(default_factory=dict)
+
+    def at_level(self, level: int) -> bool:
+        return (self.level is None or level >= self.level) and (self.level_max is None or level <= self.level_max)
+
+    def get(self, key: str, default: Any = None) -> Any:  # noqa: ANN401 — параметри ефекту
+        return self.params.get(key, default)
+
+
+@dataclass(frozen=True, slots=True)
+class Effects:
+    """Блок `effects` запису: умова предмета, заряди, ефекти, повнота."""
+
+    grants: tuple[Grant, ...] = ()
+    active: str | None = None
+    charges: Mapping[str, Any] | None = None
+    coverage: str = "full"
+
+    @classmethod
+    def from_json(cls, block: Any) -> Effects:  # noqa: ANN401 — довільний JSON
+        """Блок → значення; `ValueError`, якщо він не за контрактом настільки, що лист його не прочитає."""
+        if not isinstance(block, Mapping) or block.get("format") != 1:
+            raise ValueError("effects: обʼєкт format 1")
+        raw = block.get("grants")
+        if not isinstance(raw, list):
+            raise ValueError("effects.grants: список")
+        grants: list[Grant] = []
+        for index, item in enumerate(raw):
+            if not isinstance(item, Mapping) or item.get("type") not in KINDS:
+                raise ValueError(
+                    f"effects.grants[{index}]: невідомий вид {item.get('type') if isinstance(item, Mapping) else item!r}"
+                )
+            grant_id = item.get("id")
+            if not isinstance(grant_id, str) or not grant_id:
+                raise ValueError(f"effects.grants[{index}]: без id")
+            level, level_max = item.get("level"), item.get("level_max")
+            for value in (level, level_max):
+                if value is not None and (
+                    isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 20
+                ):
+                    raise ValueError(f"effects.grants[{index}]: рівень 1–20")
+            active = item.get("active")
+            if active is not None and active not in ACTIVE:
+                raise ValueError(f"effects.grants[{index}].active: {ACTIVE}")
+            params = {
+                key: value for key, value in item.items() if key not in ("id", "type", "level", "level_max", "active")
+            }
+            grants.append(Grant(grant_id, str(item["type"]), level, level_max, active, MappingProxyType(params)))
+        active = block.get("active")
+        if active is not None and active not in ACTIVE:
+            raise ValueError(f"effects.active: {ACTIVE}")
+        charges = block.get("charges")
+        return cls(
+            grants=tuple(grants),
+            active=active,
+            charges=MappingProxyType(dict(charges)) if isinstance(charges, Mapping) else None,
+            coverage="partial" if block.get("coverage") == "partial" else "full",
+        )
+
+    def condition(self, grant: Grant, default: str) -> str:
+        """Коли діє ефект предмета: його власна умова, інакше умова блоку, інакше типова."""
+        return grant.active or self.active or default
+
 
 #: Де може бути `data.effects` (вміння формату 2 мають свої `features[].effects`).
 RECORD_CATEGORIES = frozenset({"item", "feat", "optionalfeature", "background"})

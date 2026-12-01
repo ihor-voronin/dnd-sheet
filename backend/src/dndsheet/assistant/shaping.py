@@ -71,6 +71,17 @@ def summary(sheet: dict[str, Any]) -> dict[str, Any]:
         "initiative": sheet.get("initiative"),
         "speed": sheet.get("speed"),
         "passive_perception": sheet.get("passive_perception"),
+        # Що дають предмети й риси (уже враховано в числах вище): «КЗ +1 — від предмета «Cloak of Protection»».
+        "effects": [
+            {
+                "effect": item.get("text"),
+                "from": (item.get("source") or {}).get("line"),
+                **({"inactive": item.get("reason") or True} if not item.get("active") else {}),
+                **({"homebrew": True} if item.get("homebrew") else {}),
+                **({"credit": item["credit"]["line"]} if item.get("credit") else {}),
+            }
+            for item in sheet.get("effects") or []
+        ],
         "hit_points": {key: hp.get(key) for key in ("current", "maximum", "temporary")},
         "hit_dice": resources.get("hit_dice"),
         "spell_slots": resources.get("slots"),

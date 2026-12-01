@@ -145,6 +145,8 @@ class ComputedSheet:
     roll_notes: tuple[str, ...] = ()
     #: Примітки до заклять за назвою (нижній регістр): виклики Містичного розряду.
     spell_notes: dict[str, str] = field(default_factory=dict)
+    #: Ефекти записів з джерелами, діючі й ні (`effect_modifiers.ActiveGrant`).
+    effects: tuple = ()
 
     # --- зручні похідні для рендерів --------------------------------------
 
@@ -196,7 +198,7 @@ class DerivedStatsCalculator:
         saving_throws = {
             ability: modifiers_map[ability]
             + (proficiency if saving_proficiency[ability] else 0)
-            + modifiers.total(ModifierKind.SAVING_THROW)
+            + sum(item.value for item in modifiers.of(ModifierKind.SAVING_THROW) if item.key in (None, ability.value))
             for ability in Ability
         }
         for ability in Ability:
@@ -261,7 +263,7 @@ class DerivedStatsCalculator:
         passive_investigation = (
             PASSIVE_BASE + skills[Skill.INVESTIGATION] + modifiers.total(ModifierKind.PASSIVE, "investigation")
         )
-        passive_insight = PASSIVE_BASE + skills[Skill.INSIGHT]
+        passive_insight = PASSIVE_BASE + skills[Skill.INSIGHT] + modifiers.total(ModifierKind.PASSIVE, "insight")
         if "passive_perception" in overrides:
             passive = overrides["passive_perception"]
             applied.add("passive_perception")
@@ -316,6 +318,7 @@ class DerivedStatsCalculator:
             overridden=frozenset(applied),
             warnings=tuple(warnings),
             armor_untrained=armor_untrained,
+            effects=modifiers.granted,
         )
 
     # --- частини ------------------------------------------------------------
@@ -327,6 +330,11 @@ class DerivedStatsCalculator:
             base = character.ability(ability).value
             bonus = modifiers.ability_bonus(ability.value)
             total = min(30, base + bonus)  # межа 5e: 30 — максимум (PHB, p. 173)
+            # «Сила стає 19» (рукавиці огра): діє, лише якщо так більше (PHB, Combining Game Effects).
+            floor = max((item.value for item in modifiers.of(ModifierKind.ABILITY_SET, ability.value)), default=0)
+            if floor > total:
+                total = min(30, floor)
+                bonus = total - base
             views[ability] = AbilityView(base=base, bonus=bonus, total=total, modifier=(total - 10) // 2)
         return views
 
@@ -400,9 +408,17 @@ class DerivedStatsCalculator:
             parts.extend(part for part in best if part.value or part.label != "dexterity")
         if character.inventory.worn_shield is not None:
             parts.append(ArmorClassPart(label="shield", value=SHIELD_AC_BONUS))
-        bonus = collected.total(ModifierKind.ARMOR_CLASS)
-        if bonus:
-            parts.append(ArmorClassPart(label="bonus", value=bonus))
+        # Бонуси правил — одним «бонусом»; від предметів і рис (ефекти) — кожен зі своїм джерелом.
+        rules_bonus = sum(
+            item.value
+            for item in collected.of(ModifierKind.ARMOR_CLASS)
+            if not (item.note_en or "").startswith("from:")
+        )
+        if rules_bonus:
+            parts.append(ArmorClassPart(label="bonus", value=rules_bonus))
+        for item in collected.of(ModifierKind.ARMOR_CLASS):
+            if (item.note_en or "").startswith("from:"):
+                parts.append(ArmorClassPart(label=item.note_en or "bonus", value=item.value))
         return sum(part.value for part in parts), tuple(parts)
 
     @staticmethod

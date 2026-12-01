@@ -522,6 +522,10 @@ def _senses(sheet: Mapping[str, Any]) -> list[tuple[str, str]]:
         text = note.get("text") if isinstance(note, Mapping) else str(note)
         if text:
             rows.append(("Примітка", text))
+    # Що дають предмети й риси — з джерелом (docs/effects.md); недіюче не друкуємо.
+    for effect in sheet.get("effects", []):
+        if effect.get("active"):
+            rows.append((effect["source"]["line"].capitalize(), effect["text"]))
     return rows
 
 
