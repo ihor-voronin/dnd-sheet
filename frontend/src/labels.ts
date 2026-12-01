@@ -220,17 +220,17 @@ export const TOOL_LABELS: Record<string, string> = {
 
 export const DAMAGE_TYPE_LABELS: Record<string, string> = {
   acid: "кислота",
-  bludgeoning: "дробляча",
+  bludgeoning: "дробильна",
   cold: "холод",
   fire: "вогонь",
   force: "сила",
   lightning: "блискавка",
   necrotic: "некротична",
-  piercing: "колюча",
+  piercing: "колота",
   poison: "отрута",
   psychic: "психічна",
   radiant: "промениста",
-  slashing: "рубляча",
+  slashing: "рубана",
   thunder: "грім",
 };
 

@@ -252,7 +252,7 @@ function buildRows(sheet: SheetViewPayload): ActionRow[] {
       typeLabel: "Удар",
       range: "5 фт",
       hit: modifierLabel(strength + sheet.proficiency_bonus),
-      damage: strength === 0 ? "1 дробляча" : `1 ${strength > 0 ? "+" : "−"} ${Math.abs(strength)} дробляча`,
+      damage: strength === 0 ? "1 дробильний" : `1 ${strength > 0 ? "+" : "−"} ${Math.abs(strength)} дробильний`,
       notes: "захват або штовханина: рятунок СИЛ/СПР",
       actionType: "action",
       attack: true,
