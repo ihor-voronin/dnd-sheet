@@ -63,6 +63,24 @@ SOURCE = {
 }
 DEFENSE = {"resistance": "Опір", "immunity": "Імунітет", "vulnerability": "Вразливість"}
 SCALING = {"proficiency_bonus": "бонус майстерності", "level": "рівень"}
+CONDITION = {  # як у content/glossary.uk.yml (стани PHB, Appendix A)
+    "blinded": "осліплений",
+    "charmed": "зачарований",
+    "deafened": "оглухлий",
+    "exhaustion": "виснаження",
+    "frightened": "переляканий",
+    "grappled": "схоплений",
+    "incapacitated": "недієздатний",
+    "invisible": "невидимий",
+    "paralyzed": "паралізований",
+    "petrified": "скамʼянілий",
+    "poisoned": "отруєний",
+    "prone": "збитий з ніг",
+    "restrained": "стриманий",
+    "stunned": "приголомшений",
+    "unconscious": "непритомний",
+}
+MOVEMENT_NOUN = {"fly": "Політ", "swim": "Плавання", "climb": "Лазіння", "burrow": "Копання"}
 
 
 def _signed(value: Any) -> str:  # noqa: ANN401
@@ -127,7 +145,12 @@ def describe(grant: Any) -> str:  # noqa: ANN401, C901, PLR0911 — Grant; пе�
         against = f" ({get('against')})" if get("against") else ""
         return f"{word}: {_target(on) if ':' in on or on in ('initiative', 'saving_throws') else on}{against}"
     if kind == "defense":
-        what = [*(get("damage") or ()), *(get("conditions") or ())]
+        from dndsheet.characters.api.print_view import DAMAGE_TYPES  # noqa: PLC0415 — без циклу імпортів
+
+        what = [
+            *(DAMAGE_TYPES.get(str(value), str(value)) for value in get("damage") or ()),
+            *(CONDITION.get(str(value), str(value)) for value in get("conditions") or ()),
+        ]
         return f"{DEFENSE.get(str(get('mode')), '')}: {', '.join(what) or 'на вибір'}"
     if kind == "proficiency":
         return f"Володіння: {', '.join(get('keys') or ()) or 'на вибір'}"
@@ -141,6 +164,11 @@ def describe(grant: Any) -> str:  # noqa: ANN401, C901, PLR0911 — Grant; пе�
     if kind == "spell_list":
         return "Розширює список заклять класу"
     return kind
+
+
+def note_line(item: ActiveGrant) -> str:
+    """Примітка ефекту на листі: що й від кого."""
+    return f"{describe(item.grant)} — {SOURCE.get(item.source.kind.value, 'від')} «{item.label}»"
 
 
 def effect_rows(effects: tuple[ActiveGrant, ...], credits: dict[str, Any] | None = None) -> list[dict[str, Any]]:

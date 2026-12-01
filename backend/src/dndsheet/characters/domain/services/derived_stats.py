@@ -21,6 +21,7 @@ from dndsheet.characters.domain import derived_choices
 from dndsheet.characters.domain.character import Character
 from dndsheet.characters.domain.inventory import CARRY_PER_STRENGTH
 from dndsheet.characters.domain.proficiencies import Proficiencies, ProficiencyKind
+from dndsheet.characters.domain.services import effect_modifiers
 from dndsheet.characters.domain.services.hit_points import (
     HitPointPart,
     HitPointsView,
@@ -147,6 +148,16 @@ class ComputedSheet:
     spell_notes: dict[str, str] = field(default_factory=dict)
     #: Ефекти записів з джерелами, діючі й ні (`effect_modifiers.ActiveGrant`).
     effects: tuple = ()
+    #: Відчуття вібрацій і істинний зір (ефекти предметів), фути.
+    tremorsense: int = 0
+    truesight: int = 0
+    #: Інші швидкості: політ, плавання, лазіння, копання (фути).
+    speeds: dict[str, int] = field(default_factory=dict)
+    immunities: tuple[str, ...] = ()
+    vulnerabilities: tuple[str, ...] = ()
+    condition_immunities: tuple[str, ...] = ()
+    #: Примітки й перевага з ефектів: (місце, ефект) — слова додає лист (`effects_text`).
+    effect_notes: tuple = ()
 
     # --- зручні похідні для рендерів --------------------------------------
 
@@ -171,6 +182,7 @@ class DerivedStatsCalculator:
         overrides = dict(character.state.overrides)
         applied: set[str] = set()
         modifiers = self._resolver.resolve(character)
+        extras = effect_modifiers.extras(modifiers.granted)
         abilities = self._abilities(character, modifiers)
         modifiers_map = {ability: view.modifier for ability, view in abilities.items()}
         total_level = max(1, character.total_level)
@@ -209,13 +221,15 @@ class DerivedStatsCalculator:
 
         skill_proficiency = {skill: proficiencies.has(ProficiencyKind.SKILL, skill.value) for skill in Skill}
         # Blessings of Knowledge — подвоєний бонус без окремого вибору експертизи.
-        expert = set(character.expertise) | derived_choices.auto_expertise(character)
+        expert = set(character.expertise) | derived_choices.auto_expertise(character) | extras.expertise
         skill_expertise = {skill: skill_proficiency[skill] and skill.value in expert for skill in Skill}
         skills = {
             skill: modifiers_map[SKILL_ABILITY[skill]]
             + (proficiency if skill_proficiency[skill] else 0)
             + (proficiency if skill_expertise[skill] else 0)
             + modifiers.total(ModifierKind.SKILL, skill.value)
+            # ½ бонусу майстерності (вниз) від ефекту — лише без володіння.
+            + (proficiency // 2 if skill.value in extras.half_skills and not skill_proficiency[skill] else 0)
             for skill in Skill
         }
         for skill in Skill:
@@ -224,7 +238,7 @@ class DerivedStatsCalculator:
                 skills[skill] = overrides[key]
                 applied.add(key)
 
-        armor_class, ac_parts = self._armor_class(character, modifiers_map, modifiers)
+        armor_class, ac_parts = self._armor_class(character, modifiers_map, modifiers, extras.armor_bases)
         if "armor_class" in overrides:
             armor_class = overrides["armor_class"]
             ac_parts = (ArmorClassPart(label="override", value=armor_class),)
@@ -250,6 +264,15 @@ class DerivedStatsCalculator:
         species = character.species
         speed = species.speed if species is not None else 30
         speed += modifiers.total(ModifierKind.SPEED)
+        # «Швидкість ходьби стає 30, якщо не більша» (чоботи) — найбільше, не сума.
+        speed = max(speed, extras.speeds_set.get("walk", 0))
+        speeds: dict[str, int] = {}
+        for movement in ("fly", "swim", "climb", "burrow"):
+            value = extras.speeds_set.get(movement, 0)
+            if movement in extras.speeds_equal_walk:
+                value = max(value, speed)
+            if value:
+                speeds[movement] = value + extras.speeds_bonus.get(movement, 0)
         if "speed" in overrides:
             speed = overrides["speed"]
             applied.add("speed")
@@ -291,13 +314,22 @@ class DerivedStatsCalculator:
             spellcasting=spellcasting,
             granted_spells=self._granted_spells(character),
             proficiencies=proficiencies,
-            darkvision=self._darkvision(character, species),
-            blindsight=10 if character.has_class_choice("blind fighting") else 0,
+            darkvision=_sense(self._darkvision(character, species), "darkvision", extras),
+            blindsight=_sense(10 if character.has_class_choice("blind fighting") else 0, "blindsight", extras),
+            tremorsense=_sense(0, "tremorsense", extras),
+            truesight=_sense(0, "truesight", extras),
+            speeds=speeds,
+            immunities=extras.immunities,
+            vulnerabilities=extras.vulnerabilities,
+            condition_immunities=extras.condition_immunities,
+            effect_notes=extras.notes,
             armor_class_notes=self._armor_class_notes(character, modifiers_map),
             resistance_notes=self._resistance_notes(character),
             roll_notes=self._roll_notes(character),
             spell_notes=self._spell_notes(character, modifiers_map),
-            resistances=species.resistances if species is not None else (),
+            resistances=tuple(
+                dict.fromkeys((*(species.resistances if species is not None else ()), *extras.resistances))
+            ),
             # Аспект звіра: Ведмідь — подвоєна вантажопідйомність (PHB, p. 50).
             carrying_capacity=strength
             * CARRY_PER_STRENGTH
@@ -343,6 +375,7 @@ class DerivedStatsCalculator:
         character: Character,
         modifiers: dict[Ability, int],
         collected: ModifierSet,
+        bases: tuple[effect_modifiers.ArmorBase, ...] = (),
     ) -> tuple[int, tuple[ArmorClassPart, ...]]:
         parts: list[ArmorClassPart] = []
         armor = character.inventory.worn_armor
@@ -406,6 +439,8 @@ class DerivedStatsCalculator:
                 )
             best = max(options, key=lambda option: sum(part.value for part in option))
             parts.extend(part for part in best if part.value or part.label != "dexterity")
+        # База з ефекту («КЗ 13 + Спр»): одна формула з усіх — найкраща (PHB, p. 14).
+        parts = _best_base(parts, bases, character, modifiers)
         if character.inventory.worn_shield is not None:
             parts.append(ArmorClassPart(label="shield", value=SHIELD_AC_BONUS))
         # Бонуси правил — одним «бонусом»; від предметів і рис (ефекти) — кожен зі своїм джерелом.
@@ -617,3 +652,37 @@ class DerivedStatsCalculator:
     @staticmethod
     def class_mechanics_of(character: Character, class_key: str) -> ClassMechanics:
         return character.class_definition(class_key)
+
+
+def _sense(base: int, sense: str, extras: effect_modifiers.Extras) -> int:
+    """Чуття з ефектами: «щонайменше N» — найбільше; «+N» — лише до чуття, яке вже є."""
+    value = max(base, extras.senses_set.get(sense, 0))
+    return value + extras.senses_bonus.get(sense, 0) if value else 0
+
+
+def _best_base(
+    parts: list[ArmorClassPart],
+    bases: tuple[effect_modifiers.ArmorBase, ...],
+    character: Character,
+    modifiers: dict[Ability, int],
+) -> list[ArmorClassPart]:
+    """Формула КЗ з ефекту замість броні чи «без броні», якщо дає більше (щит і бонуси — зверху)."""
+    best, best_total = parts, sum(part.value for part in parts)
+    for base in bases:
+        if "unarmored" in base.when and character.inventory.worn_armor is not None:
+            continue
+        if "no_shield" in base.when and character.inventory.worn_shield is not None:
+            continue
+        option = [ArmorClassPart(label=f"from:{base.label}", value=base.value)]
+        for name in base.add:
+            ability = Ability(name)
+            value = modifiers[ability]
+            if ability is Ability.DEX and base.max_dex is not None:
+                value = min(value, base.max_dex)
+            option.append(
+                ArmorClassPart(label="dexterity" if ability is Ability.DEX else f"ability:{name}", value=value)
+            )
+        total = sum(part.value for part in option)
+        if total > best_total:
+            best, best_total = option, total
+    return list(best)

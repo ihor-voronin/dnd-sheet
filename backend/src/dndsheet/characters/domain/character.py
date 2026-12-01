@@ -34,6 +34,7 @@ from dndsheet.characters.domain.proficiencies import (
     ProficiencyKind,
     SourceKind,
 )
+from dndsheet.characters.domain.services import effect_modifiers
 from dndsheet.characters.domain.spells import OTHER_CLASS, KnownSpell
 from dndsheet.characters.domain.state import SheetState
 from dndsheet.characters.domain.vitals import HitPointState
@@ -760,6 +761,8 @@ class Character:
         )
         # Риси (броня, обрані навички, інструменти, мови, зброя) і виклики.
         items.extend(derived_choices.feat_proficiencies(self))
+        # Предмети й риси з ефектами (docs/effects.md): «володіння важкою бронею — від риси …».
+        items.extend(effect_modifiers.proficiencies(self))
         collected = Proficiencies(items=tuple(items)).merge(self.chosen)
         return collected
 

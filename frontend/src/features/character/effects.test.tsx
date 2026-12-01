@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SheetEffect } from "../wizard/types";
 
-import { EffectsCard } from "./effects";
+import { EffectSenseRows, EffectsCard } from "./effects";
 
 const SOURCE = {
   kind: "item",
@@ -58,5 +58,37 @@ describe("effects card", () => {
     expect(off).toHaveClass("effects-list__off");
     expect(screen.getByText(/діє з вищого рівня/)).toBeInTheDocument();
     expect(screen.getByText("homebrew · в. 1")).toBeInTheDocument();
+  });
+});
+
+describe("effect sense rows", () => {
+  it("lists other senses, speeds, immunities and vulnerabilities", () => {
+    render(
+      <ul>
+        <EffectSenseRows
+          sheet={{
+            tremorsense: 30,
+            truesight: 10,
+            speeds: { fly: 40, swim: 20 },
+            immunities: ["poison"],
+            vulnerabilities: ["radiant"],
+            condition_immunities: ["frightened", "odd"],
+          }}
+        />
+      </ul>,
+    );
+    for (const text of ["Відчуття вібрацій", "Істинний зір", "Політ", "Плавання", "Імунітет", "Вразливість"]) {
+      expect(screen.getByText(text)).toBeInTheDocument();
+    }
+    expect(screen.getByText("переляканий, odd")).toBeInTheDocument();
+  });
+
+  it("shows nothing without them", () => {
+    const { container } = render(
+      <ul>
+        <EffectSenseRows sheet={{}} />
+      </ul>,
+    );
+    expect(container.querySelectorAll("li")).toHaveLength(0);
   });
 });
