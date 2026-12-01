@@ -46,6 +46,7 @@
           "long",
           "dawn",
           "dusk",
+          "special",
           "never"
          ]
         },
@@ -86,9 +87,12 @@
          "if": {
           "properties": {
            "on": {
-            "not": {
-             "const": "never"
-            }
+            "enum": [
+             "short",
+             "long",
+             "dawn",
+             "dusk"
+            ]
            }
           }
          },
@@ -324,6 +328,9 @@
     "level": {
      "$ref": "#/$defs/level"
     },
+    "level_max": {
+     "$ref": "#/$defs/level"
+    },
     "active": {
      "$ref": "#/$defs/active"
     },
@@ -351,7 +358,7 @@
      "maximum": 30
     }
    },
-   "anyOf": [
+   "oneOf": [
     {
      "required": [
       "ability"
@@ -361,6 +368,36 @@
      "required": [
       "choose"
      ]
+    }
+   ],
+   "allOf": [
+    {
+     "if": {
+      "required": [
+       "choose"
+      ]
+     },
+     "then": {
+      "properties": {
+       "choose": {
+        "properties": {
+         "from": {
+          "oneOf": [
+           {
+            "const": "any"
+           },
+           {
+            "type": "array",
+            "items": {
+             "$ref": "#/$defs/ability"
+            }
+           }
+          ]
+         }
+        }
+       }
+      }
+     }
     }
    ]
   },
@@ -381,6 +418,9 @@
      "const": "armor_class"
     },
     "level": {
+     "$ref": "#/$defs/level"
+    },
+    "level_max": {
      "$ref": "#/$defs/level"
     },
     "active": {
@@ -411,10 +451,15 @@
      "maximum": 10
     },
     "when": {
-     "enum": [
-      "unarmored",
-      "no_shield"
-     ]
+     "type": "array",
+     "minItems": 1,
+     "uniqueItems": true,
+     "items": {
+      "enum": [
+       "unarmored",
+       "no_shield"
+      ]
+     }
     }
    }
   },
@@ -435,6 +480,9 @@
      "const": "speed"
     },
     "level": {
+     "$ref": "#/$defs/level"
+    },
+    "level_max": {
      "$ref": "#/$defs/level"
     },
     "active": {
@@ -533,6 +581,9 @@
     "level": {
      "$ref": "#/$defs/level"
     },
+    "level_max": {
+     "$ref": "#/$defs/level"
+    },
     "active": {
      "$ref": "#/$defs/active"
     },
@@ -549,6 +600,12 @@
      "minimum": 5,
      "maximum": 300,
      "multipleOf": 5
+    },
+    "mode": {
+     "enum": [
+      "set",
+      "bonus"
+     ]
     }
    }
   },
@@ -568,6 +625,9 @@
      "const": "proficiency"
     },
     "level": {
+     "$ref": "#/$defs/level"
+    },
+    "level_max": {
      "$ref": "#/$defs/level"
     },
     "active": {
@@ -603,7 +663,7 @@
      ]
     }
    },
-   "anyOf": [
+   "oneOf": [
     {
      "required": [
       "keys"
@@ -1102,6 +1162,9 @@
     "level": {
      "$ref": "#/$defs/level"
     },
+    "level_max": {
+     "$ref": "#/$defs/level"
+    },
     "active": {
      "$ref": "#/$defs/active"
     },
@@ -1206,6 +1269,9 @@
     "level": {
      "$ref": "#/$defs/level"
     },
+    "level_max": {
+     "$ref": "#/$defs/level"
+    },
     "active": {
      "$ref": "#/$defs/active"
     },
@@ -1298,6 +1364,9 @@
     "level": {
      "$ref": "#/$defs/level"
     },
+    "level_max": {
+     "$ref": "#/$defs/level"
+    },
     "active": {
      "$ref": "#/$defs/active"
     },
@@ -1371,6 +1440,9 @@
     "level": {
      "$ref": "#/$defs/level"
     },
+    "level_max": {
+     "$ref": "#/$defs/level"
+    },
     "active": {
      "$ref": "#/$defs/active"
     },
@@ -1436,7 +1508,7 @@
      "type": "boolean"
     }
    },
-   "anyOf": [
+   "oneOf": [
     {
      "required": [
       "spell"
@@ -1509,6 +1581,9 @@
     "level": {
      "$ref": "#/$defs/level"
     },
+    "level_max": {
+     "$ref": "#/$defs/level"
+    },
     "active": {
      "$ref": "#/$defs/active"
     },
@@ -1563,6 +1638,9 @@
      "const": "action"
     },
     "level": {
+     "$ref": "#/$defs/level"
+    },
+    "level_max": {
      "$ref": "#/$defs/level"
     },
     "active": {
@@ -1673,6 +1751,9 @@
       },
       "type": {
        "$ref": "#/$defs/damage"
+      },
+      "add": {
+       "$ref": "#/$defs/ability"
       }
      }
     },
@@ -1720,6 +1801,9 @@
      "const": "feature"
     },
     "level": {
+     "$ref": "#/$defs/level"
+    },
+    "level_max": {
      "$ref": "#/$defs/level"
     },
     "active": {
@@ -1774,6 +1858,9 @@
     "level": {
      "$ref": "#/$defs/level"
     },
+    "level_max": {
+     "$ref": "#/$defs/level"
+    },
     "active": {
      "$ref": "#/$defs/active"
     },
@@ -1808,6 +1895,7 @@
       "armor",
       "shield",
       "weapon",
+      "ammunition",
       "other"
      ]
     },
@@ -1928,6 +2016,30 @@
      "if": {
       "properties": {
        "kind": {
+        "const": "ammunition"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "key"
+      ],
+      "properties": {
+       "key": {
+        "enum": [
+         "arrow",
+         "bolt",
+         "sling bullet",
+         "blowgun needle"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "kind": {
         "const": "other"
        }
       }
@@ -2011,7 +2123,7 @@
   },
   "dice": {
    "type": "string",
-   "pattern": "^[1-9][0-9]?d(4|6|8|10|12|20)([+-][1-9][0-9]?)?$"
+   "pattern": "^[1-9][0-9]?d(2|3|4|6|8|10|12|20|100)([+-][1-9][0-9]?)?$"
   },
   "scaling": {
    "oneOf": [
@@ -2044,6 +2156,7 @@
     {
      "enum": [
       "proficiency_bonus",
+      "level",
       "str_mod",
       "dex_mod",
       "con_mod",

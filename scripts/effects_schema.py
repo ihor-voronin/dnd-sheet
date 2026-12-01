@@ -77,11 +77,13 @@ ARMORS = [
 CLASSES = ["barbarian", "bard", "cleric", "druid", "fighter", "monk", "paladin", "ranger", "rogue", "sorcerer",
            "warlock", "wizard", "artificer"]  # fmt: skip
 ATTACK_KINDS = ["weapon", "melee", "ranged", "spell"]
+#: Боєприпаси PHB (p. 150) — база магічних стріл і болтів (`item_base.kind: ammunition`).
+AMMUNITION = ["arrow", "bolt", "sling bullet", "blowgun needle"]
 NOTE_PLACES = ["armor_class", "saving_throws", "skills", "speed", "senses", "defenses", "attacks", "spells"]
 
 ENTRY_ID = "^hb-[a-z0-9]{10}$"
 GRANT_ID = "^[a-z0-9][a-z0-9_-]{0,31}$"
-DICE = "^[1-9][0-9]?d(4|6|8|10|12|20)([+-][1-9][0-9]?)?$"
+DICE = "^[1-9][0-9]?d(2|3|4|6|8|10|12|20|100)([+-][1-9][0-9]?)?$"
 
 
 def _ref(name: str) -> dict[str, str]:
@@ -102,6 +104,7 @@ def _grant(kind: str, properties: dict[str, Any], required: list[str], *, choose
         "id": _ref("grant_id"),
         "type": {"const": kind},
         "level": _ref("level"),
+        "level_max": _ref("level"),
         "active": _ref("active"),
     }
     if choose:
@@ -142,7 +145,8 @@ def build() -> dict[str, Any]:
             },
             ["mode", "value"],
             choose=True,
-            anyOf=[{"required": ["ability"]}, {"required": ["choose"]}],
+            oneOf=[{"required": ["ability"]}, {"required": ["choose"]}],
+            allOf=[_choose_from({"oneOf": [{"const": "any"}, {"type": "array", "items": _ref("ability")}]})],
         ),
         "armor_class": _grant(
             "armor_class",
@@ -151,7 +155,12 @@ def build() -> dict[str, Any]:
                 "value": {"type": "integer", "minimum": -10, "maximum": 30},
                 "add": {"type": "array", "items": _ref("ability"), "uniqueItems": True, "maxItems": 3},
                 "max_dex": {"type": "integer", "minimum": 0, "maximum": 10},
-                "when": {"enum": ["unarmored", "no_shield"]},
+                "when": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": True,
+                    "items": {"enum": ["unarmored", "no_shield"]},
+                },
             },
             ["mode", "value"],
         ),
@@ -174,6 +183,7 @@ def build() -> dict[str, Any]:
             {
                 "sense": {"enum": ["darkvision", "blindsight", "tremorsense", "truesight"]},
                 "range": {"type": "integer", "minimum": 5, "maximum": 300, "multipleOf": 5},
+                "mode": {"enum": ["set", "bonus"]},
             },
             ["sense", "range"],
         ),
@@ -192,7 +202,7 @@ def build() -> dict[str, Any]:
             },
             ["category"],
             choose=True,
-            anyOf=[{"required": ["keys"]}, {"required": ["choose"]}],
+            oneOf=[{"required": ["keys"]}, {"required": ["choose"]}],
             allOf=[
                 {
                     "if": {"properties": {"category": {"const": category}}},
@@ -250,7 +260,7 @@ def build() -> dict[str, Any]:
             },
             [],
             choose=True,
-            anyOf=[{"required": ["spell"]}, {"required": ["choose"]}],
+            oneOf=[{"required": ["spell"]}, {"required": ["choose"]}],
             allOf=[
                 _uses_together(),
                 {"not": {"required": ["cost", "uses"]}},
@@ -306,7 +316,9 @@ def build() -> dict[str, Any]:
                     },
                     ["ability", "dc"],
                 ),
-                "damage": _obj({"dice": _ref("dice"), "type": _ref("damage")}, ["dice", "type"]),
+                "damage": _obj(
+                    {"dice": _ref("dice"), "type": _ref("damage"), "add": _ref("ability")}, ["dice", "type"]
+                ),
                 "range": _text(60),
             },
             ["name", "text", "activation"],
@@ -341,7 +353,7 @@ def build() -> dict[str, Any]:
                             "max": {"type": "integer", "minimum": 1, "maximum": 99},
                             "recharge": _obj(
                                 {
-                                    "on": {"enum": ["short", "long", "dawn", "dusk", "never"]},
+                                    "on": {"enum": ["short", "long", "dawn", "dusk", "special", "never"]},
                                     "amount": {
                                         "oneOf": [
                                             {"const": "all"},
@@ -357,7 +369,7 @@ def build() -> dict[str, Any]:
                                         "then": {"not": {"required": ["amount"]}},
                                     },
                                     {
-                                        "if": {"properties": {"on": {"not": {"const": "never"}}}},
+                                        "if": {"properties": {"on": {"enum": ["short", "long", "dawn", "dusk"]}}},
                                         "then": {"required": ["amount"]},
                                     },
                                 ],
@@ -382,7 +394,7 @@ def build() -> dict[str, Any]:
             },
             **{f"grant_{kind}": schema for kind, schema in grants.items()},
             "item_base": _obj(
-                {"kind": {"enum": ["armor", "shield", "weapon", "other"]}, "key": {"type": "string"}},
+                {"kind": {"enum": ["armor", "shield", "weapon", "ammunition", "other"]}, "key": {"type": "string"}},
                 ["kind"],
                 allOf=[
                     {
@@ -396,6 +408,10 @@ def build() -> dict[str, Any]:
                     {
                         "if": {"properties": {"kind": {"const": "weapon"}}},
                         "then": {"required": ["key"], "properties": {"key": {"enum": list(WEAPONS)}}},
+                    },
+                    {
+                        "if": {"properties": {"kind": {"const": "ammunition"}}},
+                        "then": {"required": ["key"], "properties": {"key": {"enum": AMMUNITION}}},
                     },
                     {"if": {"properties": {"kind": {"const": "other"}}}, "then": {"not": {"required": ["key"]}}},
                 ],
@@ -417,7 +433,7 @@ def build() -> dict[str, Any]:
             "uses": {
                 "oneOf": [
                     {"type": "integer", "minimum": 1, "maximum": 99},
-                    {"enum": ["proficiency_bonus", *[f"{a}_mod" for a in ABILITIES]]},
+                    {"enum": ["proficiency_bonus", "level", *[f"{a}_mod" for a in ABILITIES]]},
                 ]
             },
             "per": {"enum": ["short", "long", "dawn", "dusk"]},
@@ -436,6 +452,11 @@ def build() -> dict[str, Any]:
             },
         },
     }
+
+
+def _choose_from(schema: dict[str, Any]) -> dict[str, Any]:
+    """Що можна обрати: `choose.from` перевіряється тим самим переліком, що й ключ ефекту."""
+    return {"if": {"required": ["choose"]}, "then": {"properties": {"choose": {"properties": {"from": schema}}}}}
 
 
 def _uses_together() -> dict[str, Any]:
