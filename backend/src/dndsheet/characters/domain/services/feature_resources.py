@@ -16,7 +16,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Mapping
+from typing import TYPE_CHECKING, Any, Iterator, Mapping
 
 from dndsheet.shared.kernel import Ability
 
@@ -343,27 +343,43 @@ def resources_for(character: "Character", ability_modifiers: Mapping[Ability, in
         )
     return (
         tuple(_with_feat_resources(character, resources))
-        + _homebrew_subclass_resources(character, ability_modifiers)
+        + _homebrew_feature_resources(character, ability_modifiers)
         + _custom_resources(character)
         + _effect_resources(character)
     )
 
 
-def _homebrew_subclass_resources(
+def _homebrew_owners(character: "Character") -> Iterator[tuple[Any, int, str, str]]:
+    """Копії homebrew, чиї вміння з `uses` лічить лист: (копія, рівень, class_key, підпис).
+
+    Підклас — з рівнем свого класу; вид і підраса — з рівнем персонажа (`class_key` = `species`).
+    """
+    snapshots = {snapshot.key: snapshot for snapshot in getattr(character, "homebrew_rules", ())}
+    for entry, definition in character.class_entries():
+        snapshot = snapshots.get(entry.subclass_key)
+        if snapshot is not None:
+            yield snapshot, entry.level, entry.class_key, definition.name_en
+    level = max(1, character.total_level)
+    for key in dict.fromkeys((character.species_key, character.subspecies_key)):
+        snapshot = snapshots.get(key) if key else None
+        if snapshot is not None:
+            yield snapshot, level, "species", snapshot.name_uk or snapshot.name_en
+
+
+def _homebrew_feature_resources(
     character: "Character", ability_modifiers: Mapping[Ability, int]
 ) -> tuple[FeatureResource, ...]:
-    """Лічильники вмінь підкласу з homebrew («2 рази до короткого», «бонус майстерності разів»)."""
+    """Лічильники вмінь підкласу, виду й підраси з homebrew («2 рази до короткого», «бонус майстерності разів»).
+
+    Один лічильник на вміння: `uses` вміння і є лічильник; ефект у ньому його не повторює (`_effect_resources`).
+    """
     from dndsheet.compendium.domain import homebrew  # noqa: PLC0415
     from dndsheet.shared.kernel import proficiency_bonus  # noqa: PLC0415
 
-    snapshots = {snapshot.key: snapshot for snapshot in getattr(character, "homebrew_rules", ())}
     found: list[FeatureResource] = []
-    for entry, definition in character.class_entries():
-        snapshot = snapshots.get(entry.subclass_key)
-        if snapshot is None:
-            continue
+    for snapshot, level, class_key, class_name in _homebrew_owners(character):
         for index, feature in enumerate(homebrew.features(snapshot.data)):
-            if feature.uses is None or feature.per is None or feature.level > entry.level:
+            if feature.uses is None or feature.per is None or feature.level > level:
                 continue
             if isinstance(feature.uses, int):
                 total = feature.uses
@@ -376,15 +392,42 @@ def _homebrew_subclass_resources(
                 FeatureResource(
                     key=key,
                     name_en=feature.name,
-                    class_key=entry.class_key,
-                    class_name=definition.name_en,
-                    level=entry.level,
+                    class_key=class_key,
+                    class_name=class_name,
+                    level=level,
                     total=total,
                     used=min(character.state.feature_used.get(key, 0), total),
-                    recharge=SHORT if feature.per == "short" else LONG,
+                    recharge=_recharge(feature.per),
                 )
             )
     return tuple(found)
+
+
+def _recharge(per: Any) -> str:  # noqa: ANN401 — «short», «long», «dawn»…
+    return SHORT if per == "short" else LONG
+
+
+def _feature_limits(character: "Character") -> dict[str, dict[str, set[tuple[Any, str]]]]:
+    """{ключ копії: {id ефекту: {(uses, відновлення) вміння, у якому ефект}}} — для вмінь, які лічить лист.
+
+    Старі копії (до правила «ефект не повторює uses вміння») ще несуть повтор: другого лічильника не буде.
+    """
+    limits: dict[str, dict[str, set[tuple[Any, str]]]] = {}
+    for snapshot, _level, _class_key, _name in _homebrew_owners(character):
+        for feature in (snapshot.data.get("homebrew") or {}).get("features") or ():
+            if not isinstance(feature, Mapping):
+                continue
+            uses, per = feature.get("uses"), feature.get("per")
+            if isinstance(uses, Mapping):  # формат 1
+                uses, per = uses.get("count"), uses.get("per")
+            effects = feature.get("effects")
+            if uses is None or per is None or not isinstance(effects, Mapping):
+                continue
+            by_id = limits.setdefault(snapshot.key.casefold(), {})
+            for grant in effects.get("grants") or ():
+                if isinstance(grant, Mapping) and grant.get("id"):
+                    by_id.setdefault(str(grant["id"]), set()).add((uses, _recharge(per)))
+    return limits
 
 
 #: Як ефект чарується чи діє → тип дії в «Діях».
@@ -400,10 +443,14 @@ def _effect_resources(character: "Character") -> tuple[FeatureResource, ...]:
     from dndsheet.characters.domain.services import effect_modifiers  # noqa: PLC0415
 
     found: list[FeatureResource] = []
+    limits = _feature_limits(character)
     for entry in effect_modifiers.collect(character):
         grant = entry.grant
         if not entry.active or grant.kind not in ("spell", "action", "feature") or "uses" not in grant.params:
             continue
+        repeated = (grant.get("uses"), _recharge(grant.get("per")))
+        if entry.homebrew and repeated in limits.get(entry.source.key, {}).get(grant.id, ()):
+            continue  # лічильник уже є — у самого вміння
         total = max(1, effect_modifiers.scaled(grant.get("uses"), character, entry.level))
         key = f"effect:{entry.source.key}:{grant.id}"
         spell = grant.get("spell") or {}
@@ -416,7 +463,7 @@ def _effect_resources(character: "Character") -> tuple[FeatureResource, ...]:
                 level=entry.level,
                 total=total,
                 used=min(character.state.feature_used.get(key, 0), total),
-                recharge=SHORT if grant.get("per") == "short" else LONG,
+                recharge=_recharge(grant.get("per")),
                 action=_EFFECT_ACTIONS.get(
                     str(grant.get("activation")), "action" if grant.kind == "spell" else "other"
                 ),

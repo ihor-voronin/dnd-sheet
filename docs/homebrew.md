@@ -81,6 +81,11 @@ the JWKS when it sees an unknown `kid` (at most once a minute).
       code as the compendium, so the sheet never asks homebrew again. A subspecies on a homebrew
       parent points at `hb:<parent>@<parent_version>`, on a dnd species at its key (`halfling`); only
       the copies the character uses (and their parents) are saved.
+      Counters: every feature with `uses` of a homebrew subclass (at its class level), species and
+      subspecies (at character level) gets one counter on the sheet, key `hb:<id>@<n>:<index>`. One
+      source per limit: an effect inside a feature doesn't repeat the feature's `uses` and `per`
+      (`compendium-format.json` → `effects.rules`); an old copy that still repeats it gets no second
+      counter.
       Wizard species are in: the «Вид» step lists homebrew's public catalog (`GET /api/v1/dnd/catalog
       ?kind=species`, signed for `sub = "dnd-catalog"`, ETag) after the books. A homebrew base species
       goes to the end of the list, a subspecies of a book species («halfling») to the end of that

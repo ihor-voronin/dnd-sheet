@@ -34,7 +34,9 @@ def _content_files() -> list[Path]:
     """Переклади корпусу й тексти розмітки ефектів (content/effects)."""
     translations, effects = ROOT / "content" / "translations", ROOT / "content" / "effects"
     files = sorted(translations.rglob("*.json")) if translations.is_dir() else []
-    return files + (sorted(effects.rglob("*.jsonl")) if effects.is_dir() else [])
+    files += sorted(effects.rglob("*.jsonl")) if effects.is_dir() else []
+    # Без ключа git-crypt (job frontend) розмітка лишається зашифрованою — її перевіряє job backend.
+    return [path for path in files if not path.read_bytes().startswith(b"\x00GITCRYPT")]
 
 
 def _problems(files: list[Path], rules: list[tuple[re.Pattern[str], str]]) -> list[str]:
