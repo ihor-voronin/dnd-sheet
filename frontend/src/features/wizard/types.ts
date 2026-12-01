@@ -317,6 +317,13 @@ export interface HomebrewCreditInfo {
   system: string | null;
 }
 
+export interface HomebrewSpeciesPart {
+  key: string;
+  name: string;
+  traits: { name: string; text: string; level: number }[];
+  credit: HomebrewCreditInfo | null;
+}
+
 export interface EffectAction {
   id: string;
   kind: "action" | "feature";
@@ -616,7 +623,15 @@ export interface SheetCharacter {
   avatar?: string | null;
   /** Що показати: обраний або типовий портрет. */
   portrait?: PortraitCard;
-  species: { key: string; name_en: string; subspecies: string | null } | null;
+  species: {
+    key: string;
+    name_en: string;
+    subspecies: string | null;
+    /** Українська назва виду з homebrew (у перекладах її немає). */
+    name_uk?: string;
+    /** Вид і підраса з homebrew: вміння й подяка — з копії в персонажі. */
+    homebrew?: HomebrewSpeciesPart[];
+  } | null;
   background: { key: string; name_en: string; custom_name?: string } | null;
   classes: {
     key: string;

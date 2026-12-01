@@ -31,6 +31,36 @@ from dndsheet.visuals.application import avatars
 _RESOURCE_UK = {"Superiority Dice": "Кістки переваги", "Luck Points": "Очки удачі"}
 
 
+def _homebrew_species(character: Character) -> dict[str, Any]:
+    from dndsheet.characters.api.homebrew_options import text_traits  # noqa: PLC0415
+    from dndsheet.compendium.domain import homebrew as homebrew_domain  # noqa: PLC0415
+
+    snapshots = {snapshot.key: snapshot for snapshot in getattr(character, "homebrew_rules", ())}
+    used = [snapshots[key] for key in (character.species_key, character.subspecies_key) if key in snapshots]
+    if not used:
+        return {}
+    shown = used[-1]  # підраса, якщо є
+    parts = []
+    for snapshot in used:
+        traits = [
+            {"name": feature.name, "text": feature.text, "level": feature.level}
+            for feature in homebrew_domain.features(snapshot.data)
+        ]
+        if not traits:
+            record = snapshot.item.get("compendium") or {}
+            _, found = text_traits(str(record.get("text_uk") or record.get("text_en") or ""))
+            traits = [{"name": name, "text": text, "level": 1} for name, text in found]
+        parts.append(
+            {
+                "key": snapshot.key,
+                "name": snapshot.name_uk or snapshot.name_en,
+                "traits": traits,
+                "credit": homebrew_credit(snapshot.credit),
+            }
+        )
+    return {"name_uk": shown.name_uk or shown.name_en, "homebrew": parts}
+
+
 RECHARGE_WHEN = {
     "short": "на короткому відпочинку",
     "long": "на тривалому відпочинку",
@@ -343,6 +373,8 @@ def character_brief(character: Character) -> dict[str, Any]:
                 "key": species.key,
                 "name_en": species.name_en,
                 "subspecies": character.subspecies_key,
+                # Вид чи підраса з homebrew: українська назва, вміння й подяка — з копії в персонажі.
+                **_homebrew_species(character),
             }
             if species is not None
             else None

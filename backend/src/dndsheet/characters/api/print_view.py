@@ -393,7 +393,11 @@ def build_print_view(
         "name": character["name"],
         "header": [
             {"label": "Клас і рівень", "value": class_line or "—", "small": ", ".join(subclasses)},
-            {"label": "Вид", "value": _uk(display_name(species_name)) if species_name else "—", "small": species_name},
+            {
+                "label": "Вид",
+                "value": species.get("name_uk") or (_uk(display_name(species_name)) if species_name else "—"),
+                "small": species_name,
+            },
             {
                 "label": "Передісторія",
                 "value": background.get("name_uk") or (character.get("background") or {}).get("name_en") or "—",
@@ -466,7 +470,9 @@ def build_print_view(
         ],
         "proficiencies": _proficiencies(sheet.get("proficiencies", []), item_name),
         "features": _features(sheet, display_name, feat_titles or {}),
-        "species_traits": _species_traits(compendium, species_name, species_parent, species_cache),
+        "species_traits": _homebrew_traits(species)
+        if species.get("homebrew")
+        else _species_traits(compendium, species_name, species_parent, species_cache),
         "background": _background(background),
         "spellcasting": _spellcasting(sheet, display_name, compendium),
         "inventory": _inventory(sheet, item_name),
@@ -680,6 +686,20 @@ def _species_traits(
                 "blocks": rule_blocks(trait.get("text_uk") or trait.get("text")),
             }
         )
+    return traits
+
+
+def _homebrew_traits(species: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Вміння виду з homebrew — з копії в персонажі, з подякою за відкритий матеріал (ліцензія вимагає)."""
+    traits = []
+    for part in species.get("homebrew") or ():
+        credit = part.get("credit") or {}
+        for trait in part.get("traits") or ():
+            traits.append(
+                {"title": trait["name"], "en": "", "meta": "вид · homebrew", "blocks": rule_blocks(trait["text"])}
+            )
+        if credit.get("line"):
+            traits.append({"title": part["name"], "en": "", "meta": "подяка", "blocks": rule_blocks(credit["line"])})
     return traits
 
 

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SheetEffect } from "../wizard/types";
 
-import { EffectSenseRows, EffectsCard } from "./effects";
+import { EffectSenseRows, EffectsCard, HomebrewSpeciesCard } from "./effects";
 
 const SOURCE = {
   kind: "item",
@@ -90,5 +90,25 @@ describe("effect sense rows", () => {
       </ul>,
     );
     expect(container.querySelectorAll("li")).toHaveLength(0);
+  });
+});
+
+describe("homebrew species card", () => {
+  it("shows traits and the credit of each homebrew part", () => {
+    render(
+      <HomebrewSpeciesCard
+        parts={[
+          {
+            key: "hb:hb-hmdw2oryw2@1",
+            name: "Котолюд",
+            traits: [{ name: "Котячі кігті", text: "Природна зброя.", level: 1 }],
+            credit: null,
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText(/Котолюд/)).toBeInTheDocument();
+    expect(screen.getByText("Котячі кігті")).toBeInTheDocument();
+    expect(screen.getByText("homebrew · в. 1")).toBeInTheDocument();
   });
 });

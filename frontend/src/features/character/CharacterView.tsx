@@ -63,7 +63,7 @@ import { BackgroundPanel } from "./background";
 import { ClassChoices, SpeciesFeat, SpeciesSource } from "./classChoices";
 import { CustomFeaturesPanel } from "./customFeatures";
 import { EditableNumber, NumberField, Pips } from "./editing";
-import { EffectSenseRows, EffectsCard } from "./effects";
+import { EffectSenseRows, EffectsCard, HomebrewSpeciesCard } from "./effects";
 import { ExpertisePicker } from "./expertise";
 import { HomebrewAdd } from "./homebrew";
 import { HitDiceBlock, HitPointsBlock } from "./hp";
@@ -513,7 +513,7 @@ export function CharacterView({
   const totalLevel = character.total_level;
   const pdfName = `${character.name || "персонаж"}.pdf`;
   const speciesKey = character.species?.subspecies ?? character.species?.name_en;
-  const speciesText = speciesKey ? speciesLabel(speciesKey) : "вид не вказано";
+  const speciesText = character.species?.name_uk ?? (speciesKey ? speciesLabel(speciesKey) : "вид не вказано");
   const classText = character.classes.length
     ? character.classes
         .map(
@@ -1013,6 +1013,7 @@ export function CharacterView({
               </ul>
             </section>
 
+            {character.species?.homebrew?.length ? <HomebrewSpeciesCard parts={character.species.homebrew} /> : null}
             {sheet.effects?.length ? <EffectsCard effects={sheet.effects} /> : null}
 
             <section className="sheet-card">
