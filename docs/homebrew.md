@@ -65,7 +65,15 @@ the JWKS when it sees an unknown `kid` (at most once a minute).
       and «Інша система: Advanced 5th Edition» / «Правила 2024» when the material isn't for 5e 2014.
       The same lines go into the PDF and the sheet API (`homebrew_credit.line`, `.system`), so MCP
       clients see them too.
-- [ ] Homebrew classes, species and backgrounds in the wizard and on level-up.
+- [ ] Homebrew classes, species and backgrounds in the wizard and on level-up. Wave 2 (agreed with
+      homebrew 2026-12-01): species and subspecies in the wizard, subclasses on level-up, picked from
+      homebrew's public catalog after the official options and marked «homebrew»; a homebrew class
+      stays text. Contract part is in: records of `data.homebrew.format: 2` carry every feature with its
+      own `text` (`uses`: a number, `proficiency_bonus` or `<ability>_mod`, with `per`), a subclass has
+      `data.subclass_spells` (`prepared`/`expanded`, `by_level` → `{name_en}` or `{homebrew: hb-…}`), a
+      species has `mechanics` in the origin-mechanics shape, a subspecies merged with its parent
+      (`subrace_of`: a dnd key or `homebrew/species/hb-…` with `parent_version`). Examples:
+      `contract/fixtures/homebrew/wave2-library.json`. Format 1 records still read as before.
 - [ ] «A newer version exists» hints (`/api/v1/versions/latest`).
 
 API: `GET /api/v1/characters/{id}/homebrew` → `{status: ok|off|no_id|unavailable, entries}` (each
