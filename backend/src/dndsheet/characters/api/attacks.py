@@ -478,7 +478,8 @@ def _weapon_proficient(profile: WeaponProfile, computed: ComputedSheet) -> bool:
 def _base_weapon(character: Character, item: InventoryItem) -> str | None:
     """Назва базової зброї книжкового предмета з шару ефектів (Dwarven Thrower → warhammer)."""
     lookup = getattr(character.rules, "record_effects", None)
-    book = lookup(item.entry_id) if lookup is not None and item.entry_id else None
+    key = item.homebrew or item.entry_id
+    book = lookup(key) if lookup is not None and key else None
     base = (book.item_base or {}) if book is not None else {}
     return str(base["key"]) if base.get("kind") == "weapon" and base.get("key") else None
 

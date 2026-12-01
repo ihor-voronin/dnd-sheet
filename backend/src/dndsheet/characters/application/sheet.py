@@ -383,9 +383,13 @@ class SheetService:
         key: str,
         *,
         credit: HomebrewCredit | None = None,
+        snapshot: Any = None,  # noqa: ANN401 — HomebrewSnapshot | None
         expected_version: int | None = None,
     ) -> Character:
-        """Копія запису з бібліотеки гравця на homebrew.voronin.app (characters/application/homebrew.py)."""
+        """Копія запису з бібліотеки гравця на homebrew.voronin.app (characters/application/homebrew.py).
+
+        `snapshot` — той самий запис цілком: з нього діють ефекти, база й бонус предмета (`data.effects`…).
+        """
         character = self._load_versioned(character_id, expected_version)
         wanted = homebrew_id(key)
         taken = {
@@ -405,6 +409,8 @@ class SheetService:
             return feature_id
 
         added = homebrew_additions(entry, key, new_id, credit)
+        if snapshot is not None and snapshot.key == key:
+            character.attach_homebrew([snapshot])  # до рядків: предмет одразу бере базу з копії
         for feature in added.features:
             character.add_custom_feature(feature)
         for spell in added.spells:

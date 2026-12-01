@@ -184,7 +184,14 @@ class Character:
     @property
     def used_homebrew_rules(self) -> tuple[HomebrewSnapshot, ...]:
         """Копії homebrew, на які персонаж справді посилається (вид, підраса, підкласи, риси й батьки підрас)."""
-        keys = (self.species_key, self.subspecies_key, *(entry.subclass_key for entry in self.classes), *self.feats)
+        keys = (
+            self.species_key,
+            self.subspecies_key,
+            *(entry.subclass_key for entry in self.classes),
+            *self.feats,
+            # Додане кнопкою «+ Додати з homebrew»: вміння, закляття, предмети.
+            *(row.homebrew for row in (*self.custom_features, *self.spells, *self.inventory.items)),
+        )
         return referenced(self.homebrew_rules, keys)
 
     @property
@@ -790,13 +797,15 @@ class Character:
     def item_charges(self, item: InventoryItem) -> Mapping[str, Any] | None:
         """Заряди предмета з його ефектів: `{max, recharge: {on, amount?}, on_empty?}` або None."""
         lookup = getattr(self.rules, "record_effects", None)
-        book = lookup(item.entry_id) if lookup is not None and item.entry_id and not item.homebrew else None
+        key = item.homebrew or item.entry_id
+        book = lookup(key) if lookup is not None and key else None
         return book.effects.charges if book is not None else None
 
     def _with_book_base(self, item: InventoryItem) -> InventoryItem:
         """Книжковий предмет з базою й бонусом у шарі ефектів (Dwarven Plate — латні +2) стає бронею чи зброєю."""
         lookup = getattr(self.rules, "record_effects", None)
-        book = lookup(item.entry_id) if lookup is not None and item.entry_id else None
+        key = item.homebrew or item.entry_id
+        book = lookup(key) if lookup is not None and key else None
         if book is None:
             return item
         fields: dict[str, Any] = {}

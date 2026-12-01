@@ -18,11 +18,27 @@ from typing import Any
 
 from dndsheet.characters.domain.ports import RulesSource
 from dndsheet.compendium.domain import homebrew
+from dndsheet.compendium.domain.effects import Effects
 from dndsheet.shared.errors import ValidationError
 from dndsheet.shared.rules import BackgroundMechanics, ClassMechanics, SpeciesMechanics
 
-#: Що з homebrew персонаж бере як правила (решта категорій — лише текст, `characters.application.homebrew`).
-CATEGORIES = frozenset({"species", "subclass", "feat"})
+#: Що з homebrew персонаж тримає копією з правилами: вид, підклас і риса — з вибору у візарді й на підвищенні;
+#: решта — те, що гравець додав кнопкою «+ Додати з homebrew» (діють лише ефекти, база й бонус предмета).
+CATEGORIES = frozenset({"species", "subclass", "feat", "item", "background", "class", "optionalfeature", "spell"})
+#: Категорії, чиї правила (вміння, числа виду) беремо лише з формату 2.
+RULE_CATEGORIES = frozenset({"species", "subclass"})
+
+
+@dataclass(frozen=True, slots=True)
+class CopyEffects:
+    """Ефекти копії в тій самій формі, що й рядок шару книг (`BookEffects`): для предметів, зарядів і атак."""
+
+    id: str
+    effects: Effects
+    item_base: Mapping[str, Any] | None = None
+    magic_bonus: int = 0
+
+
 SPECIES_PARENT = "homebrew/species/"
 
 
@@ -61,7 +77,7 @@ class HomebrewSnapshot:
         entry_id = str(item.get("id") or "")
         version = item.get("version")
         if category not in CATEGORIES:
-            raise ValidationError(f"з homebrew правилами беремо лише вид, підклас чи рису, не {category!r}")
+            raise ValidationError(f"з homebrew правил категорії {category!r} не беремо")
         if record.get("id") != f"homebrew/{category}/{entry_id}" or record.get("category") != category:
             raise ValidationError(f"запис homebrew {entry_id!r}: id чи категорія не збігаються з compendium")
         if isinstance(version, bool) or not isinstance(version, int) or version < 1:
@@ -71,8 +87,8 @@ class HomebrewSnapshot:
             raise ValidationError(f"запис homebrew {entry_id!r}: недійсний id")
         data = record.get("data") or {}
         block = data.get(homebrew.HOMEBREW) or {}
-        # Риса може мати лише data.effects (ефекти всього запису) без розділу вмінь.
-        if category != "feat" and block.get("format") not in homebrew.FORMATS:
+        # Риса, предмет, передісторія можуть мати лише data.effects, без розділу вмінь.
+        if category in RULE_CATEGORIES and block.get("format") not in homebrew.FORMATS:
             raise ValidationError(f"{record.get('name_en')!r}: правила беремо лише із записів формату 2")
         try:
             credit = homebrew.library_credit(item)
@@ -92,6 +108,25 @@ class HomebrewSnapshot:
 
     def to_item(self) -> dict[str, Any]:
         return copy.deepcopy(dict(self.item))
+
+    @property
+    def copy_effects(self) -> CopyEffects | None:
+        """`data.effects` (+ база й бонус предмета) або None, якщо запис нічого не дає."""
+        raw = self.data.get("effects")
+        base = self.data.get("item_base")
+        bonus = self.data.get("magic_bonus")
+        if not isinstance(raw, Mapping) and not isinstance(base, Mapping):
+            return None
+        try:
+            effects = Effects.from_json(raw) if isinstance(raw, Mapping) else Effects()
+        except ValueError:
+            return None  # копія пройшла контракт під час додавання; сюди хибне не доходить
+        return CopyEffects(
+            id=self.key,
+            effects=effects,
+            item_base=base if isinstance(base, Mapping) else None,
+            magic_bonus=bonus if isinstance(bonus, int) and not isinstance(bonus, bool) else 0,
+        )
 
     @property
     def parent_key(self) -> str | None:
@@ -164,6 +199,14 @@ class HomebrewRules:
 
     def class_mechanics(self, key: str) -> ClassMechanics | None:
         return self.base.class_mechanics(key)
+
+    def record_effects(self, entry_id: str | None) -> Any:  # noqa: ANN401 — CopyEffects | BookEffects | None
+        """Ефекти запису: копії homebrew за ключем `hb:<id>@<n>`, книжкові — із шару довідника."""
+        if is_homebrew_key(entry_id):
+            found = self.snapshots.get(str(entry_id))
+            return found.copy_effects if found is not None else None
+        lookup = getattr(self.base, "record_effects", None)
+        return lookup(entry_id) if lookup is not None else None
 
     def background_mechanics(self, key: str) -> BackgroundMechanics | None:
         return self.base.background_mechanics(key)

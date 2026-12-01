@@ -182,9 +182,10 @@ def collect(character: Any) -> tuple[ActiveGrant, ...]:  # noqa: ANN401 — Char
         )
 
     for item in character.inventory.items:
-        if item.quantity <= 0 or item.homebrew:
+        if item.quantity <= 0:
             continue
-        book = _record_effects(character, item.entry_id)
+        # Книжковий — за entry_id із шару; доданий з homebrew — з копії в персонажі (`hb:<id>@<n>`).
+        book = _record_effects(character, item.homebrew or item.entry_id)
         if book is None:
             continue
         effects = book.effects
@@ -192,7 +193,7 @@ def collect(character: Any) -> tuple[ActiveGrant, ...]:  # noqa: ANN401 — Char
             effects,
             GrantSource.of(SourceKind.ITEM, book.id),
             item.name_en,
-            homebrew=False,
+            homebrew=bool(item.homebrew),
             level=total_level,
             state=lambda grant, item=item, effects=effects: _item_state(
                 item, effects.condition(grant, DEFAULT_ITEM_CONDITION)
@@ -257,6 +258,16 @@ def collect(character: Any) -> tuple[ActiveGrant, ...]:  # noqa: ANN401 — Char
     return tuple(found)
 
 
+#: Звідки ефекти копії, доданої як уміння: для підпису й складання.
+COPY_KINDS = {
+    "class": SourceKind.CLASS,
+    "optionalfeature": SourceKind.CLASS,
+    "background": SourceKind.BACKGROUND,
+    "species": SourceKind.SPECIES,
+    "feat": SourceKind.FEAT,
+}
+
+
 def _homebrew_sources(character: Any, total_level: int) -> Iterable[tuple[Any, SourceKind, int]]:  # noqa: ANN401
     """Копії homebrew, що діють: вид і підраса — з рівнем персонажа, підклас — з рівнем свого класу."""
     snapshots = {snapshot.key: snapshot for snapshot in getattr(character, "homebrew_rules", ())}
@@ -269,6 +280,14 @@ def _homebrew_sources(character: Any, total_level: int) -> Iterable[tuple[Any, S
     for key in getattr(character, "feats", ()):
         if key in snapshots:
             yield snapshots[key], SourceKind.FEAT, total_level
+    # Додане кнопкою «+ Додати з homebrew» як уміння (клас, передісторія, риса, опційне вміння) — рівень персонажа.
+    done = {character.species_key, character.subspecies_key, *(entry.subclass_key for entry in character.classes)}
+    done |= set(getattr(character, "feats", ()))
+    for feature in getattr(character, "custom_features", ()):
+        key = feature.homebrew
+        if key in snapshots and key not in done:
+            done.add(key)
+            yield snapshots[key], COPY_KINDS.get(snapshots[key].category, SourceKind.FEAT), total_level
 
 
 def _slug(name: str) -> str:

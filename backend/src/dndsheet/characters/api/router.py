@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import logging
 import secrets
 from dataclasses import asdict
 from typing import Any
@@ -116,6 +117,7 @@ def _guard(request: Request) -> None:
             raise HTTPException(status_code=404, detail=f"немає чернетки {draft_id!r}")
 
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/characters", tags=["characters"], dependencies=[Depends(_guard)])
 
 #: Скільки персонажів може мати один гравець. Межа рятує базу від скрипта чи
@@ -967,8 +969,13 @@ def add_homebrew(
     if entry is None:
         raise HTTPException(status_code=404, detail="цього запису (цієї версії) немає у вашій бібліотеці homebrew")
     try:
+        snapshot = HomebrewSnapshot.from_item(entry.item)
+    except ValidationError as exc:
+        log.warning("homebrew: %s додано лише текстом: %s", entry.key, exc)
+        snapshot = None
+    try:
         character = _sheet_service(request).add_homebrew(
-            character_id, entry.compendium, entry.key, credit=entry.credit, expected_version=version
+            character_id, entry.compendium, entry.key, credit=entry.credit, snapshot=snapshot, expected_version=version
         )
     except DomainError as exc:
         raise _http_error(exc) from exc

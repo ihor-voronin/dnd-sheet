@@ -94,6 +94,9 @@ the JWKS when it sees an unknown `kid` (at most once a minute).
       description is pinned in `contract/homebrew-api/` (homebrew `api/` at 3c0e30f).
       Next: subclasses on level-up, and the sheet, PDF and MCP showing names, traits and credit from
       the copies.
+- [x] Records added with «+ Додати з homebrew» are kept as whole copies too: their `data.effects`,
+      `item_base` and `magic_bonus` apply (armor becomes armor with its bonus, charges, skill bonuses,
+      a feat's grants and choices), labelled homebrew with the credit. The copy goes with its row.
 - [x] «A newer version exists» hints: `GET /api/v1/characters/{id}/homebrew/updates` asks
       `/api/v1/versions/latest` for every copy (features, spells, items, species, subclass, feat) and the
       sheet lists those with a newer library version. Copies never change by themselves.
