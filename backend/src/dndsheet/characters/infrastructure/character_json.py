@@ -22,6 +22,7 @@ from typing import Any, Mapping
 from dndsheet.characters.domain.character import Character
 from dndsheet.characters.domain.class_level import CharacterClass, MulticlassWaiver
 from dndsheet.characters.domain.custom_features import CustomFeature
+from dndsheet.characters.domain.homebrew_rules import parse_snapshots
 from dndsheet.characters.domain.inventory import Inventory, InventoryItem, ItemKind
 from dndsheet.characters.domain.ports import RulesSource
 from dndsheet.characters.domain.proficiencies import (
@@ -406,6 +407,8 @@ def character_to_record(character: Character) -> dict[str, Any]:
             "override_max": character.hp.override_max,
         },
         "state": state_to_record(character.state),
+        # Копії записів homebrew, з яких персонаж бере правила (лише ті, на які він посилається).
+        "homebrew_rules": [snapshot.to_item() for snapshot in character.used_homebrew_rules],
     }
 
 
@@ -462,6 +465,7 @@ def character_from_record(record: Mapping[str, Any], rules: RulesSource) -> Char
             override_max=hp.get("override_max"),
         ),
         state=state_from_record(record.get("state")),
+        homebrew_rules=parse_snapshots(record.get("homebrew_rules")),
         version=int(record.get("version") or 1),
     )
 
@@ -515,6 +519,7 @@ def draft_to_record(draft: Draft) -> dict[str, Any]:
         "species_source": draft.species_source,
         "species_feat_choices": {key: list(values) for key, values in draft.species_feat_choices.items()},
         "species_feat_ability": draft.species_feat_ability.value if draft.species_feat_ability else None,
+        "homebrew_rules": [snapshot.to_item() for snapshot in draft.used_homebrew_rules],
     }
 
 
@@ -556,4 +561,5 @@ def draft_from_record(record: Mapping[str, Any], rules: RulesSource) -> Draft:
         species_feat_ability=(
             Ability(str(record["species_feat_ability"])) if record.get("species_feat_ability") else None
         ),
+        homebrew_rules=parse_snapshots(record.get("homebrew_rules")),
     )

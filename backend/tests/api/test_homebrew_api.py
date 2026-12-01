@@ -223,3 +223,31 @@ def test_editing_a_homebrew_feature_keeps_it_a_homebrew_copy(client: TestClient,
     assert changed.status_code == 200, changed.text
     row = next(item for item in changed.json()["sheet"]["custom_features"] if item["id"] == feature["id"])
     assert row["text"] == "Правка гравця." and row["homebrew"] == "hb:hb-k3x9q2m7pa@3"
+
+
+def test_a_character_with_a_homebrew_species_renders_everywhere(client: TestClient, player: None) -> None:
+    # Хвиля 2: вид і підраса з homebrew живуть копією в персонажі; лист, PDF і список не питають homebrew.
+    import json as _json
+
+    from dndsheet.characters.domain.homebrew_rules import HomebrewSnapshot
+
+    library = Path(__file__).resolve().parents[3] / "contract" / "fixtures" / "homebrew" / "wave2-library.json"
+    entries = {item["id"]: item for item in _json.loads(library.read_text(encoding="utf-8"))["entries"]}
+    parent, child = (HomebrewSnapshot.from_item(entries[key]) for key in ("hb-g7ybfk2m4q", "hb-q2kc8w5zrt"))
+    _clone(client, "hb-species")
+    stored = client.app.state.characters.get("hb-species")  # type: ignore[attr-defined]
+    character = replace(stored, homebrew_rules=(parent, child))
+    character.set_species(parent.key, child.key)
+    client.app.state.characters.save(character)  # type: ignore[attr-defined]
+    client.app.state.homebrew = None  # type: ignore[attr-defined]
+
+    sheet = client.get(f"{API}/hb-species")
+    assert sheet.status_code == 200, sheet.text
+    again = client.app.state.characters.get("hb-species")  # type: ignore[attr-defined]
+    assert [snapshot.key for snapshot in again.homebrew_rules] == [parent.key, child.key]
+    species = sheet.json()["sheet"]["character"]["species"]
+    assert (species["key"], species["name_en"], species["subspecies"]) == (child.key, "Acid Cap", child.key)
+    printed = client.get(f"{API}/hb-species/print")
+    assert printed.status_code == 200, printed.text[:500]
+    listed = client.get(API)
+    assert listed.status_code == 200, listed.text[:500]

@@ -27,6 +27,7 @@ from typing import Any, Iterable, Mapping
 
 from dndsheet.characters.domain.character import Character, normalize_gender
 from dndsheet.characters.domain.class_level import CharacterClass
+from dndsheet.characters.domain.homebrew_rules import HomebrewSnapshot, referenced, with_snapshots
 from dndsheet.characters.domain.inventory import Inventory, InventoryItem
 from dndsheet.characters.domain.pick_rules import count_picks, validate_pick
 from dndsheet.characters.domain.ports import RulesSource
@@ -206,6 +207,23 @@ class Draft:
     species_source: str | None = None
     #: Вибори риси виду: «feat:skilled:Skills or Tools» → назви (як `class_choices`).
     species_feat_choices: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    #: Копії записів homebrew, обраних у кроках (вид, підраса, підклас) — див. `homebrew_rules`.
+    homebrew_rules: tuple[HomebrewSnapshot, ...] = ()
+
+    def __post_init__(self) -> None:
+        self.homebrew_rules = tuple(self.homebrew_rules)
+        self.rules = with_snapshots(self.rules, self.homebrew_rules)
+
+    def attach_homebrew(self, snapshots: Iterable[HomebrewSnapshot]) -> None:
+        """Додати копії записів homebrew (ті самі ключі замінюються), щоб кроки могли їх обрати."""
+        merged = {snapshot.key: snapshot for snapshot in self.homebrew_rules}
+        merged.update((snapshot.key, snapshot) for snapshot in snapshots)
+        self.homebrew_rules = tuple(merged.values())
+        self.rules = with_snapshots(self.rules, self.homebrew_rules)
+
+    @property
+    def used_homebrew_rules(self) -> tuple[HomebrewSnapshot, ...]:
+        return referenced(self.homebrew_rules, (self.species_key, self.subspecies_key, self.subclass_key))
 
     # ------------------------------------------------------------------
     # похідні
@@ -517,6 +535,7 @@ class Draft:
             species_source=self.species_source,
             class_choices=dict(self.species_feat_choices),
             hp=HitPointState(),
+            homebrew_rules=self.used_homebrew_rules,
         )
 
     # ------------------------------------------------------------------
