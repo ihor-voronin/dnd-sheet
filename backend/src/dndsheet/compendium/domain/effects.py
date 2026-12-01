@@ -144,8 +144,8 @@ def rule_problems(record: Mapping[str, Any]) -> list[str]:  # noqa: C901 — п�
             problems.append(f"data.{key}: лише в предметі")
     if is_item and (data.get("magic_bonus") or 0) > 0:
         base = data.get("item_base") if isinstance(data.get("item_base"), Mapping) else {}
-        if base.get("kind") not in ("armor", "shield", "weapon"):
-            problems.append("data.magic_bonus: потрібна item_base з kind armor, shield або weapon")
+        if base.get("kind") not in ("armor", "shield", "weapon", "ammunition"):
+            problems.append("data.magic_bonus: потрібна item_base з kind armor, shield, weapon або ammunition")
     seen: dict[str, str] = {}
     for path, block, feature_level in _blocks(record):
         if path != "data.effects" and category not in FEATURE_CATEGORIES:
