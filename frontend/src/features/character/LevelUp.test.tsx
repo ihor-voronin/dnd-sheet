@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { explore } from "../../test/explore";
 import { renderApp } from "../../test/render";
 import { override, requests } from "../../test/setup";
-import { ids } from "../../test/tape";
+import { ids, lookup } from "../../test/tape";
 
 const CHARACTERS = [
   "fighter-1",
@@ -85,6 +85,50 @@ describe("level up", () => {
     const { user } = await openLevelUp("cleric-5");
     await user.click(screen.getAllByRole("button", { name: /до листа/ })[0]);
     await waitFor(() => expect(window.location.hash).toBe(`#/character/${ids["cleric-5"]}`));
+  });
+
+  it("offers homebrew subclasses after the books, with their own brief", async () => {
+    const url = `/api/v1/characters/${ids["fighter-2-wizard-3"]}/level-up`;
+    const recorded = lookup("GET", url, undefined)!;
+    const body = structuredClone(recorded.body) as {
+      plans: { class_key: string; subclass: { options: unknown[]; homebrew_status?: string } | null }[];
+    };
+    const fighter = body.plans.find((plan) => plan.class_key === "fighter")!;
+    fighter.subclass!.homebrew_status = "unavailable";
+    fighter.subclass!.options.push({
+      id: "hb:hb-a5hd0m3kwe@2",
+      name_en: "Ash Domain",
+      name_uk: "Домен попелу",
+      description_uk: "Жерці попелу шанують згарища.",
+      features: [
+        {
+          name_en: "Попіл",
+          name_uk: "Попіл",
+          level: 3,
+          new: true,
+          text: "Ви бачите крізь дим.",
+          text_uk: "Ви бачите крізь дим.",
+        },
+        { name_en: "Жар", name_uk: "Жар", level: 7, text: "Жар не пече вас." },
+      ],
+      homebrew: { key: "hb:hb-a5hd0m3kwe@2", system: "Інша система: A5E" },
+      homebrew_credit: {
+        source_line: "Джерело: Example Book, Example Press",
+        license_name: "CC-BY-4.0",
+        license_url: "https://creativecommons.org/licenses/by/4.0/",
+      },
+      spells: { mode: "expanded", by_level: { "3": ["Burning Hands", "Faerie Fire"] } },
+    });
+    override("GET", `${url}$`, { status: 200, body });
+    const { user } = await renderApp(`#${url.replace("/api/v1/characters", "/character")}`);
+    await user.click(await screen.findByRole("button", { name: /Воїн \(Fighter\) 2 → 3/ }));
+    expect(await screen.findByText(/показано лише підкласи з книг/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Домен попелу/ }));
+    expect(await screen.findByText(/з homebrew.voronin.app, не з книг/)).toBeInTheDocument();
+    expect(screen.getByText(/Додаткові закляття у списку/)).toBeInTheDocument();
+    expect(screen.getByText(/3 рівень: Burning Hands, Faerie Fire/)).toBeInTheDocument();
+    expect(screen.getByText(/Джерело: Example Book/)).toBeInTheDocument();
+    expect(screen.getByText("Ви бачите крізь дим.")).toBeInTheDocument();
   });
 
   it("says when the plan can't be loaded", async () => {

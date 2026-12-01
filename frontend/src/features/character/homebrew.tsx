@@ -12,7 +12,9 @@ import { useState } from "react";
 import { fetchHomebrew } from "../../api";
 import type { HomebrewEntry } from "../../api";
 import { LoadError } from "../../components/StatusNotes";
-import type { HomebrewCreditInfo } from "../wizard/types";
+import type { HomebrewCreditInfo, LevelUpSubclassOption } from "../wizard/types";
+
+import { RuleText } from "./panels";
 
 const HOMEBREW_SITE = "https://homebrew.voronin.app";
 const REST_UK = { short: "короткого", long: "тривалого" } as const;
@@ -196,5 +198,64 @@ export function HomebrewAdd({
         </p>
       ) : null}
     </section>
+  );
+}
+
+/** Підклас з каталогу homebrew на підвищенні рівня: опис, вміння з текстами, закляття й подяка — усе з плану. */
+export function HomebrewSubclassBrief({
+  option,
+  highlightLevel,
+}: {
+  option: LevelUpSubclassOption;
+  highlightLevel?: number;
+}) {
+  const levels = Object.entries(option.spells?.by_level ?? {}).sort(([a], [b]) => Number(a) - Number(b));
+  return (
+    <div className="subclass-brief">
+      <p className="hint">
+        <HomebrewMark /> {option.name_uk ?? option.name_en} — з homebrew.voronin.app, не з книг.
+        {option.homebrew?.system ? ` ${option.homebrew.system}.` : null}
+      </p>
+      {option.description_uk ? (
+        <div className="subclass-brief__text">
+          <RuleText text={option.description_uk} />
+        </div>
+      ) : null}
+      {option.features.length ? (
+        <>
+          <h4 className="species-card__h4">Вміння за рівнями</h4>
+          <ul className="plain-list">
+            {option.features.map((feature) => (
+              <li key={`${feature.level}-${feature.name_en}`}>
+                <details className="reckoning" open={feature.level === highlightLevel}>
+                  <summary>
+                    {feature.level} рівень · {feature.name_uk ?? feature.name_en}
+                    {feature.level === highlightLevel ? <span className="meta"> · отримуєте зараз</span> : null}
+                  </summary>
+                  {feature.text_uk || feature.text ? <RuleText text={feature.text_uk || feature.text || ""} /> : null}
+                </details>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {levels.length ? (
+        <>
+          <h4 className="species-card__h4">
+            {option.spells?.mode === "expanded"
+              ? "Додаткові закляття у списку"
+              : "Закляття підкласу (завжди підготовлені)"}
+          </h4>
+          <ul className="plain-list">
+            {levels.map(([level, names]) => (
+              <li key={level}>
+                {level} рівень: {names.join(", ")}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      <HomebrewCredit credit={option.homebrew_credit} />
+    </div>
   );
 }

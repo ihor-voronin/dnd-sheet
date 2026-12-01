@@ -817,6 +817,11 @@ export interface LevelUpSubclassOption {
   name_uk: string | null;
   /** Усі вміння підкласу з рівнями: що він дає зараз і далі. */
   features: LevelUpSubclassFeature[];
+  /** Підклас з каталогу homebrew: опис і подяка приходять тут же (книжкові — окремим запитом). */
+  homebrew?: { key: string; system: string | null } | null;
+  homebrew_credit?: HomebrewCreditInfo | null;
+  description_uk?: string | null;
+  spells?: { mode: string | null; by_level: Record<string, string[]> } | null;
 }
 
 export interface LevelUpSubclassFeature {
@@ -836,6 +841,8 @@ export interface LevelUpSubclass {
   required: boolean;
   current: string | null;
   options: LevelUpSubclassOption[];
+  /** Каталог homebrew: `unavailable` — не відповів, показано лише книги. */
+  homebrew_status?: "ok" | "off" | "unavailable";
 }
 
 export interface LevelUpLimits {

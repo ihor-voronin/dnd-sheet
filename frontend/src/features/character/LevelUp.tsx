@@ -40,6 +40,7 @@ import { SubclassBrief } from "../wizard/SubclassBrief";
 import type { FeatEntry } from "../wizard/types";
 import type { LevelUpPlan, LevelUpReport, LevelUpView } from "../wizard/types";
 
+import { HomebrewMark, HomebrewSubclassBrief } from "./homebrew";
 import { RuleText } from "./panels";
 import { SpellsPreparePanel } from "./spells";
 import { featLabel, featureLabel, itemLabel, spellLabel, termLabel, ukSubclass, withEnglish } from "./uk";
@@ -127,6 +128,7 @@ export function LevelUpWizard({
 
   const view: LevelUpView | undefined = levelUp.data;
   const plan = view?.plans.find((item) => item.class_key === classKey) ?? null;
+  const chosenHomebrew = plan?.subclass?.options.find((option) => option.id === subclassKey && option.homebrew) ?? null;
   const gain = plan ? spellGain(plan) : { cantrips: 0, leveled: 0 };
 
   // Відомі закляття класу, які можна замінити одним новим (бард, чаклун, чародій…).
@@ -537,7 +539,15 @@ export function LevelUpWizard({
                         onClick={() => setSubclassKey(option.id)}
                       >
                         <span>
-                          {withEnglish(subclassLabel(option.name_en), option.name_uk ?? ukSubclass(option.id))}
+                          {option.homebrew
+                            ? (option.name_uk ?? option.name_en)
+                            : withEnglish(subclassLabel(option.name_en), option.name_uk ?? ukSubclass(option.id))}
+                          {option.homebrew ? (
+                            <>
+                              {" "}
+                              <HomebrewMark />
+                            </>
+                          ) : null}
                         </span>
                         {option.features.some((item) => item.new) ? (
                           <span className="meta">
@@ -551,7 +561,14 @@ export function LevelUpWizard({
                     ))}
                   </div>
 
-                  {subclassKey ? <SubclassBrief subclassKey={subclassKey} highlightLevel={plan.new_level} /> : null}
+                  {plan.subclass.homebrew_status === "unavailable" ? (
+                    <p className="hint">homebrew.voronin.app зараз не відповідає — показано лише підкласи з книг.</p>
+                  ) : null}
+                  {chosenHomebrew ? (
+                    <HomebrewSubclassBrief option={chosenHomebrew} highlightLevel={plan.new_level} />
+                  ) : subclassKey ? (
+                    <SubclassBrief subclassKey={subclassKey} highlightLevel={plan.new_level} />
+                  ) : null}
                 </section>
               ) : null}
 

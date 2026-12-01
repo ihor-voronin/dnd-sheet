@@ -184,6 +184,37 @@ def features(data: Mapping[str, Any]) -> tuple[HomebrewFeature, ...]:
     return tuple(found)
 
 
+def subclass_spell_lines(data: Mapping[str, Any]) -> tuple[str | None, list[tuple[int, list[str]]]]:
+    """`(режим, [(рівень класу, [назви])])` з `data.subclass_spells`; закляття з homebrew — «закляття з homebrew (id)»."""
+    block = data.get("subclass_spells")
+    if not isinstance(block, Mapping):
+        return None, []
+    lines: list[tuple[int, list[str]]] = []
+    for raw_level, refs in (block.get("by_level") or {}).items():
+        names = [
+            str(ref["name_en"]) if ref.get("name_en") else f"закляття з homebrew ({ref.get('homebrew')})"
+            for ref in refs or ()
+            if isinstance(ref, Mapping) and (ref.get("name_en") or ref.get("homebrew"))
+        ]
+        if names and str(raw_level).isdigit():
+            lines.append((int(raw_level), names))
+    return block.get("mode"), sorted(lines)
+
+
+def subclass_spell_text(data: Mapping[str, Any], up_to: int | None = None) -> str:
+    """Текст вміння «Закляття підкласу»: що і з якого рівня класу; порожньо, якщо заклять немає."""
+    mode, lines = subclass_spell_lines(data)
+    shown = [(level, names) for level, names in lines if up_to is None or level <= up_to]
+    if not shown:
+        return ""
+    head = (
+        "Ці закляття додаються до списку вашого класу: обирайте їх як звичайні."
+        if mode == "expanded"
+        else "Ці закляття завжди підготовлені й не рахуються в ліміт підготовлених."
+    )
+    return "\n\n".join([head, *(f"{level} рівень: {', '.join(names)}" for level, names in shown)])
+
+
 def check_record(record: Mapping[str, Any]) -> list[str]:
     """Що в записі суперечить контракту homebrew. Порожній список — запис можна приймати."""
     data = record.get("data")
