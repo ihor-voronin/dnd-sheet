@@ -40,7 +40,7 @@ import { SubclassBrief } from "../wizard/SubclassBrief";
 import type { FeatEntry } from "../wizard/types";
 import type { LevelUpPlan, LevelUpReport, LevelUpView } from "../wizard/types";
 
-import { HomebrewMark, HomebrewSubclassBrief } from "./homebrew";
+import { HomebrewFeatGroup, HomebrewMark, HomebrewSubclassBrief } from "./homebrew";
 import { RuleText } from "./panels";
 import { SpellsPreparePanel } from "./spells";
 import { featLabel, featureLabel, itemLabel, spellLabel, termLabel, ukSubclass, withEnglish } from "./uk";
@@ -109,6 +109,7 @@ export function LevelUpWizard({
   const [asiSecond, setAsiSecond] = useState<AbilityCode>("dex");
   const [featId, setFeatId] = useState<string | null>(null);
   const [featAbility, setFeatAbility] = useState<string | null>(null);
+  const [featChoices, setFeatChoices] = useState<Record<string, string[]>>({});
   const [skill, setSkill] = useState<string | null>(null);
   const [tool, setTool] = useState<string | null>(null);
   const [replaceSpell, setReplaceSpell] = useState<{ from: string; to: string }>({ from: "", to: "" });
@@ -266,6 +267,8 @@ export function LevelUpWizard({
           if (!featId) throw new Error("оберіть рису або покращення характеристик");
           body.feat_key = featId;
           if (featAbility) body.feat_ability = featAbility;
+          const answered = Object.fromEntries(Object.entries(featChoices).filter(([, values]) => values.length));
+          if (featId.startsWith("hb:") && Object.keys(answered).length) body.effect_choices = answered;
         } else if (asiMode === "two") {
           body.ability_increases = { [asiFirst]: 2 };
         } else {
@@ -641,6 +644,21 @@ export function LevelUpWizard({
                           setFeatAbility(view?.feat_abilities?.[id]?.[0] ?? null);
                         }}
                       />
+                      {view?.homebrew_feats ? (
+                        <HomebrewFeatGroup
+                          status={view.homebrew_feats.status}
+                          options={view.homebrew_feats.options}
+                          value={featId}
+                          choices={featChoices}
+                          onPick={(key) => {
+                            setFeatId(key);
+                            setFeatAbility(null);
+                            setFeatChoices({});
+                          }}
+                          onChoices={setFeatChoices}
+                          labelOf={(code) => ABILITY_LABELS[code as AbilityCode] ?? skillLabel(code)}
+                        />
+                      ) : null}
                       {featId && (view?.feat_abilities?.[featId]?.length ?? 0) > 1 ? (
                         <label className="field">
                           <span>Риса дає +1 до характеристики — оберіть яку</span>

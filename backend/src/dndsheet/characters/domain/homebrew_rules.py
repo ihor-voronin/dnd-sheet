@@ -22,7 +22,7 @@ from dndsheet.shared.errors import ValidationError
 from dndsheet.shared.rules import BackgroundMechanics, ClassMechanics, SpeciesMechanics
 
 #: Що з homebrew персонаж бере як правила (решта категорій — лише текст, `characters.application.homebrew`).
-CATEGORIES = frozenset({"species", "subclass"})
+CATEGORIES = frozenset({"species", "subclass", "feat"})
 SPECIES_PARENT = "homebrew/species/"
 
 
@@ -61,7 +61,7 @@ class HomebrewSnapshot:
         entry_id = str(item.get("id") or "")
         version = item.get("version")
         if category not in CATEGORIES:
-            raise ValidationError(f"з homebrew правилами беремо лише вид чи підклас, не {category!r}")
+            raise ValidationError(f"з homebrew правилами беремо лише вид, підклас чи рису, не {category!r}")
         if record.get("id") != f"homebrew/{category}/{entry_id}" or record.get("category") != category:
             raise ValidationError(f"запис homebrew {entry_id!r}: id чи категорія не збігаються з compendium")
         if isinstance(version, bool) or not isinstance(version, int) or version < 1:
@@ -71,7 +71,8 @@ class HomebrewSnapshot:
             raise ValidationError(f"запис homebrew {entry_id!r}: недійсний id")
         data = record.get("data") or {}
         block = data.get(homebrew.HOMEBREW) or {}
-        if block.get("format") not in homebrew.FORMATS:
+        # Риса може мати лише data.effects (ефекти всього запису) без розділу вмінь.
+        if category != "feat" and block.get("format") not in homebrew.FORMATS:
             raise ValidationError(f"{record.get('name_en')!r}: правила беремо лише із записів формату 2")
         try:
             credit = homebrew.library_credit(item)

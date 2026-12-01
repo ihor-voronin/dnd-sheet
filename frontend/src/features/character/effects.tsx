@@ -2,13 +2,25 @@
  * «Від предметів і рис»: що дають книжкові предмети й риси (шар ефектів) і копії homebrew — з джерелом,
  * недіюче сірим із причиною (docs/effects.md). Числа вже враховано на листі; тут — звідки вони.
  */
-import { damageTypeLabel } from "../../labels";
-import type { HomebrewSpeciesPart, SheetEffect, SheetViewPayload } from "../wizard/types";
+import { useState } from "react";
+
+import { ABILITY_LABELS, SKILL_LABELS, damageTypeLabel } from "../../labels";
+import type { EffectChoice, HomebrewSpeciesPart, SheetEffect, SheetViewPayload } from "../wizard/types";
 
 import { HomebrewCredit, HomebrewTag } from "./homebrew";
 
 /** «Від предметів і рис»: що дає кожне джерело; недіюче — сірим із причиною (docs/effects.md). */
-export function EffectsCard({ effects }: { effects: SheetEffect[] }) {
+export function EffectsCard({
+  effects,
+  busy,
+  onChoose,
+}: {
+  effects: SheetEffect[];
+  busy?: boolean;
+  /** Зберегти вибір для ефекту з `choose`; без нього вибір лише показано. */
+  onChoose?: (key: string, values: string[]) => void;
+}) {
+  const asked = new Set<string>();
   const groups = new Map<string, SheetEffect[]>();
   for (const effect of effects) {
     const key = `${effect.source.kind}:${effect.source.key}`;
@@ -34,12 +46,24 @@ export function EffectsCard({ effects }: { effects: SheetEffect[] }) {
                 ) : null}
               </span>
               <ul>
-                {items.map((effect) => (
-                  <li key={effect.id} className={effect.active ? undefined : "effects-list__off"}>
-                    {effect.text}
-                    {effect.reason ? <span className="hint"> — {effect.reason}</span> : null}
-                  </li>
-                ))}
+                {items.map((effect) => {
+                  const choice = effect.choice;
+                  const first = choice ? !asked.has(choice.key) : false;
+                  if (choice) asked.add(choice.key);
+                  return (
+                    <li key={effect.id} className={effect.active ? undefined : "effects-list__off"}>
+                      {effect.text}
+                      {effect.reason ? <span className="hint"> — {effect.reason}</span> : null}
+                      {choice && first && onChoose ? (
+                        <EffectChoicePicker
+                          choice={choice}
+                          busy={busy}
+                          onSave={(values) => onChoose(choice.key, values)}
+                        />
+                      ) : null}
+                    </li>
+                  );
+                })}
               </ul>
               {items.some((item) => item.partial) ? (
                 <span className="hint">Частково автоматично: решта — у тексті предмета.</span>
@@ -50,6 +74,80 @@ export function EffectsCard({ effects }: { effects: SheetEffect[] }) {
         })}
       </ul>
     </section>
+  );
+}
+
+/** Підпис варіанта: характеристика, навичка, тип урону — українською; решта як є. */
+function optionLabel(value: string): string {
+  return ABILITY_LABELS[value] ?? SKILL_LABELS[value] ?? damageTypeLabel(value);
+}
+
+/** Вибір для ефекту з `choose`: зі списку (рівно `count`) або вільні значення через кому. */
+export function EffectChoicePicker({
+  choice,
+  busy,
+  onSave,
+}: {
+  choice: EffectChoice;
+  busy?: boolean;
+  onSave: (values: string[]) => void;
+}) {
+  const [picked, setPicked] = useState<string[]>(choice.chosen);
+  const [text, setText] = useState(choice.chosen.join(", "));
+  const label = choice.count > 1 ? `Оберіть ${choice.count}` : "Оберіть";
+  if (!choice.options) {
+    const values = text
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+    return (
+      <div className="effect-choice">
+        <label>
+          {label} (через кому) <input value={text} onChange={(event) => setText(event.target.value)} disabled={busy} />
+        </label>{" "}
+        <button
+          type="button"
+          className="button button--small"
+          disabled={busy || values.length !== choice.count}
+          onClick={() => onSave(values)}
+        >
+          Зберегти
+        </button>
+      </div>
+    );
+  }
+  const toggle = (value: string) =>
+    setPicked((current) =>
+      current.includes(value)
+        ? current.filter((item) => item !== value)
+        : choice.count === 1
+          ? [value]
+          : [...current, value].slice(-choice.count),
+    );
+  return (
+    <div className="effect-choice" role="group" aria-label={label}>
+      <span className="hint">{label}: </span>
+      {choice.options.map((value) => (
+        <button
+          key={value}
+          type="button"
+          className={`chip ${picked.includes(value) ? "chip--active" : ""}`}
+          aria-pressed={picked.includes(value)}
+          disabled={busy}
+          onClick={() => toggle(value)}
+        >
+          {optionLabel(value)}
+        </button>
+      ))}{" "}
+      <button
+        type="button"
+        className="button button--small"
+        disabled={busy || picked.length !== choice.count}
+        onClick={() => onSave(picked)}
+      >
+        Зберегти
+      </button>
+    </div>
   );
 }
 

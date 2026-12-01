@@ -35,6 +35,7 @@ import {
   removeCustomFeature,
   restCharacter,
   setCharacterClassChoice,
+  setCharacterEffectChoice,
   setCharacterExpertise,
   setCharacterSpeciesFeat,
   setCharacterSpeciesSource,
@@ -1014,7 +1015,13 @@ export function CharacterView({
             </section>
 
             {character.species?.homebrew?.length ? <HomebrewSpeciesCard parts={character.species.homebrew} /> : null}
-            {sheet.effects?.length ? <EffectsCard effects={sheet.effects} /> : null}
+            {sheet.effects?.length ? (
+              <EffectsCard
+                effects={sheet.effects}
+                busy={busy}
+                onChoose={(key, values) => run(setCharacterEffectChoice(id, key, values, versionRef.current))}
+              />
+            ) : null}
 
             <section className="sheet-card">
               <h2 className="sheet-card__title">
