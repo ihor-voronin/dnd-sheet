@@ -166,3 +166,19 @@ def test_without_homebrew_the_step_is_the_books_only(client: TestClient) -> None
     assert _species(client, draft_id)["homebrew_status"] == "off"
     refused = client.put(f"{WIZARD}/{draft_id}/steps/species", json={"name": "Дарія", "species_key": MUSHROOM})
     assert refused.status_code == 422 and "вимкнено" in refused.json()["detail"]
+
+
+def test_open_material_traits_come_from_bold_paragraphs() -> None:
+    # Види з Open5e (Tome of Heroes) не мають features: риси — абзаци «**Назва.** текст».
+    from dndsheet.characters.api.homebrew_options import text_traits
+
+    intro, traits = text_traits(
+        "Ваш персонаж-котолюд має такі риси.\n\n**Темний зір.** Ви бачите в темряві.\n\n"
+        "Кольорів не розрізняєте.\n\n**Котячі кігті.** Природна зброя."
+    )
+    assert intro == "Ваш персонаж-котолюд має такі риси."
+    assert traits == [
+        ("Темний зір", "Ви бачите в темряві.\n\nКольорів не розрізняєте."),
+        ("Котячі кігті", "Природна зброя."),
+    ]
+    assert text_traits("Лише опис.") == ("Лише опис.", [])
