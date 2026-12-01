@@ -260,3 +260,151 @@ def _bonus(
     if head == "hp_per_level":
         return [("max_hit_points", value * max(1, character.total_level), None, item)]
     return []  # spell_dc, attack, damage — з закляттями й атаками (фаза 2)
+
+
+# ---------------------------------------------------------------------------
+# володіння, чуття, швидкості, захисти, примітки, база КЗ
+# ---------------------------------------------------------------------------
+
+#: Категорія ефекту `proficiency` → вид володіння dnd (рядки, щоб не тягти сюди перелік).
+PROFICIENCY_KINDS = {
+    "skill": "skill",
+    "save": "saving_throw",
+    "armor": "armor",
+    "weapon": "weapon",
+    "tool": "tool",
+    "language": "language",
+}
+#: Де на листі примітка: КЗ — біля КЗ; кидки, атаки, закляття — у примітках кидків; решта — біля чуттів.
+NOTE_PLACES = {
+    "armor_class": "armor_class",
+    "saving_throws": "rolls",
+    "skills": "rolls",
+    "attacks": "rolls",
+    "spells": "rolls",
+    "speed": "senses",
+    "senses": "senses",
+    "defenses": "senses",
+}
+
+
+def proficiencies(character: Any) -> list[Any]:  # noqa: ANN401 — Character → [Proficiency]
+    """Володіння з діючих ефектів (і компетентність — теж володіння), з джерелом-записом."""
+    from dndsheet.characters.domain.proficiencies import Proficiency, ProficiencyKind  # noqa: PLC0415
+
+    items = []
+    for entry in collect(character):
+        grant = entry.grant
+        if not entry.active or grant.kind != "proficiency" or grant.get("degree") == "half":
+            continue
+        kind = PROFICIENCY_KINDS.get(str(grant.get("category")))
+        for key in grant.get("keys") or ():
+            if kind and str(key).strip():
+                items.append(Proficiency(kind=ProficiencyKind(kind), value=str(key), source=entry.source))
+    return items
+
+
+@dataclass(frozen=True, slots=True)
+class ArmorBase:
+    """«КЗ 13 + Спр» з ефекту: змагається з бронею й іншими способами, береться найкраще."""
+
+    value: int
+    add: tuple[str, ...]
+    max_dex: int | None
+    when: frozenset[str]
+    label: str
+
+
+@dataclass(frozen=True, slots=True)
+class Extras:
+    """Що ефекти дають листу, крім доданків-модифікаторів."""
+
+    senses_set: dict[str, int]
+    senses_bonus: dict[str, int]
+    speeds_set: dict[str, int]
+    speeds_bonus: dict[str, int]
+    speeds_equal_walk: frozenset[str]
+    resistances: tuple[str, ...]
+    immunities: tuple[str, ...]
+    vulnerabilities: tuple[str, ...]
+    condition_immunities: tuple[str, ...]
+    expertise: frozenset[str]
+    half_skills: frozenset[str]
+    armor_bases: tuple[ArmorBase, ...]
+    #: (місце на листі, ефект) — слова додає шар api (`effects_text`).
+    notes: tuple[tuple[str, ActiveGrant], ...]
+
+
+def extras(grants: Iterable[ActiveGrant]) -> Extras:  # noqa: C901 — перелік видів ефектів
+    senses_set: dict[str, int] = {}
+    senses_bonus: dict[str, int] = {}
+    speeds_set: dict[str, int] = {}
+    speeds_bonus: dict[str, int] = {}
+    equal_walk: set[str] = set()
+    defenses: dict[str, list[str]] = {"resistance": [], "immunity": [], "vulnerability": [], "conditions": []}
+    expertise: set[str] = set()
+    half: set[str] = set()
+    bases: list[ArmorBase] = []
+    notes: list[tuple[str, ActiveGrant]] = []
+    for item in grants:
+        if not item.active:
+            continue
+        grant = item.grant
+        kind = grant.kind
+        if kind == "sense":
+            sense, value = str(grant.get("sense")), int(grant.get("range") or 0)
+            if grant.get("mode") == "bonus":
+                senses_bonus[sense] = senses_bonus.get(sense, 0) + value
+            else:
+                senses_set[sense] = max(senses_set.get(sense, 0), value)
+        elif kind == "speed":
+            movement, mode, value = str(grant.get("movement")), grant.get("mode"), int(grant.get("value") or 0)
+            if mode == "equal_walk":
+                equal_walk.add(movement)
+            elif mode == "set":
+                speeds_set[movement] = max(speeds_set.get(movement, 0), value)
+            elif movement != "walk":  # бонус ходьби — модифікатор SPEED
+                speeds_bonus[movement] = speeds_bonus.get(movement, 0) + value
+        elif kind == "defense":
+            mode = str(grant.get("mode"))
+            for damage in grant.get("damage") or ():
+                if damage not in defenses[mode]:
+                    defenses[mode].append(str(damage))
+            for condition in grant.get("conditions") or ():
+                if condition not in defenses["conditions"]:
+                    defenses["conditions"].append(str(condition))
+        elif kind == "proficiency" and grant.get("category") == "skill":
+            keys = {str(key) for key in grant.get("keys") or ()}
+            if grant.get("degree") == "expertise":
+                expertise |= keys
+            elif grant.get("degree") == "half":
+                half |= keys
+        elif kind == "armor_class" and grant.get("mode") == "base":
+            bases.append(
+                ArmorBase(
+                    value=int(grant.get("value") or 10),
+                    add=tuple(str(a) for a in grant.get("add") or ()),
+                    max_dex=grant.get("max_dex") if isinstance(grant.get("max_dex"), int) else None,
+                    when=frozenset(str(w) for w in grant.get("when") or ()),
+                    label=item.label,
+                )
+            )
+        elif kind == "note":
+            notes.append((NOTE_PLACES.get(str(grant.get("place")), "rolls"), item))
+        elif kind == "advantage":
+            notes.append(("rolls", item))
+    return Extras(
+        senses_set=senses_set,
+        senses_bonus=senses_bonus,
+        speeds_set=speeds_set,
+        speeds_bonus=speeds_bonus,
+        speeds_equal_walk=frozenset(equal_walk),
+        resistances=tuple(defenses["resistance"]),
+        immunities=tuple(defenses["immunity"]),
+        vulnerabilities=tuple(defenses["vulnerability"]),
+        condition_immunities=tuple(defenses["conditions"]),
+        expertise=frozenset(expertise),
+        half_skills=frozenset(half),
+        armor_bases=tuple(bases),
+        notes=tuple(notes),
+    )

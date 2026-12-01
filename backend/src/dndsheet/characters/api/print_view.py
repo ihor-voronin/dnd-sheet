@@ -516,15 +516,28 @@ def _senses(sheet: Mapping[str, Any]) -> list[tuple[str, str]]:
         rows.append(("Темний зір", f"{sheet['darkvision']} фт"))
     if sheet.get("blindsight"):
         rows.append(("Сліпе чуття", f"{sheet['blindsight']} фт"))
+    for key, label in (("tremorsense", "Відчуття вібрацій"), ("truesight", "Істинний зір")):
+        if sheet.get(key):
+            rows.append((label, f"{sheet[key]} фт"))
+    from dndsheet.characters.api.effects_text import CONDITION, MOVEMENT_NOUN  # noqa: PLC0415
+
+    for movement, value in (sheet.get("speeds") or {}).items():
+        rows.append((MOVEMENT_NOUN.get(movement, movement), f"{value} фт"))
     if sheet.get("resistances"):
         rows.append(("Опір", ", ".join(DAMAGE_TYPES.get(value, value) for value in sheet["resistances"])))
+    for key, label in (("immunities", "Імунітет"), ("vulnerabilities", "Вразливість")):
+        if sheet.get(key):
+            rows.append((label, ", ".join(DAMAGE_TYPES.get(value, value) for value in sheet[key])))
+    if sheet.get("condition_immunities"):
+        rows.append(("Імунітет до станів", ", ".join(CONDITION.get(v, v) for v in sheet["condition_immunities"])))
     for note in sheet.get("resistance_notes", []) + sheet.get("roll_notes", []):
         text = note.get("text") if isinstance(note, Mapping) else str(note)
         if text:
             rows.append(("Примітка", text))
     # Що дають предмети й риси — з джерелом (docs/effects.md); недіюче не друкуємо.
     for effect in sheet.get("effects", []):
-        if effect.get("active"):
+        # Примітки й перевага вже в примітках вище.
+        if effect.get("active") and effect.get("kind") not in ("note", "advantage"):
             line = effect["source"]["line"]
             rows.append((line[:1].upper() + line[1:], effect["text"]))
     return rows

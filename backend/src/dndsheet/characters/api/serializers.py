@@ -31,6 +31,13 @@ from dndsheet.visuals.application import avatars
 _RESOURCE_UK = {"Superiority Dice": "Кістки переваги", "Luck Points": "Очки удачі"}
 
 
+def _effect_notes(computed: ComputedSheet, place: str) -> list[str]:
+    """Примітки й перевага з ефектів на своєму місці листа: «Перевага: Скритність — від предмета «Плащ ельфів»»."""
+    from dndsheet.characters.api.effects_text import note_line  # noqa: PLC0415
+
+    return [note_line(item) for where, item in computed.effect_notes if where == place]
+
+
 def _effect_rows(character: Character, computed: ComputedSheet) -> list[dict[str, Any]]:
     from dndsheet.characters.api.effects_text import effect_rows  # noqa: PLC0415 — effects_text бере звідси подяку
 
@@ -84,7 +91,7 @@ def computed_sheet(
         "armor_class": {
             "value": computed.armor_class,
             "parts": [{"label": part.label, "value": part.value} for part in computed.armor_class_parts],
-            "notes": list(computed.armor_class_notes),
+            "notes": [*computed.armor_class_notes, *_effect_notes(computed, "armor_class")],
         },
         "initiative": computed.initiative,
         "speed": computed.speed,
@@ -93,9 +100,16 @@ def computed_sheet(
         "passive_insight": computed.passive_insight,
         "darkvision": computed.darkvision,
         "blindsight": computed.blindsight,
+        "tremorsense": computed.tremorsense,
+        "truesight": computed.truesight,
+        # Політ, плавання, лазіння, копання (з ефектів предметів і рис), фути.
+        "speeds": dict(computed.speeds),
         "resistances": list(computed.resistances),
-        "resistance_notes": list(computed.resistance_notes),
-        "roll_notes": list(computed.roll_notes),
+        "immunities": list(computed.immunities),
+        "vulnerabilities": list(computed.vulnerabilities),
+        "condition_immunities": list(computed.condition_immunities),
+        "resistance_notes": [*computed.resistance_notes, *_effect_notes(computed, "senses")],
+        "roll_notes": [*computed.roll_notes, *_effect_notes(computed, "rolls")],
         # Ефекти записів (предмети й риси з книг, копії homebrew): що дають, від кого, чи діють (docs/effects.md).
         "effects": _effect_rows(character, computed),
         "attunement_limit": character.attunement_limit,

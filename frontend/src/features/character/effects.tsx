@@ -2,7 +2,8 @@
  * «Від предметів і рис»: що дають книжкові предмети й риси (шар ефектів) і копії homebrew — з джерелом,
  * недіюче сірим із причиною (docs/effects.md). Числа вже враховано на листі; тут — звідки вони.
  */
-import type { SheetEffect } from "../wizard/types";
+import { damageTypeLabel } from "../../labels";
+import type { SheetEffect, SheetViewPayload } from "../wizard/types";
 
 import { HomebrewCredit, HomebrewTag } from "./homebrew";
 
@@ -49,5 +50,55 @@ export function EffectsCard({ effects }: { effects: SheetEffect[] }) {
         })}
       </ul>
     </section>
+  );
+}
+
+const MOVEMENT_LABELS: Record<string, string> = { fly: "Політ", swim: "Плавання", climb: "Лазіння", burrow: "Копання" };
+/** Стани PHB — як у глосарії (content/glossary.uk.yml). */
+const CONDITION_LABELS: Record<string, string> = {
+  blinded: "осліплений",
+  charmed: "зачарований",
+  deafened: "оглухлий",
+  exhaustion: "виснаження",
+  frightened: "переляканий",
+  grappled: "схоплений",
+  incapacitated: "недієздатний",
+  invisible: "невидимий",
+  paralyzed: "паралізований",
+  petrified: "скамʼянілий",
+  poisoned: "отруєний",
+  prone: "збитий з ніг",
+  restrained: "стриманий",
+  stunned: "приголомшений",
+  unconscious: "непритомний",
+};
+
+type SenseSheet = Pick<
+  SheetViewPayload,
+  "tremorsense" | "truesight" | "speeds" | "immunities" | "vulnerabilities" | "condition_immunities"
+>;
+
+/** Рядки «Чуття та опір» з ефектів предметів і рис: інші чуття, швидкості, імунітети, вразливості. */
+export function EffectSenseRows({ sheet }: { sheet: SenseSheet }) {
+  const rows: [string, string][] = [];
+  if (sheet.tremorsense) rows.push(["Відчуття вібрацій", `${sheet.tremorsense} фт`]);
+  if (sheet.truesight) rows.push(["Істинний зір", `${sheet.truesight} фт`]);
+  for (const [movement, value] of Object.entries(sheet.speeds ?? {})) {
+    rows.push([MOVEMENT_LABELS[movement] ?? movement, `${value} фт`]);
+  }
+  if (sheet.immunities?.length) rows.push(["Імунітет", sheet.immunities.map(damageTypeLabel).join(", ")]);
+  if (sheet.vulnerabilities?.length) rows.push(["Вразливість", sheet.vulnerabilities.map(damageTypeLabel).join(", ")]);
+  if (sheet.condition_immunities?.length) {
+    rows.push(["Імунітет до станів", sheet.condition_immunities.map((key) => CONDITION_LABELS[key] ?? key).join(", ")]);
+  }
+  return (
+    <>
+      {rows.map(([label, value]) => (
+        <li key={label}>
+          <span className="sheet-rows__label">{label}</span>
+          <span>{value}</span>
+        </li>
+      ))}
+    </>
   );
 }

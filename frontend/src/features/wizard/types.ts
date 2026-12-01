@@ -656,7 +656,15 @@ export interface SheetViewPayload {
   passive_insight?: number;
   darkvision: number;
   blindsight?: number;
+  tremorsense?: number;
+  truesight?: number;
+  /** Політ, плавання, лазіння, копання (з ефектів), фути. */
+  speeds?: Record<string, number>;
   resistances: string[];
+  immunities?: string[];
+  vulnerabilities?: string[];
+  /** Ключі станів PHB (frightened…): назви — CONDITION_LABELS у CharacterView. */
+  condition_immunities?: string[];
   /** Опір за умови: у люті, тотем Ведмедя, Стихійна спорідненість. */
   resistance_notes?: string[];
   /** Що дають предмети й риси (книжкові з шару ефектів і копії homebrew): діючі й ні, з джерелом. */

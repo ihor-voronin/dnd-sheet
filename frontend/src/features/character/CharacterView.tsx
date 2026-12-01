@@ -63,7 +63,7 @@ import { BackgroundPanel } from "./background";
 import { ClassChoices, SpeciesFeat, SpeciesSource } from "./classChoices";
 import { CustomFeaturesPanel } from "./customFeatures";
 import { EditableNumber, NumberField, Pips } from "./editing";
-import { EffectsCard } from "./effects";
+import { EffectSenseRows, EffectsCard } from "./effects";
 import { ExpertisePicker } from "./expertise";
 import { HomebrewAdd } from "./homebrew";
 import { HitDiceBlock, HitPointsBlock } from "./hp";
@@ -107,6 +107,7 @@ function partLabel(raw: string): string {
   if (raw === "shield") return "щит";
   if (raw === "bonus") return "бонус";
   if (raw.startsWith("from:")) return `від «${raw.slice("from:".length)}»`;
+  if (raw.startsWith("ability:")) return abilityLabel(raw.slice("ability:".length));
   if (raw === "override") return "вручну";
   if (raw === "manual-override") return "вписано вручну";
   const max = raw.match(/^level-1-max: (d\d+)$/);
@@ -994,6 +995,7 @@ export function CharacterView({
                   <span className="sheet-rows__label">Опір</span>
                   <span>{sheet.resistances.length ? sheet.resistances.map(damageTypeLabel).join(", ") : "—"}</span>
                 </li>
+                <EffectSenseRows sheet={sheet} />
                 {(sheet.roll_notes ?? []).map((note) => (
                   <li key={note}>
                     <span className="hint">{note}</span>
