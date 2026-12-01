@@ -156,3 +156,70 @@ def merge_species(
             log.info("homebrew: підрасу %s не показано — немає батька %s", snapshot.key, snapshot.parent_key)
             continue
         parent.setdefault("subspecies", []).append(species_payload(snapshot, item))
+
+
+# ---------------------------------------------------------------------------
+# підкласи на підвищенні рівня
+# ---------------------------------------------------------------------------
+
+
+def subclass_offer(
+    library: HomebrewLibrary | None,
+    class_key: str,
+) -> tuple[str, list[tuple[HomebrewSnapshot, CatalogItem]]]:
+    """`(стан, [(копія, рядок каталогу)])` — підкласи класу з каталогу homebrew (`kind=subclass&class=…`)."""
+    if library is None:
+        return "off", []
+    try:
+        items = library.catalog("subclass", class_key)
+    except (HomebrewUnavailable, ValueError):
+        log.warning("homebrew: каталог підкласів %s недоступний", class_key, exc_info=True)
+        return "unavailable", []
+
+    def load(item: CatalogItem) -> tuple[HomebrewSnapshot, CatalogItem] | None:
+        try:
+            return HomebrewSnapshot.from_item(library.record(item.id, item.version)), item
+        except (HomebrewUnavailable, ValidationError) as exc:
+            log.warning("homebrew: підклас %s не показано: %s", item.key, exc)
+            return None
+
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        loaded = [pair for pair in pool.map(load, items) if pair is not None]
+    loaded.sort(key=lambda pair: (pair[0].name_uk or pair[0].name_en).casefold())
+    return "ok", loaded
+
+
+def subclass_option(snapshot: HomebrewSnapshot, item: CatalogItem, new_level: int) -> dict[str, Any]:
+    """Підклас з homebrew у списку підвищення рівня — у тій самій формі, що й книжкові (`level_up._subclass_payload`)."""
+    record = snapshot.item.get("compendium") or {}
+    intro = FIRST_SECTION.split("\n" + str(record.get("text_uk") or record.get("text_en") or "").strip(), maxsplit=1)[
+        0
+    ]
+    mode, spell_lines = homebrew.subclass_spell_lines(snapshot.data)
+    return {
+        "id": snapshot.key,
+        "name_en": snapshot.name_en,
+        "name_uk": snapshot.name_uk or snapshot.name_en,
+        "source_id": "homebrew",
+        "description": intro.strip(),
+        "description_uk": intro.strip(),
+        "features": [
+            {
+                "name_en": feature.name,
+                "name_uk": feature.name,
+                "level": feature.level,
+                "new": feature.level == new_level,
+                # Тексти homebrew короткі, а окремого запиту «опис підкласу» для них немає — даємо всі.
+                "text": feature.text,
+                "text_uk": feature.text,
+            }
+            for feature in homebrew.features(snapshot.data)
+        ],
+        "homebrew": {"key": snapshot.key, "system": system_note(item.game_system)},
+        "homebrew_credit": homebrew_credit(item.credit),
+        **(
+            {"spells": {"mode": mode, "by_level": {str(level): names for level, names in spell_lines}}}
+            if spell_lines
+            else {}
+        ),
+    }

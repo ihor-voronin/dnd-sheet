@@ -19,7 +19,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Mapping
 
+from dndsheet.characters.application.homebrew_picks import RecordSource, fetch_snapshots
 from dndsheet.characters.domain.character import Character
+from dndsheet.characters.domain.homebrew_rules import HomebrewSnapshot, is_homebrew_key
 from dndsheet.characters.domain.ports import (
     CharacterRepository,
     FeatCatalog,
@@ -82,6 +84,8 @@ class LevelUpService:
     characters: CharacterRepository
     subclasses: SubclassCatalog | None = None
     feats: FeatCatalog | None = None
+    #: Записи homebrew для підкласу з каталогу (`homebrew_picks`); None — homebrew вимкнено.
+    homebrew: RecordSource | None = None
     calculator: DerivedStatsCalculator | None = None
     planner: LevelUpPlanner | None = None
 
@@ -133,6 +137,7 @@ class LevelUpService:
         waived = ignore_requirements and not plan.allowed
 
         subclass_key = self._subclass(plan, payload.get("subclass_key"))
+        picked = self._homebrew_subclass(character, plan, subclass_key)
         hp_mode, hp_roll = _hp_choice(payload.get("hp"), plan)
         increases, feat_key = self._asi_choice(plan, payload)
         feat_ability = self._feat_ability(feat_key, payload.get("feat_ability"))
@@ -183,6 +188,8 @@ class LevelUpService:
 
         # 3. підклас
         if subclass_key is not None:
+            if picked:
+                character.attach_homebrew(picked)
             character.set_subclass(plan.class_key, subclass_key)
 
         # 4. покращення характеристик або риса
@@ -271,11 +278,28 @@ class LevelUpService:
             raise ValidationError(f"{plan.class_name} не має підкласів")
         if plan.new_level < plan.subclass_level:
             raise ValidationError(f"підклас {plan.subclass_title!r} обирається з {plan.subclass_level} рівня")
+        if is_homebrew_key(key):
+            return key  # перевіряє _homebrew_subclass: копія запису й клас
         if self.subclasses is not None:
             known = self.subclasses.subclass_keys(plan.class_key)
             if known is not None:
                 key = resolve_subclass_key(key, known, label=plan.class_key)
         return key
+
+    def _homebrew_subclass(self, character: Character, plan: LevelPlan, key: str | None) -> list[HomebrewSnapshot]:
+        """Підклас з каталогу homebrew: копія запису цієї версії, підклас саме цього класу."""
+        if not is_homebrew_key(key):
+            return []
+        snapshots = fetch_snapshots(self.homebrew, [key], character.homebrew_rules)
+        chosen = next((item for item in [*snapshots, *character.homebrew_rules] if item.key == key), None)
+        if chosen is None or chosen.category != "subclass":
+            raise ValidationError("це не підклас з homebrew")
+        owner = str(chosen.data.get("class") or "").strip().casefold()
+        if owner != plan.class_key:
+            raise ValidationError(
+                f"підклас «{chosen.name_uk or chosen.name_en}» — не для класу {plan.class_name}: оберіть інший"
+            )
+        return snapshots
 
     def _asi_choice(self, plan: LevelPlan, payload: Mapping[str, Any]) -> tuple[dict[Ability, int], str | None]:
         raw = payload.get("ability_increases") or {}
