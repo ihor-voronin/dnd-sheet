@@ -73,7 +73,10 @@ def enrich_spells(
         meta = store[key]
         if meta:
             book_name = meta.get("book_name")
-            spell.update({name: value for name, value in meta.items() if name != "book_name"})
+            spell.update({name: value for name, value in meta.items() if name not in ("book_name", "book_level")})
+            # Закляття з предмета без cast_level — рівень з книги.
+            if spell.get("level") is None and isinstance(meta.get("book_level"), int):
+                spell["level"] = meta["book_level"]
             # Закляття домену й виду записані ключем («bless») — на листі назва як у книзі.
             name = str(spell.get("name_en") or "")
             if book_name and name == name.lower() and name.casefold() == book_name.casefold():
@@ -90,6 +93,7 @@ def _meta_for(service: CompendiumService, spell: dict[str, Any]) -> dict[str, An
     save = SAVE.search(text)
     return {
         "book_name": entry.name_en,
+        "book_level": data.get("level") if isinstance(data.get("level"), int) else None,
         "name_uk": entry.name_uk or entry_name_uk(entry.category.value, entry.name_en),
         "casting_time": _text(data.get("casting_time")),
         "range": _text(data.get("range")),

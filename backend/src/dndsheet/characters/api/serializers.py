@@ -70,6 +70,55 @@ def _effect_notes(computed: ComputedSheet, place: str) -> list[str]:
     return [note_line(item) for where, item in computed.effect_notes if where == place]
 
 
+def _effect_actions(character: Character, computed: ComputedSheet) -> list[dict[str, Any]]:
+    from dndsheet.characters.api.effects_text import SOURCE  # noqa: PLC0415
+
+    proficiency = computed.proficiency_bonus
+    mods = {ability.value: value for ability, value in computed.ability_modifiers.items()}
+    own_dc = max((item.save_dc for item in computed.spellcasting.classes), default=None)
+    rows: list[dict[str, Any]] = []
+    for entry in computed.effects:
+        grant = entry.grant
+        if not entry.active or grant.kind not in ("action", "feature"):
+            continue
+        attack = grant.get("attack") or {}
+        hit = None
+        if "bonus" in attack:
+            hit = int(attack["bonus"])
+        elif attack.get("ability") in mods:
+            hit = proficiency + mods[attack["ability"]]
+        save = grant.get("save") or {}
+        dc: Any = save.get("dc")
+        if dc == "own":
+            dc = own_dc
+        elif isinstance(dc, str) and dc.startswith("8+prof+"):
+            dc = 8 + proficiency + mods.get(dc.removeprefix("8+prof+"), 0)
+        damage = grant.get("damage") or {}
+        dice = str(damage.get("dice") or "")
+        if dice and damage.get("add") in mods and mods[damage["add"]]:
+            dice = f"{dice}{mods[damage['add']]:+d}"
+        cost = (grant.get("cost") or {}).get("charges")
+        rows.append(
+            {
+                "id": f"effect:{entry.source.key}:{grant.id}",
+                "kind": grant.kind,
+                "name": str(grant.get("name") or ""),
+                "text": str(grant.get("text") or ""),
+                "activation": str(grant.get("activation") or "other"),
+                "range": str(grant.get("range") or ""),
+                "attack_bonus": hit,
+                "save": {"ability": save.get("ability"), "dc": dc} if save else None,
+                "damage": {"dice": dice, "type": damage.get("type")} if dice else None,
+                "cost_charges": cost,
+                # Лічильник «N разів до відпочинку» — у feature_resources з тим самим ключем.
+                "resource_key": f"effect:{entry.source.key}:{grant.id}" if grant.get("uses") else None,
+                "source": f"{SOURCE.get(entry.source.kind.value, 'від')} «{entry.label}»",
+                "homebrew": entry.homebrew,
+            }
+        )
+    return rows
+
+
 def _effect_rows(character: Character, computed: ComputedSheet) -> list[dict[str, Any]]:
     from dndsheet.characters.api.effects_text import effect_rows  # noqa: PLC0415 — effects_text бере звідси подяку
 
@@ -144,6 +193,8 @@ def computed_sheet(
         "roll_notes": [*computed.roll_notes, *_effect_notes(computed, "rolls")],
         # Ефекти записів (предмети й риси з книг, копії homebrew): що дають, від кого, чи діють (docs/effects.md).
         "effects": _effect_rows(character, computed),
+        # Дії й уміння з ефектів (паличка, перстень, риса): атака чи КС і урон уже пораховані.
+        "effect_actions": _effect_actions(character, computed),
         "attunement_limit": character.attunement_limit,
         "hit_points": {
             "maximum": computed.hit_points.maximum,
@@ -414,7 +465,8 @@ def spells(character: Character, computed: ComputedSheet) -> list[dict[str, Any]
     return [
         {
             "name_en": row.name_en,
-            "level": row.level,
+            # -1 — рівень невідомий (закляття з предмета без cast_level): допише довідник.
+            "level": row.level if row.level >= 0 else None,
             "class_key": row.class_key,
             "entry_id": entry_ids.get(row.name_en.casefold()),
             "prepared": row.prepared,
@@ -428,6 +480,9 @@ def spells(character: Character, computed: ComputedSheet) -> list[dict[str, Any]
             # довідник (див. `spell_meta.enrich_spells`).
             "description": row.description,
             "note": row.note,
+            # Закляття з предмета: свій КС чи бонус атаки (None — як у персонажа).
+            **({"dc": row.fixed_dc} if row.fixed_dc is not None else {}),
+            **({"attack_bonus": row.fixed_attack} if row.fixed_attack is not None else {}),
             # Короткі дані власного закляття вписав гравець; книжковим їх
             # дописує довідник, тож тут їх немає.
             **(

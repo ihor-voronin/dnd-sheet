@@ -181,6 +181,7 @@ SPELL_SOURCE_LABELS: dict[str, tuple[str, str]] = {
     "pact-boon": ("від дару угоди", "pact boon"),
     "secrets": ("магічні таємниці", "magical secrets"),
     "feature": ("від уміння класу", "class feature"),
+    "effect": ("від предметів і рис", "from items and feats"),
 }
 
 
@@ -213,6 +214,8 @@ def spell_source_label(source: str) -> LocalizedText:
 
 
 def spell_level_label(level: int) -> LocalizedText:
+    if level < 0:  # закляття з предмета без рівня в ефекті
+        return LocalizedText(uk="закляття", en="spell")
     if level == 0:
         return LocalizedText(uk="заговір", en="cantrip")
     return LocalizedText(uk=f"{level} рівня", en=f"level {level}")
