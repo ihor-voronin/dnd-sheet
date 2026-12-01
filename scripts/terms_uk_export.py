@@ -16,7 +16,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "frontend" / "src" / "features" / "character" / "uk.ts"
 TARGET = ROOT / "content" / "translations" / "terms" / "names.json"
-PAIR = re.compile(r'^\s*"?([^":]+?)"?\s*:\s*"([^"]+)",', re.M)
+#: Пара «ключ: "назва",» в одному рядку; коментар над нею не входить у ключ.
+PAIR = re.compile(r'^[ \t]*"?([^":\n]+?)"?[ \t]*:[ \t]*"([^"]+)",', re.M)
 
 
 def block(text: str, name: str) -> str:
