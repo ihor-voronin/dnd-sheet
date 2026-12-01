@@ -108,8 +108,9 @@ class Effects:
         return grant.active or self.active or default
 
 
-#: Де може бути `data.effects` (вміння формату 2 мають свої `features[].effects`).
-RECORD_CATEGORIES = frozenset({"item", "feat", "optionalfeature", "background"})
+#: Де може бути `data.effects` (вміння формату 2 мають свої `features[].effects`). Вид — для рис, записаних
+#: текстом без розділу вмінь (відкриті матеріали): ефекти всього виду, рівень персонажа.
+RECORD_CATEGORIES = frozenset({"item", "feat", "optionalfeature", "background", "species"})
 FEATURE_CATEGORIES = frozenset({"class", "subclass", "species"})
 #: Звуження умови предмета: ефект може лише посилити умову блоку.
 ACTIVE_ORDER = {"carried": 0, "equipped": 1, "attuned": 2}

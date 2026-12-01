@@ -17,6 +17,8 @@ The model and the owner's other decisions are in voronin.app.homebrew
 | A homebrew copy in a character (`hb:<id>@<n>`) | `data.effects` / `data.homebrew.features[].effects` of the copy |
 | A book record | the overlay layer `content/effects/<source>/<category>.jsonl`, keyed by compendium id |
 
+`data.effects` is allowed on items, feats, optional features, backgrounds and species. On a species it is for traits written as text with no feature list, as in open materials; it applies at character level. Class, subclass and species features use `features[].effects`.
+
 Book effects go in an overlay, not into `content/compendium/*.jsonl`, for two reasons. The corpus is rebuilt
 from raw sources (`scripts/ingest`), and its per-category `data` keys are checked as exact sets. The
 translation layers (`content/translations/…`) work the same way.

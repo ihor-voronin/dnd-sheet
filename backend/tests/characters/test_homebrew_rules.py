@@ -177,3 +177,26 @@ def test_a_homebrew_subspecies_of_a_dnd_species(snapshots) -> None:  # noqa: ANN
     )
     with pytest.raises(ValidationError, match="не належить"):
         character.set_species("elf", DEEP_HALFLING)
+
+
+def test_species_level_effects_apply_at_character_level(rules, calculator, items) -> None:  # noqa: ANN001
+    """Вид, чиї риси записано текстом (відкриті матеріали), несе ефекти всього запису в `data.effects`."""
+    from dndsheet.compendium.domain.effects import rule_problems
+
+    item = copy.deepcopy(items[MUSHROOM])
+    item["compendium"]["data"]["effects"] = {
+        "format": 1,
+        "coverage": "partial",
+        "grants": [
+            {"id": "stealth", "type": "proficiency", "category": "skill", "keys": ["stealth"]},
+            {"id": "spores", "type": "note", "place": "features", "text": "Спори: див. текст виду.", "level": 3},
+        ],
+    }
+    assert rule_problems(item["compendium"]) == []
+    snapshot = HomebrewSnapshot.from_item(item)
+    character = make_character(rules, homebrew_rules=(snapshot,))
+    character.set_species(MUSHROOM)
+    sheet = calculator.compute(character)
+    assert sheet.skill_proficiency[Skill.STEALTH]
+    found = {grant.grant.id: grant for grant in sheet.effects if grant.source.key == MUSHROOM}
+    assert found["stealth"].active and not found["spores"].active  # рівень 1 < 3
