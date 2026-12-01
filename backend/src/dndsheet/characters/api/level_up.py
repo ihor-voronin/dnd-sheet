@@ -22,6 +22,7 @@ from dndsheet.characters.api.features import (
     subclass_features,
     subclass_intro,
 )
+from dndsheet.characters.api.homebrew_options import subclass_offer, subclass_option
 from dndsheet.characters.application.level_up import LevelUpService
 from dndsheet.characters.domain.proficiencies import ProficiencyKind
 from dndsheet.characters.domain.services.feature_resources import name_of
@@ -37,6 +38,7 @@ def level_up_payload(
     service: LevelUpService,
     compendium: CompendiumService,
     cache: dict[str, Any] | None = None,
+    homebrew_library: Any = None,  # noqa: ANN401 — HomebrewLibrary | None
 ) -> dict[str, Any]:
     """План наступного рівня для кожного класу."""
     plans = service.planner.plans(character)
@@ -55,11 +57,15 @@ def level_up_payload(
         },
         "plans": [
             {
-                **plan_payload(
+                **_with_homebrew_subclasses(
+                    plan_payload(
+                        plan,
+                        compendium,
+                        cache,
+                        current_subclass=_current_subclass(character, plan.class_key),
+                    ),
                     plan,
-                    compendium,
-                    cache,
-                    current_subclass=_current_subclass(character, plan.class_key),
+                    homebrew_library,
                 ),
                 "skill_options": _multiclass_skills(character, plan),
                 # Бард при мультикласі: один музичний інструмент (PHB, p. 164).
@@ -68,6 +74,20 @@ def level_up_payload(
             for plan in plans
         ],
     }
+
+
+def _with_homebrew_subclasses(payload: dict[str, Any], plan: LevelPlan, library: Any) -> dict[str, Any]:  # noqa: ANN401
+    """Підкласи з каталогу homebrew — після книжкових, з позначкою й подякою (рішення власника, хвиля 2)."""
+    subclass = payload.get("subclass")
+    if not subclass or not plan.subclass_required:
+        return payload
+    status, offer = subclass_offer(library, plan.class_key)
+    subclass["options"] = [
+        *subclass["options"],
+        *(subclass_option(snapshot, item, plan.new_level) for snapshot, item in offer),
+    ]
+    subclass["homebrew_status"] = status
+    return payload
 
 
 def _multiclass_skills(character, plan: LevelPlan) -> list[str]:  # noqa: ANN001

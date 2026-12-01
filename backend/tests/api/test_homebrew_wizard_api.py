@@ -149,7 +149,7 @@ def test_a_withdrawn_entry_or_homebrew_down_is_said_plainly(client: TestClient) 
     fake = client.app.state.homebrew  # type: ignore[attr-defined]
     fake.gone.add("hb-g7ybfk2m4q")
     gone = client.put(f"{WIZARD}/{draft_id}/steps/species", json={"name": "Дарія", "species_key": MUSHROOM})
-    assert gone.status_code == 422 and "оберіть вид ще раз" in gone.json()["detail"]
+    assert gone.status_code == 422 and "оберіть інший" in gone.json()["detail"]
     fake.gone.clear()
     fake.down = True
     down = client.put(f"{WIZARD}/{draft_id}/steps/species", json={"name": "Дарія", "species_key": MUSHROOM})

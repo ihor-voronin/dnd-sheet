@@ -44,13 +44,13 @@ def fetch_snapshots(
         if key in known:
             continue
         if source is None:
-            raise ValidationError("homebrew на сайті вимкнено: оберіть вид із книг")
+            raise ValidationError("homebrew на сайті вимкнено: оберіть варіант із книг")
         entry_id, version = split_key(key)
         try:
             item = source.record(entry_id, version)
         except NotFoundError as exc:
             raise ValidationError(
-                f"запису homebrew {entry_id} (версії {version}) уже немає серед відкритих — оберіть вид ще раз"
+                f"запису homebrew {entry_id} (версії {version}) уже немає серед відкритих — оберіть інший"
             ) from exc
         snapshot = HomebrewSnapshot.from_item(item)
         if snapshot.key != key:

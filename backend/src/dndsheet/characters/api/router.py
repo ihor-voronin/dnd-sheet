@@ -200,7 +200,7 @@ def _subclass_names(payload: dict, compendium: CompendiumService) -> None:
     """
     for entry in payload["character"]["classes"]:
         key = entry.get("subclass")
-        if not key:
+        if not key or entry.get("homebrew"):  # підклас з homebrew уже має назву з копії
             continue
         try:
             name_en = compendium.entry(key).name_en
@@ -1112,6 +1112,7 @@ def level_up_preview(character_id: str, request: Request) -> dict:
         _level_up_service(request),
         _compendium(request),
         getattr(request.app.state, "feature_cache", {}),
+        getattr(request.app.state, "homebrew", None),
     )
 
 

@@ -368,6 +368,7 @@ def _configure_homebrew(app: FastAPI) -> None:
     app.state.homebrew = HomebrewLibrary(base_url, signer) if signer and base_url else None
     # Візард бере вид і підрасу з каталогу homebrew (публічні записи, токен «dnd-catalog»).
     app.state.wizard.homebrew = HomebrewRecords(app.state.homebrew) if app.state.homebrew else None
+    app.state.level_up.homebrew = app.state.wizard.homebrew
     if signer is None:
         return
 

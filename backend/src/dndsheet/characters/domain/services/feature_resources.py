@@ -342,8 +342,49 @@ def resources_for(character: "Character", ability_modifiers: Mapping[Ability, in
             ),
         )
     return (
-        tuple(_with_feat_resources(character, resources)) + _custom_resources(character) + _effect_resources(character)
+        tuple(_with_feat_resources(character, resources))
+        + _homebrew_subclass_resources(character, ability_modifiers)
+        + _custom_resources(character)
+        + _effect_resources(character)
     )
+
+
+def _homebrew_subclass_resources(
+    character: "Character", ability_modifiers: Mapping[Ability, int]
+) -> tuple[FeatureResource, ...]:
+    """Лічильники вмінь підкласу з homebrew («2 рази до короткого», «бонус майстерності разів»)."""
+    from dndsheet.compendium.domain import homebrew  # noqa: PLC0415
+    from dndsheet.shared.kernel import proficiency_bonus  # noqa: PLC0415
+
+    snapshots = {snapshot.key: snapshot for snapshot in getattr(character, "homebrew_rules", ())}
+    found: list[FeatureResource] = []
+    for entry, definition in character.class_entries():
+        snapshot = snapshots.get(entry.subclass_key)
+        if snapshot is None:
+            continue
+        for index, feature in enumerate(homebrew.features(snapshot.data)):
+            if feature.uses is None or feature.per is None or feature.level > entry.level:
+                continue
+            if isinstance(feature.uses, int):
+                total = feature.uses
+            elif feature.uses == "proficiency_bonus":
+                total = proficiency_bonus(max(1, character.total_level))
+            else:
+                total = max(1, ability_modifiers.get(Ability(str(feature.uses).removesuffix("_mod")), 0))
+            key = f"{snapshot.key}:{index}"
+            found.append(
+                FeatureResource(
+                    key=key,
+                    name_en=feature.name,
+                    class_key=entry.class_key,
+                    class_name=definition.name_en,
+                    level=entry.level,
+                    total=total,
+                    used=min(character.state.feature_used.get(key, 0), total),
+                    recharge=SHORT if feature.per == "short" else LONG,
+                )
+            )
+    return tuple(found)
 
 
 #: Як ефект чарується чи діє → тип дії в «Діях».
