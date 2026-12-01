@@ -118,6 +118,12 @@ def collect(character: Any) -> tuple[ActiveGrant, ...]:  # noqa: ANN401 — Char
             add(
                 book.effects, GrantSource.of(SourceKind.FEAT, book.id), _title(feat), homebrew=False, level=total_level
             )
+    # Вибори класу (бойові стилі, виклики, маневри…) — назви; рядок шару шукаємо як optionalfeature/<slug назви>.
+    for values in (getattr(character, "active_class_choices", None) or {}).values():
+        for value in values:
+            book = _record_effects(character, f"optionalfeature/{_slug(value)}")
+            if book is not None:
+                add(book.effects, GrantSource.of(SourceKind.CLASS, book.id), value, homebrew=False, level=total_level)
     if character.background_key:
         book = _record_effects(character, f"background/{character.background_key}")
         if book is not None:
@@ -162,6 +168,11 @@ def _homebrew_sources(character: Any, total_level: int) -> Iterable[tuple[Any, S
     for entry in character.classes:
         if entry.subclass_key in snapshots:
             yield snapshots[entry.subclass_key], SourceKind.CLASS, max(1, entry.level)
+
+
+def _slug(name: str) -> str:
+    """«Devil's Sight» → «devil-s-sight», як хвости id корпусу."""
+    return "-".join(part for part in "".join(ch if ch.isalnum() else " " for ch in name.casefold()).split())
 
 
 def _title(key: str) -> str:
