@@ -172,6 +172,13 @@ class Character:
     # похідні властивості
     # ------------------------------------------------------------------
 
+    def attach_homebrew(self, snapshots: Iterable[HomebrewSnapshot]) -> None:
+        """Додати копії записів homebrew (ті самі ключі замінюються) — для підкласу з homebrew на підвищенні."""
+        merged = {snapshot.key: snapshot for snapshot in self.homebrew_rules}
+        merged.update((snapshot.key, snapshot) for snapshot in snapshots)
+        self.homebrew_rules = tuple(merged.values())
+        self.rules = with_snapshots(self.rules, self.homebrew_rules)
+
     @property
     def used_homebrew_rules(self) -> tuple[HomebrewSnapshot, ...]:
         """Копії homebrew, на які персонаж справді посилається (вид, підраса, підкласи й батьки підрас)."""

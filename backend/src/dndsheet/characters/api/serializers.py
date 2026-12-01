@@ -61,6 +61,18 @@ def _homebrew_species(character: Character) -> dict[str, Any]:
     return {"name_uk": shown.name_uk or shown.name_en, "homebrew": parts}
 
 
+def _homebrew_subclass(character: Character, key: str | None) -> dict[str, Any]:
+    snapshot = next((item for item in getattr(character, "homebrew_rules", ()) if item.key == key), None)
+    if snapshot is None:
+        return {}
+    return {
+        "subclass_name": snapshot.name_en,
+        "subclass_name_uk": snapshot.name_uk or snapshot.name_en,
+        "homebrew": snapshot.key,
+        "homebrew_credit": homebrew_credit(snapshot.credit),
+    }
+
+
 RECHARGE_WHEN = {
     "short": "на короткому відпочинку",
     "long": "на тривалому відпочинку",
@@ -401,6 +413,8 @@ def character_brief(character: Character) -> dict[str, Any]:
                 "subclass": entry.subclass_key,
                 "hit_die": definition.hit_die,
                 "requirements_ignored": entry.class_key in waiver_keys,
+                # Підклас з homebrew: назва й подяка з копії в персонажі (у довіднику його немає).
+                **_homebrew_subclass(character, entry.subclass_key),
             }
             for entry, definition in character.class_entries()
         ],

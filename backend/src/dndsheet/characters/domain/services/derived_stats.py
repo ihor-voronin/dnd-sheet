@@ -611,7 +611,11 @@ class DerivedStatsCalculator:
             views.append(
                 GrantedSpellView(name_en=name, spell_level=level, source=source, usage=usage, ability=ability)
             )
+        snapshots = {snapshot.key: snapshot for snapshot in getattr(character, "homebrew_rules", ())}
         for entry, definition in character.class_entries():
+            if entry.subclass_key in snapshots:
+                views.extend(_homebrew_subclass_spells(snapshots[entry.subclass_key], entry, definition))
+                continue
             spells = definition.subclass_spells_for(entry.subclass_key)
             if spells is None:
                 continue
@@ -657,6 +661,35 @@ class DerivedStatsCalculator:
     @staticmethod
     def class_mechanics_of(character: Character, class_key: str) -> ClassMechanics:
         return character.class_definition(class_key)
+
+
+def _homebrew_subclass_spells(snapshot, entry, definition) -> list[GrantedSpellView]:  # noqa: ANN001
+    """Закляття підкласу з homebrew (`data.subclass_spells`, режим prepared): завжди підготовлені з рівня класу.
+
+    Посилання на закляття з homebrew (`{"homebrew": "hb-…"}`) поки лише в тексті вміння: копії закляття персонаж
+    ще не тримає. Режим expanded — розширений список, з якого обирають; його показує вміння підкласу.
+    """
+    block = snapshot.data.get("subclass_spells") or {}
+    if block.get("mode") != "prepared":
+        return []
+    views: list[GrantedSpellView] = []
+    for raw_level, refs in sorted((block.get("by_level") or {}).items(), key=lambda item: int(item[0])):
+        class_level = int(raw_level)
+        if class_level > entry.level:
+            continue
+        spell_level = definition.max_spell_level(class_level) or 1
+        views.extend(
+            GrantedSpellView(
+                name_en=str(ref["name_en"]),
+                spell_level=spell_level,
+                source="subclass",
+                prepared=True,
+                class_key=entry.class_key,
+            )
+            for ref in refs
+            if isinstance(ref, dict) and ref.get("name_en")
+        )
+    return views
 
 
 def _sense(base: int, sense: str, extras: effect_modifiers.Extras) -> int:

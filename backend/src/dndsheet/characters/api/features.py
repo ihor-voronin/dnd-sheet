@@ -55,8 +55,12 @@ def enrich_features(
         # українською, оригінал лишається в payload для звірки з книгою.
         classes_uk.enrich_feature(feature)
 
+    snapshots = {snapshot.key: snapshot for snapshot in getattr(character, "homebrew_rules", ())}
     for entry, definition in character.class_entries():
         if not entry.subclass_key:
+            continue
+        if entry.subclass_key in snapshots:
+            features.extend(_homebrew_subclass_features(snapshots[entry.subclass_key], entry, definition))
             continue
         for item in _subclass_features(store, service, entry.subclass_key):
             if item["level"] > entry.level:
@@ -86,6 +90,43 @@ def enrich_features(
     )
     payload["features"] = features
     payload["feat_details"] = _feat_details(store, service, character)
+
+
+def _homebrew_subclass_features(snapshot: Any, entry: Any, definition: Any) -> list[dict[str, Any]]:  # noqa: ANN401
+    """Уміння підкласу з homebrew до рівня класу — з копії в персонажі, з позначкою й подякою."""
+    from dndsheet.characters.api.serializers import homebrew_credit  # noqa: PLC0415
+    from dndsheet.compendium.domain import homebrew  # noqa: PLC0415
+
+    name = snapshot.name_uk or snapshot.name_en
+    common = {
+        "class_key": entry.class_key,
+        "class_name": definition.name_en,
+        "source": "subclass",
+        "subclass_name": snapshot.name_en,
+        "subclass_name_uk": name,
+        "homebrew": snapshot.key,
+        "homebrew_credit": homebrew_credit(snapshot.credit),
+    }
+    spells = homebrew.subclass_spell_text(snapshot.data, up_to=entry.level)
+    title = "Закляття підкласу"
+    level = snapshot.data.get("level") or 1
+    spell_row = (
+        [{"name_en": title, "name_uk": title, "level": level, "description": spells, "text_uk": spells, **common}]
+        if spells
+        else []
+    )
+    return [
+        {
+            "name_en": feature.name,
+            "name_uk": feature.name,
+            "level": feature.level,
+            "description": feature.text,
+            "text_uk": feature.text,
+            **common,
+        }
+        for feature in homebrew.features(snapshot.data)
+        if feature.level <= entry.level
+    ] + spell_row
 
 
 def _feat_details(store: dict[str, Any], service: CompendiumService, character: Character) -> list[dict[str, Any]]:
