@@ -25,6 +25,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from dndsheet.compendium.domain import effects
+
 HOMEBREW = "homebrew"
 CATEGORIES = frozenset({"class", "subclass", "species", "background", "feat", "optionalfeature", "spell", "item"})
 ID_PATTERN = re.compile(
@@ -213,6 +215,8 @@ def check_record(record: Mapping[str, Any]) -> list[str]:
         parent = data.get(field)
         if version in FORMATS and parent is not None and not _parent(parent):
             problems.append(f"data.{field}: ключ dnd малими літерами або homebrew/<категорія>/hb-…")
+    # Ефекти (data.effects, item_base, magic_bonus, features[].effects): правила, яких не скаже схема.
+    problems.extend(effects.rule_problems(record))
     return problems
 
 
@@ -277,11 +281,14 @@ def _check_feature_v2(item: Any, where: str) -> list[str]:  # noqa: ANN401
         "text",
         "uses",
         "per",
+        "effects",
     }:
-        return [f"{where}: name, level, text і, разом, uses та per"]
+        return [f"{where}: name, level, text, effects і, разом, uses та per"]
     problems = _check_name_level(item, where)
     if not isinstance(item["text"], str):
         problems.append(f"{where}.text: рядок")
+    if "effects" in item and not isinstance(item["effects"], Mapping):
+        problems.append(f"{where}.effects: обʼєкт (effects.schema.json)")
     if ("uses" in item) != ("per" in item):
         problems.append(f"{where}: uses і per — разом або жодного")
     elif "uses" in item:

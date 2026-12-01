@@ -81,4 +81,15 @@ def rule_problems(record: Mapping[str, Any]) -> list[str]:  # noqa: C901 — п�
             level = grant.get("level")
             if feature_level is not None and isinstance(level, int) and level < feature_level:
                 problems.append(f"{where}.level: нижчий за рівень вміння ({feature_level})")
+            level_max = grant.get("level_max")
+            if isinstance(level_max, int) and level_max < (level if isinstance(level, int) else feature_level or 1):
+                problems.append(f"{where}.level_max: нижчий за level")
+            choose = grant.get("choose")
+            if (
+                isinstance(choose, Mapping)
+                and isinstance(choose.get("from"), list)
+                and isinstance(choose.get("count"), int)
+                and choose["count"] > len(choose["from"])
+            ):
+                problems.append(f"{where}.choose.count: більше, ніж є в from")
     return problems

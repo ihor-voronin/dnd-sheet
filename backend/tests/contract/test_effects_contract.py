@@ -15,6 +15,7 @@ from typing import Any
 import jsonschema
 import pytest
 from dndsheet.compendium.domain.effects import rule_problems
+from dndsheet.compendium.domain.homebrew import check_record, library_credit
 
 ROOT = Path(__file__).resolve().parents[3]
 SCHEMA_PATH = ROOT / "contract" / "effects.schema.json"
@@ -46,7 +47,7 @@ GRANTS = [
     {"id": "gauntlets", "type": "ability", "ability": "str", "mode": "set", "value": 19},
     {"id": "tome", "type": "ability", "ability": "int", "mode": "max", "value": 22},
     {"id": "cloak-ac", "type": "armor_class", "mode": "bonus", "value": 1},
-    {"id": "bracers", "type": "armor_class", "mode": "bonus", "value": 2, "when": "unarmored"},
+    {"id": "bracers", "type": "armor_class", "mode": "bonus", "value": 2, "when": ["unarmored", "no_shield"]},
     {"id": "hide", "type": "armor_class", "mode": "base", "value": 13, "add": ["dex"]},
     {"id": "boots", "type": "speed", "movement": "walk", "mode": "bonus", "value": 10},
     {"id": "wings", "type": "speed", "movement": "fly", "mode": "equal_walk"},
@@ -259,3 +260,158 @@ def test_the_homebrew_fixtures_follow_the_contract(schema: dict[str, Any]) -> No
         if "magic_bonus" in data:
             magic_bonus.validate(data["magic_bonus"])
         assert rule_problems(record) == [], record["id"]
+        assert check_record(record) == [], record["id"]
+        library_credit(item)  # подяка відкритого матеріалу читається (ValueError — ні)
+    categories = {item["category"] for item in entries}
+    assert {"item", "feat", "subclass"} <= categories
+    assert any(
+        (f.get("effects") or {})
+        for item in entries
+        for f in (item["compendium"]["data"].get("homebrew") or {}).get("features") or ()
+    )
+
+
+REVIEW_OK = [
+    {
+        "id": "a",
+        "type": "action",
+        "name": "Кігті",
+        "text": "x",
+        "activation": "action",
+        "damage": {"dice": "1d6", "type": "slashing", "add": "str"},
+    },
+    {
+        "id": "b",
+        "type": "action",
+        "name": "Подих",
+        "text": "x",
+        "activation": "action",
+        "damage": {"dice": "2d6", "type": "fire"},
+        "level_max": 10,
+    },
+    {
+        "id": "c",
+        "type": "action",
+        "name": "Подих",
+        "text": "x",
+        "activation": "action",
+        "damage": {"dice": "3d6", "type": "fire"},
+        "level": 11,
+    },
+    {"id": "d", "type": "feature", "name": "x", "text": "y", "uses": "level", "per": "long"},
+    {"id": "e", "type": "sense", "sense": "darkvision", "range": 30, "mode": "bonus"},
+    {
+        "id": "f",
+        "type": "action",
+        "name": "x",
+        "text": "y",
+        "activation": "action",
+        "damage": {"dice": "1d3", "type": "piercing"},
+    },
+]
+
+
+@pytest.mark.parametrize("grant", REVIEW_OK, ids=[grant["id"] for grant in REVIEW_OK])
+def test_what_homebrews_review_asked_for_validates(schema: dict[str, Any], grant: dict[str, Any]) -> None:
+    _validator(schema).validate(_effects(grant))
+
+
+def test_special_recharge_ammunition_and_d100(schema: dict[str, Any]) -> None:
+    validator = _validator(schema)
+    validator.validate(_effects(charges={"max": 1, "recharge": {"on": "special"}}))
+    validator.validate(_effects(charges={"max": 1, "recharge": {"on": "special", "amount": "1d100"}}))
+    _validator(schema, "item_base").validate({"kind": "ammunition", "key": "arrow"})
+    with pytest.raises(jsonschema.ValidationError):
+        _validator(schema, "item_base").validate({"kind": "ammunition", "key": "plate"})
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"id": "a", "type": "ability", "mode": "bonus", "value": 1, "choose": {"count": 1, "from": ["flying"]}},
+        {
+            "id": "a",
+            "type": "ability",
+            "ability": "str",
+            "mode": "bonus",
+            "value": 1,
+            "choose": {"count": 1, "from": ["dex"]},
+        },
+        {
+            "id": "a",
+            "type": "proficiency",
+            "category": "skill",
+            "keys": ["stealth"],
+            "choose": {"count": 1, "from": "any"},
+        },
+        {
+            "id": "a",
+            "type": "spell",
+            "spell": {"name_en": "Shield"},
+            "choose": {"count": 1, "from": [{"name_en": "Light"}]},
+        },
+        {"id": "a", "type": "armor_class", "mode": "bonus", "value": 2, "when": "unarmored"},
+        {"id": "a", "type": "sense", "sense": "darkvision", "range": 30, "mode": "double"},
+    ],
+)
+def test_review_refusals(schema: dict[str, Any], bad: dict[str, Any]) -> None:
+    with pytest.raises(jsonschema.ValidationError):
+        _validator(schema).validate(_effects(bad))
+
+
+def test_level_max_and_choose_count_rules() -> None:
+    low = _record(
+        "feat",
+        {"effects": _effects({"id": "a", "type": "note", "place": "skills", "text": "x", "level": 5, "level_max": 4})},
+    )
+    assert any("level_max" in p for p in rule_problems(low))
+    many = _record(
+        "feat",
+        {
+            "effects": _effects(
+                {
+                    "id": "a",
+                    "type": "ability",
+                    "mode": "bonus",
+                    "value": 1,
+                    "choose": {"count": 3, "from": ["str", "dex"]},
+                }
+            )
+        },
+    )
+    assert any("choose.count" in p for p in rule_problems(many))
+
+
+def test_a_format2_feature_may_carry_effects() -> None:
+    record = {
+        "id": "homebrew/subclass/hb-s3vh7c2wne",
+        "schema": "compendium-entry/1",
+        "source_id": "homebrew",
+        "category": "subclass",
+        "name_en": "Quiet Watch",
+        "name_uk": "Тиха варта",
+        "edition": "2014",
+        "license": "homebrew",
+        "status": "verified",
+        "text_en": "x",
+        "text_uk": "x",
+        "data": {
+            "class": "ranger",
+            "homebrew": {
+                "format": 2,
+                "features": [
+                    {
+                        "name": "Пильність",
+                        "level": 3,
+                        "text": "x",
+                        "effects": _effects(
+                            {"id": "a", "type": "bonus", "target": "initiative", "value": 2, "level": 3}
+                        ),
+                    }
+                ],
+            },
+        },
+    }
+    assert check_record(record) == []
+    record["data"]["homebrew"]["features"][0]["effects"] = "так"
+    assert any("effects" in p for p in check_record(record))
