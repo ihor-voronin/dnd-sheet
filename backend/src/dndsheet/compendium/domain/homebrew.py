@@ -5,8 +5,12 @@ docs/dnd-integration.md). Вони мають `license` і `source_id` «homebre
 у /kb, мапи сайту й пошук, а читачі беруть з них лише поля `data` — текст автора (`text_uk`,
 Markdown) не розбирається на скелет книги.
 
-Для чого у форматах dnd-sheet ключа нема, лежить у `data.homebrew`. Зараз це лише вміння з
-використаннями: `features: [{name, level, uses: {count, per: short|long}}]`.
+Для чого у форматах dnd-sheet ключа нема, лежить у `data.homebrew`: вміння `features`. Формат 1
+(без `format`) — лише вміння з використаннями, `{name, level, uses: {count, per: short|long}}`.
+Формат 2 (`format: 2`, новий збирач homebrew для class, subclass, species) — кожне вміння запису зі
+своїм текстом, `{name, level, text, uses?, per?}`, де uses — число або масштаб («proficiency_bonus»,
+«dex_mod»…); підраса на батькові з homebrew ще має `parent_version`. Закляття підкласу формату 2 —
+`data.subclass_spells`.
 
 Відкриті матеріали (Open5e: Kobold Press, Tal'dorei, A5E…) homebrew імпортує українською під OGL 1.0a,
 CC-BY-4.0 або ORC. Ці ліцензії вимагають подяки скрізь, де показано текст, тож запис бібліотеки має
@@ -29,6 +33,14 @@ ID_PATTERN = re.compile(
 #: Ключ версії в персонажі: `hb:<id запису>@<n>`, напр. `hb:hb-abcdefghij@3`.
 VERSION_KEY = re.compile(r"^hb:(hb-[a-z0-9]{10})@([1-9][0-9]*)$")
 RESTS = frozenset({"short", "long"})
+#: Масштаб використань формату 2: бонус майстерності або модифікатор характеристики (мінімум 1).
+USES_SCALING = re.compile(r"^(proficiency_bonus|(str|dex|con|int|wis|cha)_mod)$")
+FORMATS = frozenset({2})
+SPELL_MODES = frozenset({"prepared", "expanded"})
+#: Батько підкласу (`data.class`) чи підраси (`data.subrace_of`): ключ dnd або id запису homebrew.
+DND_PARENT = re.compile(r"^[a-z][a-z' -]*$")
+HOMEBREW_PARENT = re.compile(r"^homebrew/(class|species)/hb-[a-z0-9]{10}$")
+HOMEBREW_SPELL = re.compile(r"^hb-[a-z0-9]{10}$")
 
 #: «Джерело» — сам відкритий матеріал, «На основі» — копія гравця на його основі.
 CREDIT_KINDS = {"source": "Джерело", "based_on": "На основі"}
@@ -47,12 +59,17 @@ LICENSES_PAGE = "https://homebrew.voronin.app/licenses"
 
 @dataclass(frozen=True, slots=True)
 class HomebrewFeature:
-    """Вміння «N разів до відпочинку» з `data.homebrew.features`."""
+    """Вміння з `data.homebrew.features`.
+
+    Формат 1 — лише вміння з використаннями (`uses` — число, `text` порожній). Формат 2 — кожне вміння
+    запису зі своїм текстом; `uses` — число, масштаб («proficiency_bonus», «cha_mod») або None.
+    """
 
     name: str
     level: int
-    uses: int
-    per: str
+    uses: int | str | None
+    per: str | None
+    text: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,12 +166,20 @@ def is_homebrew(record: Mapping[str, Any]) -> bool:
 
 
 def features(data: Mapping[str, Any]) -> tuple[HomebrewFeature, ...]:
-    """Вміння з використаннями; для запису з помилками — `check_record` скаже, що не так."""
+    """Вміння обох форматів; для запису з помилками — `check_record` скаже, що не так."""
     block = data.get(HOMEBREW) or {}
-    return tuple(
-        HomebrewFeature(name=item["name"], level=item["level"], uses=item["uses"]["count"], per=item["uses"]["per"])
-        for item in block.get("features") or ()
-    )
+    found: list[HomebrewFeature] = []
+    for item in block.get("features") or ():
+        uses = item.get("uses")
+        if isinstance(uses, Mapping):  # формат 1
+            found.append(HomebrewFeature(name=item["name"], level=item["level"], uses=uses["count"], per=uses["per"]))
+        else:
+            found.append(
+                HomebrewFeature(
+                    name=item["name"], level=item["level"], uses=uses, per=item.get("per"), text=item.get("text") or ""
+                )
+            )
+    return tuple(found)
 
 
 def check_record(record: Mapping[str, Any]) -> list[str]:
@@ -176,37 +201,127 @@ def check_record(record: Mapping[str, Any]) -> list[str]:
         problems.append("категорія в id не збігається з category")
     if record.get("edition") != "2014":
         problems.append("edition має бути 2014")
-    problems.extend(_check_block(data.get(HOMEBREW)))
+    block = data.get(HOMEBREW)
+    problems.extend(_check_block(block, record.get("category"), data.get("subrace_of")))
+    version = block.get("format") if isinstance(block, Mapping) else None
+    if "subclass_spells" in data:
+        if record.get("category") != "subclass" or version not in FORMATS:
+            problems.append("data.subclass_spells є лише в subclass формату 2")
+        else:
+            problems.extend(_check_subclass_spells(data["subclass_spells"]))
+    for field in ("class", "subrace_of"):
+        parent = data.get(field)
+        if version in FORMATS and parent is not None and not _parent(parent):
+            problems.append(f"data.{field}: ключ dnd малими літерами або homebrew/<категорія>/hb-…")
     return problems
 
 
-def _check_block(block: Any) -> list[str]:  # noqa: ANN401 — довільний JSON
+def _parent(value: Any) -> bool:  # noqa: ANN401
+    return isinstance(value, str) and bool(DND_PARENT.match(value) or HOMEBREW_PARENT.match(value))
+
+
+def _check_block(block: Any, category: Any = None, subrace_of: Any = None) -> list[str]:  # noqa: ANN401
     if block is None:
         return []
-    if not isinstance(block, Mapping) or set(block) - {"features"}:
-        return ["data.homebrew: дозволено лише features"]
-    items = block.get("features")
-    if not isinstance(items, list) or not items:
-        return ["data.homebrew.features: непорожній список (без вмінь — без data.homebrew)"]
+    if not isinstance(block, Mapping) or set(block) - {"features", "format", "parent_version"}:
+        return ["data.homebrew: дозволено лише features, format і parent_version"]
+    version = block.get("format")
+    if "format" in block and version not in FORMATS:
+        return [f"data.homebrew.format: лише {sorted(FORMATS)}"]
     problems: list[str] = []
+    if "parent_version" in block:
+        parent = subrace_of if isinstance(subrace_of, str) else ""
+        if version not in FORMATS or category != "species" or not parent.startswith("homebrew/species/"):
+            problems.append("data.homebrew.parent_version: лише в підраси формату 2 на батькові з homebrew")
+        elif not _int(block["parent_version"]) or block["parent_version"] < 1:
+            problems.append("data.homebrew.parent_version: ціле ≥ 1")
+    items = block.get("features")
+    if version in FORMATS:
+        if not isinstance(items, list):
+            return [*problems, "data.homebrew.features: список"]
+    elif not isinstance(items, list) or not items:
+        return [*problems, "data.homebrew.features: непорожній список (без вмінь — без data.homebrew)"]
     for index, item in enumerate(items):
         where = f"data.homebrew.features[{index}]"
-        if not isinstance(item, Mapping) or set(item) != {"name", "level", "uses"}:
-            problems.append(f"{where}: рівно name, level, uses")
-            continue
-        uses = item["uses"]
-        if not isinstance(item["name"], str) or not item["name"].strip():
-            problems.append(f"{where}.name: непорожній рядок")
-        if not _int(item["level"]) or not 1 <= item["level"] <= 20:
-            problems.append(f"{where}.level: ціле 1–20")
-        if not isinstance(uses, Mapping) or set(uses) != {"count", "per"}:
-            problems.append(f"{where}.uses: рівно count і per")
-            continue
-        if not _int(uses["count"]) or uses["count"] < 1:
-            problems.append(f"{where}.uses.count: ціле ≥ 1")
-        if uses["per"] not in RESTS:
-            problems.append(f"{where}.uses.per: short або long")
+        problems.extend(_check_feature_v2(item, where) if version in FORMATS else _check_feature_v1(item, where))
     return problems
+
+
+def _check_name_level(item: Mapping[str, Any], where: str) -> list[str]:
+    problems: list[str] = []
+    if not isinstance(item["name"], str) or not item["name"].strip():
+        problems.append(f"{where}.name: непорожній рядок")
+    if not _int(item["level"]) or not 1 <= item["level"] <= 20:
+        problems.append(f"{where}.level: ціле 1–20")
+    return problems
+
+
+def _check_feature_v1(item: Any, where: str) -> list[str]:  # noqa: ANN401
+    if not isinstance(item, Mapping) or set(item) != {"name", "level", "uses"}:
+        return [f"{where}: рівно name, level, uses"]
+    problems = _check_name_level(item, where)
+    uses = item["uses"]
+    if not isinstance(uses, Mapping) or set(uses) != {"count", "per"}:
+        return [*problems, f"{where}.uses: рівно count і per"]
+    if not _int(uses["count"]) or uses["count"] < 1:
+        problems.append(f"{where}.uses.count: ціле ≥ 1")
+    if uses["per"] not in RESTS:
+        problems.append(f"{where}.uses.per: short або long")
+    return problems
+
+
+def _check_feature_v2(item: Any, where: str) -> list[str]:  # noqa: ANN401
+    if not isinstance(item, Mapping) or not {"name", "level", "text"} <= set(item) <= {
+        "name",
+        "level",
+        "text",
+        "uses",
+        "per",
+    }:
+        return [f"{where}: name, level, text і, разом, uses та per"]
+    problems = _check_name_level(item, where)
+    if not isinstance(item["text"], str):
+        problems.append(f"{where}.text: рядок")
+    if ("uses" in item) != ("per" in item):
+        problems.append(f"{where}: uses і per — разом або жодного")
+    elif "uses" in item:
+        uses = item["uses"]
+        if not ((_int(uses) and uses >= 1) or (isinstance(uses, str) and USES_SCALING.match(uses))):
+            problems.append(f"{where}.uses: ціле ≥ 1, proficiency_bonus або <характеристика>_mod")
+        if item["per"] not in RESTS:
+            problems.append(f"{where}.per: short або long")
+    return problems
+
+
+def _check_subclass_spells(block: Any) -> list[str]:  # noqa: ANN401
+    where = "data.subclass_spells"
+    if not isinstance(block, Mapping) or set(block) != {"mode", "by_level"}:
+        return [f"{where}: рівно mode і by_level"]
+    problems: list[str] = []
+    if block["mode"] not in SPELL_MODES:
+        problems.append(f"{where}.mode: prepared або expanded")
+    levels = block["by_level"]
+    if not isinstance(levels, Mapping):
+        return [*problems, f"{where}.by_level: обʼєкт рівень → список"]
+    for level, refs in levels.items():
+        if not (isinstance(level, str) and level.isdigit() and 1 <= int(level) <= 20):
+            problems.append(f"{where}.by_level: рівень {level!r} не 1–20")
+            continue
+        if not isinstance(refs, list) or not refs:
+            problems.append(f"{where}.by_level.{level}: непорожній список")
+            continue
+        for ref in refs:
+            if not _spell_ref(ref):
+                problems.append(f"{where}.by_level.{level}: {ref!r} — {{name_en}} або {{homebrew: hb-…}}")
+    return problems
+
+
+def _spell_ref(ref: Any) -> bool:  # noqa: ANN401
+    if not isinstance(ref, Mapping) or len(ref) != 1:
+        return False
+    if "name_en" in ref:
+        return isinstance(ref["name_en"], str) and bool(ref["name_en"].strip())
+    return isinstance(ref.get("homebrew"), str) and bool(HOMEBREW_SPELL.match(ref["homebrew"]))
 
 
 def _int(value: Any) -> bool:  # noqa: ANN401

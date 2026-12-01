@@ -76,6 +76,10 @@ def additions(
     origin = f"homebrew · {CATEGORY_UK.get(category, category)}"
     features = [CustomFeature(id=new_id(), name=name, text=text, origin=origin, homebrew=key, homebrew_credit=credit)]
     for feature in homebrew.features(data):
+        # Масштаб («proficiency_bonus», «cha_mod») рахує рівень персонажа — це прийде з вибором підкласу й
+        # виду; поки текст запису вже є у першому вмінні, лічильник — лише для числа.
+        if not isinstance(feature.uses, int) or feature.per is None:
+            continue
         features.append(
             CustomFeature(
                 id=new_id(),
