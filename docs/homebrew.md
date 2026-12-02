@@ -137,3 +137,11 @@ id's first segment (`labels.SOURCE_SHORT`; the backend mirror `sheets/domain/lab
 by a test); homebrew: `source.document_short` (credit `chip`, falling back to `document_title`), a player's own
 entry: «homebrew». MCP answers carry the same label as `book`; `get_creation_step` and `level_up_options` take
 `homebrew: true` to list homebrew options like the site's checkbox.
+
+**Own languages** (owner's decision, 2026-12-02): a homebrew species, subspecies or background may name its
+own language (`mechanics.languages_custom: [{name_en, name_uk}]`, shown as `name_uk`) and ask for more
+languages with the book's hint (`languages_custom_any: [{count, text_uk}]`, «мертві мови»); an effect may list
+`{"custom": {name_en, name_uk}}` beside dnd keys in `keys` and `choose.from`. Every language choice takes the
+player's own text too: the wizard's language fields always did, and a `choose: "any"` language effect now shows
+«Інша мова…» (`custom: true` on the choice). `languages` keeps dnd keys only; older copies with other strings
+are shown as they are. Form: `compendium-format.json` → `homebrew.languages`, `effects.rules`.

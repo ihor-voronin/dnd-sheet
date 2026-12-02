@@ -112,6 +112,13 @@ def _grant(kind: str, properties: dict[str, Any], required: list[str], *, choose
     return _obj({**common, **properties}, ["id", "type", *required], **extra)
 
 
+def _key_items(category: str, keys: list[str]) -> dict[str, Any]:
+    """Ключ dnd; мова — ще й своя мова запису: `{"custom": {"name_en", "name_uk"}}` (Void Speech, машинна мова)."""
+    if category == "language":
+        return {"oneOf": [{"enum": keys}, _ref("custom_language")]}
+    return {"enum": keys}
+
+
 def build() -> dict[str, Any]:
     bonus_targets = (
         ["saving_throws", *[f"saving_throws:{a}" for a in ABILITIES], "ability_checks",
@@ -196,7 +203,7 @@ def build() -> dict[str, Any]:
                     "minItems": 1,
                     "maxItems": 20,
                     "uniqueItems": True,
-                    "items": {"type": "string"},
+                    "items": {"type": ["string", "object"]},
                 },
                 "degree": {"enum": ["proficient", "expertise", "half"]},
             },
@@ -208,10 +215,15 @@ def build() -> dict[str, Any]:
                     "if": {"properties": {"category": {"const": category}}},
                     "then": {
                         "properties": {
-                            "keys": {"items": {"enum": keys}},
+                            "keys": {"items": _key_items(category, keys)},
                             "choose": {
                                 "properties": {
-                                    "from": {"oneOf": [{"const": "any"}, {"type": "array", "items": {"enum": keys}}]}
+                                    "from": {
+                                        "oneOf": [
+                                            {"const": "any"},
+                                            {"type": "array", "items": _key_items(category, keys)},
+                                        ]
+                                    }
                                 }
                             },
                         }
@@ -344,6 +356,18 @@ def build() -> dict[str, Any]:
         ),
         "$ref": "#/$defs/effects",
         "$defs": {
+            "custom_language": _obj(
+                {
+                    "custom": _obj(
+                        {
+                            "name_en": {"type": "string", "minLength": 1, "maxLength": 60},
+                            "name_uk": {"type": "string", "minLength": 1, "maxLength": 60},
+                        },
+                        ["name_en", "name_uk"],
+                    )
+                },
+                ["custom"],
+            ),
             "effects": _obj(
                 {
                     "format": {"const": 1},

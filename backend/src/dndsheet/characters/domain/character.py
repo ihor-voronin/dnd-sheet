@@ -753,7 +753,8 @@ class Character:
                 for name in species.tool_proficiencies
             )
             items.extend(
-                Proficiency(kind=ProficiencyKind.LANGUAGE, value=name, source=source) for name in species.languages
+                Proficiency(kind=ProficiencyKind.LANGUAGE, value=name, source=source)
+                for name in (*species.languages, *species.languages_custom)
             )
         background = self.background
         if background is not None:
@@ -768,7 +769,8 @@ class Character:
                 if not is_choice_label(name)
             )
             items.extend(
-                Proficiency(kind=ProficiencyKind.LANGUAGE, value=name, source=source) for name in background.languages
+                Proficiency(kind=ProficiencyKind.LANGUAGE, value=name, source=source)
+                for name in (*background.languages, *background.languages_custom)
             )
         # Resilient: володіння рятівним кидком обраної характеристики (PHB, p. 168).
         items.extend(

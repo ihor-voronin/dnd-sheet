@@ -135,6 +135,7 @@ def species_mechanics_full(item: SpeciesMechanics) -> dict[str, Any]:
         "tools_any": item.tools_any,
         "languages": list(item.languages),
         "languages_any_standard": item.languages_any_standard,
+        **_custom_languages(item),
         "darkvision": item.darkvision,
         "resistances": list(item.resistances),
         "ability_unresolved": item.ability_unresolved,
@@ -155,6 +156,16 @@ def species_mechanics_full(item: SpeciesMechanics) -> dict[str, Any]:
     }
 
 
+def _custom_languages(item: Any) -> dict[str, Any]:  # noqa: ANN401 — SpeciesMechanics | BackgroundMechanics
+    """Свої мови запису homebrew і мови на вибір з підказкою книги — лише там, де вони є."""
+    out: dict[str, Any] = {}
+    if item.languages_custom:
+        out["languages_custom"] = list(item.languages_custom)
+    if item.languages_custom_any:
+        out["languages_custom_any"] = [{"count": count, "text_uk": text} for count, text in item.languages_custom_any]
+    return out
+
+
 def background_mechanics_full(item: BackgroundMechanics) -> dict[str, Any]:
     return {
         "key": item.key,
@@ -165,6 +176,7 @@ def background_mechanics_full(item: BackgroundMechanics) -> dict[str, Any]:
         "tool_proficiencies": list(item.tool_proficiencies),
         "tools_any": item.tools_any,
         "languages_any_standard": item.languages_any_standard,
+        **_custom_languages(item),
         "feature_en": item.feature_en,
         "variants": list(item.variants),
     }

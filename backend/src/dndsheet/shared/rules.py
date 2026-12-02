@@ -577,6 +577,10 @@ class SpeciesMechanics:
     tools_any: int = 0
     languages: tuple[str, ...] = ()
     languages_any_standard: int = 0
+    #: Свої мови запису homebrew («машинна мова»): назви, як їх показує лист.
+    languages_custom: tuple[str, ...] = ()
+    #: Мови на вибір із підказкою книги: (скільки, підказка) — «3, мертві мови».
+    languages_custom_any: tuple[tuple[int, str], ...] = ()
     darkvision: int = 0
     resistances: tuple[str, ...] = ()
     standard_variant: bool = False
@@ -637,6 +641,8 @@ class SpeciesMechanics:
             tools_any=int(record.get("tools_any") or 0),
             languages=tuple(str(item) for item in record.get("languages") or ()),
             languages_any_standard=int(record.get("languages_any_standard") or 0),
+            languages_custom=custom_languages(record.get("languages_custom")),
+            languages_custom_any=custom_language_picks(record.get("languages_custom_any")),
             darkvision=int(record.get("darkvision") or 0),
             resistances=tuple(str(item) for item in record.get("resistances") or ()),
             standard_variant=bool(record.get("standard_variant")),
@@ -673,6 +679,9 @@ class BackgroundMechanics:
     variants: tuple[str, ...] = ()
     #: Названі мови (у книг PHB їх немає; дають передісторії homebrew: Crime Syndicate — thieves' cant).
     languages: tuple[str, ...] = ()
+    #: Свої мови й мови на вибір із підказкою — як у виду.
+    languages_custom: tuple[str, ...] = ()
+    languages_custom_any: tuple[tuple[int, str], ...] = ()
 
     def __post_init__(self) -> None:
         if not self.key.strip():
@@ -692,6 +701,8 @@ class BackgroundMechanics:
             feature_en=_optional_str(record.get("feature")),
             variants=tuple(str(item) for item in record.get("variants") or ()),
             languages=tuple(str(item).strip().casefold() for item in record.get("languages") or ()),
+            languages_custom=custom_languages(record.get("languages_custom")),
+            languages_custom_any=custom_language_picks(record.get("languages_custom_any")),
         )
 
 
@@ -774,6 +785,47 @@ def _skill(value: Any) -> Skill:
         return Skill(text)
     except ValueError as exc:
         raise ValidationError(f"невідома навичка {value!r}") from exc
+
+
+#: Найдовша назва своєї мови чи підказки (compendium-format.json → homebrew.languages).
+MAX_LANGUAGE_TEXT = 60
+MAX_LANGUAGE_PICKS = 10
+
+
+def _language_text(value: Any, where: str) -> str:  # noqa: ANN401
+    if not isinstance(value, str) or not value.strip() or len(value.strip()) > MAX_LANGUAGE_TEXT:
+        raise ValueError(f"{where}: непорожній рядок до {MAX_LANGUAGE_TEXT} символів")
+    return value.strip()
+
+
+def custom_languages(raw: Any) -> tuple[str, ...]:  # noqa: ANN401 — довільний JSON
+    """`[{"name_en", "name_uk"}]` → українські назви (так мову показує лист); хибна форма — ValueError."""
+    if not raw:
+        return ()
+    if not isinstance(raw, list):
+        raise ValueError("languages_custom: список")
+    names: list[str] = []
+    for index, item in enumerate(raw):
+        if not isinstance(item, Mapping):
+            raise ValueError(f"languages_custom[{index}]: обʼєкт {{name_en, name_uk}}")
+        _language_text(item.get("name_en"), f"languages_custom[{index}].name_en")
+        names.append(_language_text(item.get("name_uk"), f"languages_custom[{index}].name_uk"))
+    return tuple(names)
+
+
+def custom_language_picks(raw: Any) -> tuple[tuple[int, str], ...]:  # noqa: ANN401 — довільний JSON
+    """`[{"count", "text_uk"}]` → (скільки мов, підказка книги); хибна форма — ValueError."""
+    if not raw:
+        return ()
+    if not isinstance(raw, list):
+        raise ValueError("languages_custom_any: список")
+    picks: list[tuple[int, str]] = []
+    for index, item in enumerate(raw):
+        count = item.get("count") if isinstance(item, Mapping) else None
+        if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= MAX_LANGUAGE_PICKS:
+            raise ValueError(f"languages_custom_any[{index}].count: ціле 1..{MAX_LANGUAGE_PICKS}")
+        picks.append((count, _language_text(item.get("text_uk"), f"languages_custom_any[{index}].text_uk")))
+    return tuple(picks)
 
 
 def _optional_str(value: Any) -> str | None:

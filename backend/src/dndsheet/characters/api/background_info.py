@@ -17,6 +17,7 @@ from typing import Any
 from dndsheet.characters.api import backgrounds_uk
 from dndsheet.characters.domain import starting_equipment
 from dndsheet.characters.domain.character import Character
+from dndsheet.characters.domain.pick_rules import language_picks
 from dndsheet.characters.domain.proficiencies import ProficiencyKind
 from dndsheet.compendium.application.service import CompendiumService
 from dndsheet.compendium.domain.entry import Category
@@ -97,7 +98,7 @@ def _details(service: CompendiumService, character: Character) -> dict[str, Any]
             "languages": values(ProficiencyKind.LANGUAGE),
             "skill_any": remaining(ProficiencyKind.SKILL, background.skill_any),
             "tools_any": remaining(ProficiencyKind.TOOL, background.tools_any),
-            "languages_any": remaining(ProficiencyKind.LANGUAGE, background.languages_any_standard),
+            "languages_any": remaining(ProficiencyKind.LANGUAGE, language_picks(background)),
         }
     )
 

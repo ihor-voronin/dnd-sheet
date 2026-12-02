@@ -68,6 +68,31 @@ def choice_key(source_key: str, grant_id: str) -> str:
     return f"{source_key}#{grant_id}"
 
 
+#: Найдовша своя мова, яку гравець може вписати («мова Порожнечі», «мова духа-покровителя»).
+MAX_CUSTOM_VALUE = 60
+
+
+def key_value(item: Any) -> str:  # noqa: ANN401 — ключ, {"name_en"} закляття чи {"custom"} мови
+    """Значення варіанта: ключ як є, закляття — його `name_en`, своя мова — українська назва."""
+    if isinstance(item, Mapping):
+        custom = item.get("custom")
+        if isinstance(custom, Mapping):
+            return str(custom.get("name_uk") or custom.get("name_en") or "").strip()
+        return str(item.get("name_en"))
+    return str(item)
+
+
+def choice_free(grant: Grant) -> bool:
+    """Мову «будь-яку» гравець може вписати й свою (пункт «Інша мова…»), крім списку."""
+    choose = grant.get("choose")
+    return (
+        isinstance(choose, Mapping)
+        and choose.get("from") == "any"
+        and grant.kind == "proficiency"
+        and grant.get("category") == "language"
+    )
+
+
 def choice_options(grant: Grant) -> list[str] | None:
     """З чого обирати для ефекту з `choose`; None — вільне значення (будь-який інструмент, закляття)."""
     choose = grant.get("choose")
@@ -75,7 +100,7 @@ def choice_options(grant: Grant) -> list[str] | None:
         return None
     source = choose.get("from")
     if isinstance(source, list):
-        return [str(item.get("name_en")) if isinstance(item, Mapping) else str(item) for item in source]
+        return [key_value(item) for item in source]
     if grant.kind == "ability" or (grant.kind == "proficiency" and grant.get("category") == "save"):
         return [ability.value for ability in Ability]
     if grant.kind == "proficiency" and grant.get("category") == "skill":
@@ -90,7 +115,11 @@ def choice_options(grant: Grant) -> list[str] | None:
 def choice_valid(grant: Grant, values: tuple[str, ...]) -> bool:
     choose = grant.get("choose") or {}
     options = choice_options(grant)
-    return len(values) == choose.get("count") and (options is None or all(value in options for value in values))
+    if len(values) != choose.get("count"):
+        return False
+    if choice_free(grant):  # зі списку або своя мова
+        return all(0 < len(value.strip()) <= MAX_CUSTOM_VALUE for value in values)
+    return options is None or all(value in options for value in values)
 
 
 def resolve_choice(grant: Grant, values: tuple[str, ...]) -> tuple[Grant, ...]:
@@ -150,6 +179,7 @@ def collect(character: Any) -> tuple[ActiveGrant, ...]:  # noqa: ANN401 — Char
                     "count": original.get("choose", {}).get("count"),
                     "options": choice_options(original),
                     "chosen": list(chosen),
+                    **({"custom": True} if choice_free(original) else {}),
                 }
                 if chosen and choice_valid(original, chosen):
                     for grant in resolve_choice(original, chosen):
@@ -437,8 +467,9 @@ def proficiencies(character: Any) -> list[Any]:  # noqa: ANN401 — Character �
             continue
         kind = PROFICIENCY_KINDS.get(str(grant.get("category")))
         for key in grant.get("keys") or ():
-            if kind and str(key).strip():
-                items.append(Proficiency(kind=ProficiencyKind(kind), value=str(key), source=entry.source))
+            value = key_value(key)  # своя мова запису — українською назвою
+            if kind and value.strip():
+                items.append(Proficiency(kind=ProficiencyKind(kind), value=value, source=entry.source))
     return items
 
 
