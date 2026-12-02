@@ -145,3 +145,9 @@ languages with the book's hint (`languages_custom_any: [{count, text_uk}]`, «м
 player's own text too: the wizard's language fields always did, and a `choose: "any"` language effect now shows
 «Інша мова…» (`custom: true` on the choice). `languages` keeps dnd keys only; older copies with other strings
 are shown as they are. Form: `compendium-format.json` → `homebrew.languages`, `effects.rules`.
+
+**Reference data for homebrew** (`contract/dnd-reference.json`, `scripts/dnd_reference.py`): the corpus and
+translations are git-crypt encrypted, so homebrew pins this file instead — book species numbers from
+`origin-mechanics.json`, class keys, the `[name_uk, name_en]` pairs dnd shows for species, subclasses, feats, items,
+backgrounds and spells, and the `labels.ts` labels. Names and numbers only, no book texts. Regenerate it after
+content changes; `tests/contract/test_dnd_reference.py` fails when it is stale.
