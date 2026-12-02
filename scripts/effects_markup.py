@@ -309,6 +309,9 @@ def feature_problems(row: dict[str, Any], entry: dict[str, Any]) -> list[str]:
         mechanics = _SPECIES_MECHANICS.get(row["id"])
         if mechanics is not None:
             problems.extend(effects_coded.species_clashes(grants, mechanics))
+    if row["id"].split("/")[1] == "subclass":
+        table = effects_coded.subclass_table_spells(str(entry.get("text") or ""))
+        problems.extend(effects_coded.subclass_spell_clashes(grants, table))
     return problems
 
 

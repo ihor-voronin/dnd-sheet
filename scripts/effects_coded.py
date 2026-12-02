@@ -247,3 +247,40 @@ def species_clashes(grants: Iterable[Mapping[str, Any]], mechanics: Mapping[str,
             if name and name in spells:
                 clashes.append(f"{grant_id}: закляття виду вже в індексі механік")
     return clashes
+
+
+# ---------------------------------------------------------------------------
+# підклас: таблиця заклять (домен, клятва, коло…)
+# ---------------------------------------------------------------------------
+
+CLASS_KEYS = (
+    "artificer", "barbarian", "bard", "cleric", "druid", "fighter", "monk", "paladin", "ranger", "rogue",
+    "sorcerer", "warlock", "wizard",
+)  # fmt: skip
+
+
+def subclass_table_spells(text: str) -> set[str]:
+    """Закляття з таблиць підкласу в його тексті: лист уже дає їх завжди підготовленими (mechanics_index)."""
+    import sys  # noqa: PLC0415
+
+    sys.path.insert(0, str(ROOT / "backend" / "src"))
+    from dndsheet.compendium.infrastructure.mechanics_index import subclass_spell_tables  # noqa: PLC0415
+
+    return {
+        name.casefold()
+        for class_key in CLASS_KEYS
+        for table in subclass_spell_tables(text, class_key)
+        for names in table.values()
+        for name in names
+    }
+
+
+def subclass_spell_clashes(grants: Iterable[Mapping[str, Any]], table_spells: set[str]) -> list[str]:
+    """Ефекти рядка підкласу, що повторюють закляття його таблиці (на листі вони були б двічі)."""
+    clashes: list[str] = []
+    for grant in grants:
+        name = str((grant.get("spell") or {}).get("name_en") or "").casefold() if grant.get("type") == "spell" else ""
+        # Безкоштовні використання з власним лічильником («Туманний мандрівник») — не повтор таблиці.
+        if name and name in table_spells and not grant.get("uses"):
+            clashes.append(f"{grant.get('id')}: закляття таблиці підкласу лист уже дає (mechanics_index)")
+    return clashes
