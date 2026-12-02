@@ -95,7 +95,7 @@ export function routeUrl(next: Route): string {
   if (next.name === "bugs") return "/bugs";
   if (next.name === "mcp") return "/mcp";
   if (next.name === "kb") return kbUrl(next.section, next.key);
-  // Неіснуючу адресу не переписуємо: людина бачить, що саме набрала.
+  // Хибну адресу не переписуємо: людина бачить, що саме набрала.
   if (next.name === "notfound") return `${window.location.pathname}${window.location.hash}`;
   const hash =
     next.name === "home"
