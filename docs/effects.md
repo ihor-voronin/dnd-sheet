@@ -34,6 +34,13 @@ the same change.
 For class, subclass and species rows the check is per feature: each effect id names its feature, and the coded
 features are listed in `scripts/effects_coded.py` (see [effects-markup.md](effects-markup.md)).
 
+Subclass spell tables (oath, circle, domain, patron spells) are read from the corpus text by `mechanics_index` and
+given as always-prepared spells, so a subclass row never repeats them (`effects_coded.subclass_spell_clashes`); a
+free cast with its own `uses` (Misty Wanderer) is allowed. A subrace from another book than its species (MTF
+tieflings, EGW dragonborn, ERLW marks) replaces some of the species' traits, so the species row doesn't apply
+then, only the subrace row: no effect is better than a wrong one. Done so far (2026-12-02): PHB classes and
+species, PHB, XGtE and TCoE subclasses — 120 rows, proposed and reviewed by separate agents.
+
 ## Phases (dnd)
 
 | # | What | Size |

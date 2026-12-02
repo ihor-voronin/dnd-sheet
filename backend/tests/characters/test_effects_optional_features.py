@@ -126,7 +126,7 @@ def _problems(row: dict[str, Any]) -> list[str]:
     markup = _markup()
     record = _records()[row["id"]]
     features = markup["record_features"](record, markup["_class_levels"]())
-    return markup["feature_problems"](row, {"features": features})
+    return markup["feature_problems"](row, {"features": features, "text": record.get("text_en") or ""})
 
 
 def _row(entry_id: str, *grants: dict[str, Any]) -> dict[str, Any]:
@@ -170,6 +170,11 @@ def test_the_guard_refuses_coded_and_foreign_features() -> None:
     assert _problems(_row("phb-2014/species/dwarf", advantage)) == []
     sense = {"id": "stonecunning", "type": "sense", "sense": "darkvision", "range": 60}
     assert len(_problems(_row("phb-2014/species/dwarf", sense))) == 1
+    # Закляття клятви з таблиці підкласу лист уже дає завжди підготовленими — у рядку були б двічі.
+    oath = "phb-2014/subclass/oath-of-devotion"
+    if oath in _records():
+        spell = {"id": "oath-spells-3", "type": "spell", "spell": {"name_en": "Sanctuary"}, "level": 3}
+        assert any("таблиці підкласу" in problem for problem in _problems(_row(oath, spell)))
 
 
 def test_coded_feature_lists_name_real_features() -> None:
