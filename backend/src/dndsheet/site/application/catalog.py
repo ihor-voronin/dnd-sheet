@@ -19,6 +19,7 @@ from typing import Any
 
 from dndsheet.compendium.domain.entry import Category, CompendiumEntry
 from dndsheet.shared import translations
+from dndsheet.sheets.domain.labels import book_label
 from dndsheet.site.application.facts import spell_level_label
 from dndsheet.site.application.labels import Labels, title_case_key, with_english
 from dndsheet.site.domain.publication import OPEN_LICENSES, Policy, Publication, name_key, publication, slugify
@@ -194,6 +195,11 @@ class Record:
     @property
     def title(self) -> str:
         return with_english(self.name_en, self.name_uk)
+
+    @property
+    def book(self) -> str:
+        """Чип «з якої книги» (той самий підпис, що на листі й у MCP)."""
+        return book_label(self.source_id)
 
     @property
     def path(self) -> str:

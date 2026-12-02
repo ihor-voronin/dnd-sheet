@@ -534,9 +534,12 @@ def test_creation_steps_fit_a_client(site: TestClient) -> None:
         if step in ("species", "class"):
             assert after["options"]["selected"]["key"] in (answers.get("species_key"), answers.get("class_key"))
     warlock = next(item for item in answered["class"]["options"]["classes"] if item["key"] == "warlock")
-    assert {"id": "xgte/subclass/the-hexblade", "name_en": "The Hexblade", "name_uk": "Хексблейд"} in warlock[
-        "subclass"
-    ]["options"]
+    assert {
+        "id": "xgte/subclass/the-hexblade",
+        "name_en": "The Hexblade",
+        "name_uk": "Хексблейд",
+        "book": "Ксанатар",
+    } in warlock["subclass"]["options"]
     # Текст відповіді — компактний JSON, без відступів.
     assert "\n  " not in before["content"][0]["text"]
 

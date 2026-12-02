@@ -10,6 +10,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { fetchClassFeatures, fetchEntry, fetchFeats, fetchWizardFeatChoices, searchItems } from "../../api";
 import type { ClassFeatureRow } from "../../api";
+import { BookChip } from "../../components/BookChip";
 import { Term } from "../../components/Term";
 import {
   ABILITY_SHORT,
@@ -37,7 +38,6 @@ import {
   nextPointCost,
   rangeLabel,
   schoolLabel,
-  sourceLabel,
 } from "../../labels";
 import { FeatPicker } from "../character/LevelUp";
 import { ClassChoices } from "../character/classChoices";
@@ -204,6 +204,7 @@ function SpellOption({
           </span>
           <span className="option__name">{spellLabel(entry.name_en)}</span>
         </button>
+        <BookChip item={entry} />
         <span className="option__meta">
           {level === 0 ? "заговір" : `${level} рівень`}
           {school ? ` · ${school}` : ""}
@@ -409,6 +410,7 @@ export function SpeciesStep({
             <header className="species-card__head">
               <h3>
                 {speciesName(selected)} {selected.homebrew ? <HomebrewMark /> : null}
+                <BookChip item={selected} marked />
               </h3>
               <button type="button" className="link-button" onClick={() => toggleGrid(gridOpen, setGridOpen, listRef)}>
                 {gridOpen ? "Згорнути список видів" : "Змінити вид"}
@@ -429,6 +431,7 @@ export function SpeciesStep({
                     >
                       <span>{speciesName(child)}</span>
                       {child.homebrew ? <HomebrewMark /> : null}
+                      <BookChip item={child} marked />
                       <span className="meta">{bonusesText(child.ability_bonuses)}</span>
                     </button>
                   ))}
@@ -554,14 +557,15 @@ export function SpeciesStep({
                 {item.subspecies?.length ? (
                   <span className="choice-meta">підраси: {item.subspecies.length}</span>
                 ) : null}
-                {item.homebrew ? (
-                  <span className="choice-meta">
-                    <HomebrewMark />
-                    {item.homebrew.system ? ` ${item.homebrew.system}` : null}
-                  </span>
-                ) : item.source_id && item.source_id !== "phb-2014" ? (
-                  <span className="choice-meta choice-meta--source">{sourceLabel(item.source_id)}</span>
-                ) : null}
+                <span className="choice-meta">
+                  {item.homebrew ? (
+                    <>
+                      <HomebrewMark />
+                      {item.homebrew.system ? ` ${item.homebrew.system}` : null}
+                    </>
+                  ) : null}
+                  <BookChip item={item} marked />
+                </span>
               </button>
             ))}
         </div>
@@ -904,13 +908,6 @@ export function ClassStep({ answers, options, busy, onSubmit }: StepProps<{ clas
   const needsSubclass = Boolean(
     selected?.subclass && selected.subclass.level === 1 && selected.subclass.options.length,
   );
-  // «Knowledge Domain» є і в PHB, і в Plane Shift — однакова назва, різні
-  // книги. Показуємо джерело лише тоді, коли назви справді повторюються.
-  const repeatedSubclasses = new Set(
-    (selected?.subclass?.options ?? [])
-      .map((option) => option.name_en)
-      .filter((name, index, all) => all.indexOf(name) !== index),
-  );
 
   const previousClass = useRef(classKey);
   useEffect(() => {
@@ -977,9 +974,7 @@ export function ClassStep({ answers, options, busy, onSubmit }: StepProps<{ clas
                       onClick={() => setSubclassKey(entry.id)}
                     >
                       {withEnglish(subclassLabel(entry.name_en), entry.name_uk ?? ukSubclass(entry.id))}
-                      {repeatedSubclasses.has(entry.name_en) ? (
-                        <span className="meta"> · {sourceLabel(entry.source_id)}</span>
-                      ) : null}
+                      <BookChip item={entry} />
                     </button>
                   ))}
                 </div>
@@ -1655,6 +1650,7 @@ export function BackgroundStep({
           <header className="species-card__head">
             <h3>
               {backgroundName(background)} {background.homebrew ? <HomebrewMark /> : null}
+              {background.custom ? null : <BookChip item={background} marked />}
             </h3>
             <button type="button" className="link-button" onClick={() => setBgGridOpen((open) => !open)}>
               {bgGridOpen ? "Згорнути список" : "Змінити передісторію"}
@@ -1790,14 +1786,17 @@ export function BackgroundStep({
                         ? item.skill_proficiencies.map(skillLabel).join(", ")
                         : "навички на вибір"}
                   </span>
-                  {item.homebrew ? (
+                  {item.custom ? null : (
                     <span className="choice-meta">
-                      <HomebrewMark />
-                      {item.homebrew.system ? ` ${item.homebrew.system}` : null}
+                      {item.homebrew ? (
+                        <>
+                          <HomebrewMark />
+                          {item.homebrew.system ? ` ${item.homebrew.system}` : null}
+                        </>
+                      ) : null}
+                      <BookChip item={item} marked />
                     </span>
-                  ) : item.source_id && item.source_id !== "phb-2014" && !item.custom ? (
-                    <span className="choice-meta choice-meta--source">{sourceLabel(item.source_id)}</span>
-                  ) : null}
+                  )}
                 </button>
               ))}
           </div>

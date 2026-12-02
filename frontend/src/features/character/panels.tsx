@@ -7,6 +7,7 @@
  */
 import type { ReactNode } from "react";
 
+import { BookChip } from "../../components/BookChip";
 import {
   ABILITY_SHORT,
   PROFICIENCY_LABELS,
@@ -18,7 +19,6 @@ import {
   modifierLabel,
   rangeLabel,
   schoolLabel,
-  sourceLabel,
 } from "../../labels";
 import type { SheetViewPayload } from "../wizard/types";
 
@@ -365,6 +365,7 @@ export function SpellsKnownList({
                             ) : spell.custom ? (
                               <span className="spell-tag spell-tag--custom">власне</span>
                             ) : null}
+                            <BookChip item={spell} marked />
                             {spell.school ? <span className="spell-tag">{schoolLabel(spell.school)}</span> : null}
                             {spell.always_prepared ? (
                               <span className="spell-tag spell-tag--gold">завжди</span>
@@ -481,6 +482,7 @@ export function FeaturesList({ features }: { features: SheetViewPayload["feature
                   ? `${feature.subclass_name_uk ?? termLabel(feature.subclass_name)} · `
                   : ""}
                 {termLabel(feature.class_name)}, {feature.level} рівень
+                <BookChip item={feature} />
               </span>
               <span className="feature__chevron" aria-hidden>
                 ▾
@@ -506,7 +508,9 @@ export function FeatsList({ feats }: { feats: NonNullable<SheetViewPayload["feat
               <span className="feature-name">
                 {feat.name_uk ? withEnglish(feat.name_en, feat.name_uk) : featLabel(feat.name_en)}
               </span>
-              <span className="feature-meta">риса{feat.source_id ? ` · ${sourceLabel(feat.source_id)}` : ""}</span>
+              <span className="feature-meta">
+                риса <BookChip item={feat} />
+              </span>
               <span className="feature__chevron" aria-hidden>
                 ▾
               </span>

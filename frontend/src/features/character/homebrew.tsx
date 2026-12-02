@@ -11,6 +11,7 @@ import { useState } from "react";
 
 import { fetchHomebrew, fetchHomebrewUpdates } from "../../api";
 import type { HomebrewEntry } from "../../api";
+import { BookChip } from "../../components/BookChip";
 import { LoadError } from "../../components/StatusNotes";
 import { setHomebrewShown, useHomebrewShown } from "../../homebrewPref";
 import type { HomebrewCreditInfo, HomebrewFeatOption, LevelUpSubclassOption } from "../wizard/types";
@@ -328,6 +329,7 @@ export function HomebrewFeatGroup({
           >
             <span>
               {option.name} <HomebrewMark />
+              <BookChip item={option} marked />
             </span>
             {option.homebrew.system ? <span className="meta">{option.homebrew.system}</span> : null}
           </button>

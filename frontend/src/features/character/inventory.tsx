@@ -16,6 +16,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { fetchBookTitles, fetchEntry, fetchItemCatalog, fetchItemsUk, searchItems } from "../../api";
 import type { CompendiumEntry, ItemBody, ItemSearchResult } from "../../api";
+import { BookChip } from "../../components/BookChip";
 import { ITEM_KIND_LABELS, SOURCE_SHORT } from "../../labels";
 import type { SheetItem } from "../wizard/types";
 
@@ -1055,6 +1056,7 @@ export function InventoryPanel({
                     </button>
                     <span className="item-meta">{meta.join(" · ")}</span>
                     <HomebrewTag value={item.homebrew} />
+                    <BookChip item={item} marked />
                     {item.charges ? (
                       <ChargesCounter
                         charges={item.charges}

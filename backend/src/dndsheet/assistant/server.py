@@ -60,6 +60,15 @@ DESTRUCTIVE = ToolAnnotations(
 Step = Literal["species", "class", "abilities", "background", "equipment", "spells"]
 CharacterId = Annotated[str, Field(description="Character id from list_characters")]
 Version = Annotated[int, Field(description="The sheet's `version` from the last read")]
+HomebrewFlag = Annotated[
+    bool,
+    Field(
+        description=(
+            "Also list public homebrew options (species, backgrounds, subclasses, library feats) after the books, "
+            "as the site does when the player ticks «Показати homebrew»"
+        )
+    ),
+]
 
 _API = "/api/v1/characters"
 
@@ -216,11 +225,13 @@ def build_server(
         return _step(await api("POST", f"{_API}/wizard"))
 
     @tool(title="Read a creation step", annotations=READ_ONLY)
-    async def get_creation_step(draft_id: str, step: Step) -> dict[str, Any]:
+    async def get_creation_step(draft_id: str, step: Step, homebrew: HomebrewFlag = False) -> dict[str, Any]:
         """A wizard step: the allowed `options` (a short list of keys and names), current `answers`,
         and whether it is locked (the previous step isn't done) or complete. Once a species, class or
-        background is chosen, `options.selected` holds its mechanics; book texts: get_compendium_entry."""
-        return _step(await api("GET", f"{_API}/wizard/{segment(draft_id)}/steps/{step}"))
+        background is chosen, `options.selected` holds its mechanics; book texts: get_compendium_entry.
+        Each option names its `book`."""
+        query = "?homebrew=1" if homebrew else ""
+        return _step(await api("GET", f"{_API}/wizard/{segment(draft_id)}/steps/{step}{query}"))
 
     @tool(title="Answer a creation step", annotations=IDEMPOTENT)
     async def set_creation_step(
@@ -389,10 +400,12 @@ def build_server(
             str | None,
             Field(description="One class's plan, also a new class for multiclassing; omit for the current classes"),
         ] = None,
+        homebrew: HomebrewFlag = False,
     ) -> dict[str, Any]:
         """What the next level gives: the plans of the character's current classes (or of `class_key`),
         plus which other classes could be added and why not."""
-        return _level_up_plans(await api("GET", f"{_API}/{segment(character_id)}/level-up"), class_key)
+        query = "?homebrew=1" if homebrew else ""
+        return _level_up_plans(await api("GET", f"{_API}/{segment(character_id)}/level-up{query}"), class_key)
 
     @tool(title="Level up", annotations=CHANGES)
     async def level_up(
