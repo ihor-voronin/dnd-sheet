@@ -272,7 +272,7 @@ class Draft:
 
     @property
     def species(self) -> SpeciesMechanics | None:
-        """Діючий вид: підраса вже несе успадковані числа батька."""
+        """Чинний вид: підраса вже несе успадковані числа батька."""
         key = self.subspecies_key or self.species_key
         return self.rules.species_mechanics(key) if key else None
 

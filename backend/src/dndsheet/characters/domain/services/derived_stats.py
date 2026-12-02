@@ -147,7 +147,7 @@ class ComputedSheet:
     roll_notes: tuple[str, ...] = ()
     #: Примітки до заклять за назвою (нижній регістр): виклики Містичного розряду.
     spell_notes: dict[str, str] = field(default_factory=dict)
-    #: Ефекти записів з джерелами, діючі й ні (`effect_modifiers.ActiveGrant`).
+    #: Ефекти записів з джерелами, чинні й ні (`effect_modifiers.ActiveGrant`).
     effects: tuple = ()
     #: Відчуття вібрацій і істинний зір (ефекти предметів), фути.
     tremorsense: int = 0

@@ -542,7 +542,7 @@ def _senses(sheet: Mapping[str, Any]) -> list[tuple[str, str]]:
         text = note.get("text") if isinstance(note, Mapping) else str(note)
         if text:
             rows.append(("Примітка", text))
-    # Що дають предмети й риси — з джерелом (docs/effects.md); недіюче не друкуємо.
+    # Що дають предмети й риси — з джерелом (docs/effects.md); нечинне не друкуємо.
     for effect in sheet.get("effects", []):
         # Примітки й перевага вже в примітках вище.
         if effect.get("active") and effect.get("kind") not in ("note", "advantage"):

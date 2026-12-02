@@ -2263,7 +2263,7 @@ textarea:focus-visible {
   color: var(--ink-muted);
 }
 
-/* «Від предметів і рис»: джерело, під ним — що дає; недіюче сірим (docs/effects.md). */
+/* «Від предметів і рис»: джерело, під ним — що дає; нечинне сірим (docs/effects.md). */
 .effects-list__source {
   display: grid;
   gap: 0.2rem;
