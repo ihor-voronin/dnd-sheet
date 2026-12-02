@@ -851,7 +851,7 @@ export interface LevelUpSubclass {
   current: string | null;
   options: LevelUpSubclassOption[];
   /** Каталог homebrew: `unavailable` — не відповів, показано лише книги. */
-  homebrew_status?: "ok" | "off" | "unavailable";
+  homebrew_status?: "ok" | "off" | "unavailable" | "hidden";
 }
 
 export interface LevelUpLimits {

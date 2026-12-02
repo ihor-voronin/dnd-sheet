@@ -295,6 +295,7 @@ export function CreateWizard({ onFinished }: { onFinished: (characterId: string)
                 options={view.options as { species: SpeciesView[] }}
                 busy={busy}
                 onSubmit={submit}
+                onReload={draftId ? () => void load(draftId, step) : undefined}
               />
             ) : null}
             {step === "class" ? (

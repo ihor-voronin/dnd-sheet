@@ -12,6 +12,7 @@ import { useState } from "react";
 import { fetchHomebrew, fetchHomebrewUpdates } from "../../api";
 import type { HomebrewEntry } from "../../api";
 import { LoadError } from "../../components/StatusNotes";
+import { setHomebrewShown, useHomebrewShown } from "../../homebrewPref";
 import type { HomebrewCreditInfo, HomebrewFeatOption, LevelUpSubclassOption } from "../wizard/types";
 
 import { RuleText } from "./panels";
@@ -36,6 +37,30 @@ export function HomebrewMark() {
     <span className="spell-tag spell-tag--homebrew" title="З homebrew.voronin.app — не з книг">
       homebrew
     </span>
+  );
+}
+
+/**
+ * Галочка «Показати homebrew» над списком кроку: без неї — лише книги dnd (рішення власника: не
+ * засмічувати списки). `status` — що сказав сервер: `off` (homebrew на сайті немає) — галочки немає.
+ * `onChange` — перечитати крок з новим вибором (підвищення рівня перечитує саме, за ключем запиту).
+ */
+export function HomebrewToggle({ status, onChange }: { status?: string; onChange?: () => void }) {
+  const shown = useHomebrewShown();
+  if (!status || status === "off") return null;
+  return (
+    <label className="homebrew-toggle">
+      <input
+        type="checkbox"
+        checked={shown}
+        onChange={(event) => {
+          setHomebrewShown(event.target.checked);
+          onChange?.();
+        }}
+      />{" "}
+      Показати homebrew
+      <span className="homebrew-toggle__hint"> — варіанти з homebrew.voronin.app після книжкових</span>
+    </label>
   );
 }
 
@@ -285,6 +310,7 @@ export function HomebrewFeatGroup({
   labelOf: (value: string) => string;
 }) {
   const [typed, setTyped] = useState<Record<string, string>>({});
+  if (status === "hidden") return null; // без галочки «Показати homebrew»
   if (FEAT_STATUS[status]) return <p className="hint">{FEAT_STATUS[status]}</p>;
   if (!options.length) return null;
   const chosen = options.find((option) => option.key === value) ?? null;

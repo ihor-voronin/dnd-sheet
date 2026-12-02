@@ -12,6 +12,7 @@ import type {
   SheetViewPayload,
   StepView,
 } from "./features/wizard/types";
+import { withHomebrew } from "./homebrewPref";
 
 //: Токен сесії Mini App (Telegram): там cookie може не дійти (iframe у Telegram
 //: у браузері), тож сесія їде заголовком. На звичайному сайті — порожньо, працює cookie.
@@ -218,11 +219,11 @@ export function readDraft(draftId: string): Promise<{ draft: DraftView }> {
 }
 
 export function readStep<T>(draftId: string, step: string): Promise<StepView<T>> {
-  return getJson<StepView<T>>(`/api/v1/characters/wizard/${draftId}/steps/${step}`);
+  return getJson<StepView<T>>(withHomebrew(`/api/v1/characters/wizard/${draftId}/steps/${step}`));
 }
 
 export function writeStep<T>(draftId: string, step: string, payload: Record<string, unknown>): Promise<StepView<T>> {
-  return request<StepView<T>>(`/api/v1/characters/wizard/${draftId}/steps/${step}`, {
+  return request<StepView<T>>(withHomebrew(`/api/v1/characters/wizard/${draftId}/steps/${step}`), {
     method: "PUT",
     body: JSON.stringify(payload),
   });
@@ -300,7 +301,7 @@ export function restCharacter(id: string, kind: "short" | "long"): Promise<RestM
 // --- підвищення рівня -----------------------------------------------------
 
 export function fetchLevelUp(id: string): Promise<LevelUpView> {
-  return getJson<LevelUpView>(`/api/v1/characters/${id}/level-up`);
+  return getJson<LevelUpView>(withHomebrew(`/api/v1/characters/${id}/level-up`));
 }
 
 export interface LevelUpMutation extends SheetMutation {

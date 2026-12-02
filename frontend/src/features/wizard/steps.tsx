@@ -41,7 +41,7 @@ import {
 } from "../../labels";
 import { FeatPicker } from "../character/LevelUp";
 import { ClassChoices } from "../character/classChoices";
-import { HomebrewCredit, HomebrewMark } from "../character/homebrew";
+import { HomebrewCredit, HomebrewMark, HomebrewToggle } from "../character/homebrew";
 import { ItemCatalogBrowser, ItemFacts, bodyFromEntry } from "../character/inventory";
 import { RuleText } from "../character/panels";
 import {
@@ -232,14 +232,18 @@ export function SpeciesStep({
   options,
   busy,
   onSubmit,
+  onReload,
 }: StepProps<{
   species: SpeciesView[];
   class_cantrips?: Record<string, EntryBrief[]>;
   species_with_feat?: string[];
   feat_abilities?: Record<string, string[]>;
-  /** Каталог homebrew: `unavailable` — не відповів, показано лише книги. */
-  homebrew_status?: "ok" | "off" | "unavailable";
-}>) {
+  /** Каталог homebrew: `unavailable` — не відповів, `hidden` — без галочки «Показати homebrew». */
+  homebrew_status?: "ok" | "off" | "unavailable" | "hidden";
+}> & {
+  /** Перечитати крок (галочка «Показати homebrew» змінює список). */
+  onReload?: () => void;
+}) {
   const initial = answers as unknown as SpeciesAnswers;
   const [name, setName] = useState(initial.name ?? "");
   const [gender, setGender] = useState<Gender | "">(initial.gender ?? "");
@@ -561,6 +565,7 @@ export function SpeciesStep({
             ))}
         </div>
       ) : null}
+      {gridOpen ? <HomebrewToggle status={options.homebrew_status} onChange={onReload} /> : null}
       {gridOpen && options.homebrew_status === "unavailable" ? (
         <p className="hint">homebrew.voronin.app зараз не відповідає — показано лише види з книг.</p>
       ) : null}

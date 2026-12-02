@@ -86,7 +86,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
 
 
 def _cleric(client: TestClient) -> dict[str, Any]:
-    plans = client.get("/api/v1/characters/hb-sub/level-up").json()["plans"]
+    plans = client.get("/api/v1/characters/hb-sub/level-up?homebrew=1").json()["plans"]
     return next(plan for plan in plans if plan["class_key"] == "cleric")
 
 
@@ -164,3 +164,10 @@ def test_homebrew_off_refuses_a_homebrew_key(client: TestClient) -> None:
     )
     assert response.status_code == 422
     assert "homebrew на сайті вимкнено" in response.text
+
+
+def test_without_the_checkbox_level_up_offers_only_books(client: TestClient) -> None:
+    plans = client.get("/api/v1/characters/hb-sub/level-up").json()["plans"]
+    subclass = next(plan for plan in plans if plan["class_key"] == "cleric")["subclass"]
+    assert subclass["homebrew_status"] == "hidden"
+    assert not any(option.get("homebrew") for option in subclass["options"])

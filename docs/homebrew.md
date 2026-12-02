@@ -110,3 +110,10 @@ API: `GET /api/v1/characters/{id}/homebrew` → `{status: ok|off|no_id|unavailab
 with `taken`); `POST /api/v1/characters/{id}/homebrew` `{key, version}` adds a copy of exactly that
 version (404 if the library has a different one, 422 if the entry is already there, 503 if homebrew
 is down).
+
+**The «Показати homebrew» checkbox** (owner's decision, 2026-12-02): the wizard and level-up list only
+dnd's books until the player ticks it above the list. Unticked, the server doesn't ask homebrew at all and
+answers `homebrew_status: hidden` (species step, subclass on level-up, `homebrew_feats`); ticked, the client
+adds `?homebrew=1` to the step and level-up requests. A homebrew copy the draft already took is listed either
+way. The choice lives in the player's browser (`localStorage` `dnd.homebrew.shown`), so it holds on every
+step. «+ Додати з homebrew» on the sheet already loads the library only when pressed.
