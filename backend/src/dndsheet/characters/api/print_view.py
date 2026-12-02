@@ -26,6 +26,7 @@ from dndsheet.sheets.domain.labels import (
     DEMO_SKILLS,
     LANGUAGE_LABELS,
     NOTE_LABELS,
+    row_book,
 )
 
 ABILITY_ORDER = (Ability.STR, Ability.DEX, Ability.CON, Ability.INT, Ability.WIS, Ability.CHA)
@@ -592,14 +593,18 @@ def _features(
         group["items"].append(
             {
                 **_pair(feature["name_en"], feature.get("name_uk")),
-                "meta": f"{feature['level']} рівень" if feature.get("level") else "",
+                "meta": " · ".join(
+                    part
+                    for part in (f"{feature['level']} рівень" if feature.get("level") else "", row_book(feature))
+                    if part
+                ),
                 "blocks": rule_blocks(feature.get("text_uk") or feature.get("description")),
             }
         )
     feats = [
         {
             **_pair(feat.get("name_en", ""), feat.get("name_uk")),
-            "meta": "риса",
+            "meta": " · ".join(part for part in ("риса", row_book(feat)) if part),
             "blocks": rule_blocks(feat.get("description_uk") or feat.get("description")),
         }
         for feat in sheet.get("feat_details", [])
@@ -779,6 +784,7 @@ def _spellcasting(
                     else ""
                 ),
                 "group": spell.get("class_key") or f"src:{spell.get('source') or 'other'}",
+                "book": row_book(spell),
                 "blocks": rule_blocks(spell.get("description_uk") or spell.get("description")) + credit_blocks(spell),
                 "higher": rule_blocks(
                     re.sub(
@@ -861,7 +867,8 @@ def _inventory(sheet: Mapping[str, Any], item_name: Callable[..., dict[str, str]
             marks.append("зброя угоди")
         notes = str(item.get("notes") or "")
         notes = re.sub(r"^від (класу|передісторії)( · )?", "", notes).strip()
-        notes = " · ".join([notes, *credit_lines(item)]) if notes else " · ".join(credit_lines(item))
+        # Книга предмета — першою (чип книги, як на листі); далі нотатка гравця й подяка homebrew.
+        notes = " · ".join(part for part in (row_book(item), notes, *credit_lines(item)) if part)
         items.append(
             {
                 **(

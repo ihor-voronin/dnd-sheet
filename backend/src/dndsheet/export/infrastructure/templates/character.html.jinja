@@ -590,7 +590,7 @@
       {% for s in lv.spells %}
       <div class="entry{{ ' long' if s.blocks|length > 5 }}">
         <h4>{{ pair(s) }}</h4>
-        <div class="spell-meta">{% if v.spellcasting.classes|length > 1 and s['class'] %}<b>{{ s['class'] }}</b> · {% endif %}{{ s.school }} · {{ s.time }} · {{ s.range }} · {{ s.duration }} · {{ s.components }}</div>
+        <div class="spell-meta">{% if v.spellcasting.classes|length > 1 and s['class'] %}<b>{{ s['class'] }}</b> · {% endif %}{{ s.school }} · {{ s.time }} · {{ s.range }} · {{ s.duration }} · {{ s.components }}{% if s.book %} · {{ s.book }}{% endif %}</div>
         {{ blocks(s.blocks) }}
         {% if s.higher %}<p><b>На вищих рівнях.</b> {% for b in s.higher %}{{ b.text }} {% endfor %}</p>{% endif %}
       </div>

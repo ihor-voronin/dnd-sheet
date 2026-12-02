@@ -871,8 +871,22 @@ class Character:
             )
 
     def remove_item(self, index: int) -> None:
+        before = self._choice_keys()
         self.inventory = self.inventory.remove_at(index)
+        # Вибір для ефекту предмета («опір: колотий») іде разом із предметом, якщо такого ж більше немає:
+        # інакше знову доданий предмет «згадував» би старий вибір.
+        gone = before - self._choice_keys()
+        if gone:
+            self.effect_choices = {key: values for key, values in self.effect_choices.items() if key not in gone}
         self.bump_version()
+
+    def _choice_keys(self) -> set[str]:
+        """Ключі виборів, які зараз просять ефекти персонажа (предмети, риси, передісторія…)."""
+        from dndsheet.characters.domain.services.effect_modifiers import (
+            collect,  # noqa: PLC0415 — сервіс читає персонажа
+        )
+
+        return {str(grant.choice["key"]) for grant in collect(self) if grant.choice}
 
     def equip_item(self, name: str, equipped: bool = True) -> None:
         self.inventory = self.inventory.equip(name, equipped)
