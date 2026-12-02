@@ -23,6 +23,7 @@ import {
   prepareCharacterSpells,
 } from "../../api";
 import type { SheetMutation } from "../../api";
+import { BookChip } from "../../components/BookChip";
 import { ActiveGloss, GlossProvider, Term } from "../../components/Term";
 import { useHomebrewShown } from "../../homebrewPref";
 import {
@@ -34,7 +35,6 @@ import {
   modifierLabel,
   schoolLabel,
   skillLabel,
-  sourceLabel,
   subclassLabel,
 } from "../../labels";
 import { SubclassBrief } from "../wizard/SubclassBrief";
@@ -555,6 +555,7 @@ export function LevelUpWizard({
                               <HomebrewMark />
                             </>
                           ) : null}
+                          <BookChip item={option} marked />
                         </span>
                         {option.features.some((item) => item.new) ? (
                           <span className="meta">
@@ -827,6 +828,7 @@ export function LevelUpWizard({
                               >
                                 {spellLabel(entry.name_en)} · {cantrip ? "заговір" : `${Number(entry.data.level)} рів.`}
                                 {entry.data.school ? ` · ${schoolLabel(String(entry.data.school))}` : ""}
+                                <BookChip item={entry} />
                               </button>
                             );
                           })}
@@ -1061,7 +1063,7 @@ function FeatOption({ feat, active, onPick }: { feat: FeatEntry; active: boolean
             {feat.name_uk ? withEnglish(feat.name_en, feat.name_uk) : featLabel(feat.name_en)}
           </span>
         </button>
-        <span className="option__meta">{sourceLabel(feat.source_id)}</span>
+        <BookChip item={feat} />
       </div>
       <details className="option__details" onToggle={(event) => setOpen(event.currentTarget.open)}>
         <summary>Що дає</summary>

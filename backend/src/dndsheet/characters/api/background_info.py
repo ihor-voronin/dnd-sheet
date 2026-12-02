@@ -104,6 +104,10 @@ def _details(service: CompendiumService, character: Character) -> dict[str, Any]
 
 def _homebrew_details(character: Character, snapshot: Any) -> dict[str, Any]:  # noqa: ANN401 — HomebrewSnapshot
     """Передісторія з homebrew: текст автора (Markdown, українською) і спорядження зі структури копії."""
+    from dndsheet.characters.api.serializers import (
+        homebrew_credit,  # noqa: PLC0415 — serializers імпортують цей модуль
+    )
+
     background = character.background
     record = snapshot.item.get("compendium") or {}
     rows, money = starting_equipment.rows((snapshot.item.get("mechanics") or {}).get("starting_equipment"))
@@ -137,6 +141,7 @@ def _homebrew_details(character: Character, snapshot: Any) -> dict[str, Any]:  #
         "tools_any": 0,
         "languages_any": 0,
         "homebrew": snapshot.key,
+        "homebrew_credit": homebrew_credit(snapshot.credit),
     }
 
 

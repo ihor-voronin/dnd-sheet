@@ -75,6 +75,8 @@ class FeatureRow:
     level: int
     class_key: str
     class_name: str
+    #: Книга класу (`phb-2014`, `tcoe`) — для чипа «з якої це книги».
+    source_id: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,6 +127,7 @@ def feature_rows(character: Character) -> tuple[FeatureRow, ...]:
                     level=feature.level,
                     class_key=entry.class_key,
                     class_name=definition.name_en,
+                    source_id=definition.source_id,
                 )
             )
     items.sort(key=lambda item: (item.level, item.name_en))

@@ -10,8 +10,27 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from dndsheet.sheets.domain.labels import book_label, book_of
+
 #: Поля з прозою книг: у відповіді лишається початок.
 TEXT_LIMIT = 200
+
+
+def book(item: dict[str, Any]) -> dict[str, Any]:
+    """`{"book": "Ксанатар"}` — з якої книги елемент (рішення власника: чип книги скрізь, і в MCP — текстом).
+
+    homebrew — коротка назва книги з подяки (`chip`) або «homebrew» для власного запису гравця;
+    книжкове — за `source_id`, інакше за першим сегментом id (`xgte/spell/…`).
+    """
+    if item.get("homebrew"):
+        credit = item.get("homebrew_credit") or item.get("credit") or {}
+        label = (credit.get("chip") or credit.get("document_title")) if isinstance(credit, dict) else None
+        return {"book": label or "homebrew"}
+    source = item.get("source_id")
+    if source in ("custom", "homebrew"):
+        return {}
+    code = source or book_of(item.get("entry_id")) or book_of(item.get("id"))
+    return {"book": book_label(code)} if code else {}
 
 
 def _uk(item: dict[str, Any]) -> str:
@@ -115,6 +134,7 @@ def summary(sheet: dict[str, Any]) -> dict[str, Any]:
                 "level": item.get("level"),
                 "class": item.get("class_key"),
                 "prepared": item.get("prepared") or item.get("always_prepared"),
+                **book(item),
                 # Власне закляття: текст від гравця (коротко), книжкового тексту немає.
                 **(
                     {"custom": True, "description": compact(item.get("description") or "")}
@@ -124,7 +144,9 @@ def summary(sheet: dict[str, Any]) -> dict[str, Any]:
             }
             for item in sheet.get("spells") or []
         ],
-        "features": [{"name": _uk(item), "level": item.get("level")} for item in sheet.get("features") or []],
+        "features": [
+            {"name": _uk(item), "level": item.get("level"), **book(item)} for item in sheet.get("features") or []
+        ],
         "custom_features": [
             {
                 "id": item.get("id"),
@@ -161,6 +183,7 @@ def summary(sheet: dict[str, Any]) -> dict[str, Any]:
                 "index": index,
                 "name": item.get("name_uk") or item.get("name_en"),
                 "name_en": item.get("name_en"),
+                **book(item),
                 "quantity": item.get("quantity"),
                 "equipped": item.get("equipped"),
                 "attuned": item.get("attuned"),
@@ -255,7 +278,7 @@ def _named(item: dict[str, Any], *extra: str) -> dict[str, Any]:
     shaped = {key: item[key] for key in keys if item.get(key) not in (None, "", [], {}, 0, False)}
     if str(shaped.get("name_en", "")).casefold() == str(shaped.get("key", "")).casefold():
         shaped.pop("name_en", None)
-    return shaped
+    return {**shaped, **book(item)}
 
 
 def _species_options(options: dict[str, Any], answers: dict[str, Any]) -> dict[str, Any]:
@@ -324,7 +347,7 @@ def _class_options(options: dict[str, Any], answers: dict[str, Any]) -> dict[str
             "level": block.get("level"),
             # Ключ підкласу — id з довідника; коротке «the-hexblade» сайт теж прийме.
             "options": [
-                {key: option.get(key) for key in ("id", "name_en", "name_uk") if option.get(key)}
+                {**{key: option.get(key) for key in ("id", "name_en", "name_uk") if option.get(key)}, **book(option)}
                 for option in block.get("options") or []
             ],
         }
@@ -404,7 +427,7 @@ def search_results(page: dict[str, Any]) -> dict[str, Any]:
             shaped["data"] = data
         else:
             shaped.pop("data", None)
-        items.append(shaped)
+        items.append({**shaped, **book(entry)})
     return compact({**{key: page.get(key) for key in ("total", "limit", "offset", "has_more")}, "items": items})
 
 

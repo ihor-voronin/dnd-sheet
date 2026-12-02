@@ -129,3 +129,11 @@ answers `homebrew_status: hidden` (species step, subclass on level-up, `homebrew
 adds `?homebrew=1` to the step and level-up requests. A homebrew copy the draft already took is listed either
 way. The choice lives in the player's browser (`localStorage` `dnd.homebrew.shown`), so it holds on every
 step. «+ Додати з homebrew» on the sheet already loads the library only when pressed.
+
+**The book chip** (owner's decision, 2026-12-02): every element shows which book it is from — species,
+subspecies, background, subclass, feat, spell and item, in the wizard, on level-up, on the sheet and in the
+knowledge base lists (`components/BookChip.tsx`). dnd's own books: the short name of `source_id` or of the
+id's first segment (`labels.SOURCE_SHORT`; the backend mirror `sheets/domain/labels.SOURCE_SHORT` is kept equal
+by a test); homebrew: `source.document_short` (credit `chip`, falling back to `document_title`), a player's own
+entry: «homebrew». MCP answers carry the same label as `book`; `get_creation_step` and `level_up_options` take
+`homebrew: true` to list homebrew options like the site's checkbox.

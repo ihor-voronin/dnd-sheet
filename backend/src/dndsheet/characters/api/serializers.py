@@ -457,6 +457,7 @@ def features(character: Character) -> list[dict[str, Any]]:
             "class_key": row.class_key,
             "class_name": row.class_name,
             "source": "class",
+            "source_id": row.source_id,
         }
         for row in feature_rows(character)
     ]
@@ -498,6 +499,7 @@ def homebrew_credit(credit: HomebrewCredit | None) -> dict[str, Any] | None:
     return {
         **credit.to_json(),
         "line": credit.line,
+        "chip": credit.chip,
         "source_line": credit.source_line,
         "license_name": credit.license_name,
         "license_url": credit.license_url,

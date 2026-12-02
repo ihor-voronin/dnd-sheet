@@ -235,3 +235,73 @@ def _pair(table: dict[str, tuple[str, str]], key: str, fallback: str) -> Localiz
         return LocalizedText(uk=fallback, en=fallback)
     uk, en = pair
     return LocalizedText(uk=uk, en=en)
+
+
+#: Короткі назви книг для чипа «з якої це книги» (MCP; екран — той самий словник у frontend/src/labels.ts,
+#: тест стежить, щоб вони не розійшлися). Ключ — source_id запису або перший сегмент його id.
+SOURCE_SHORT: dict[str, str] = {
+    "phb-2014": "Книга гравця",
+    "basic-rules-2014": "Базові правила",
+    "dmg-2014": "Посібник Майстра",
+    "tcoe": "Таша",
+    "xgte": "Ксанатар",
+    "xge": "Ксанатар",
+    "phb": "Книга гравця",
+    "idrotf": "Крижаний пік",
+    "toa": "Гробниця",
+    "gotg": "Велетні",
+    "scag": "Узбережжя Мечів",
+    "egtw": "Уайлдмаунт",
+    "erftlw": "Еберон",
+    "ggtr": "Равніка",
+    "motm": "Мордекайнен (народи)",
+    "mtof": "Мордекайнен (вороги)",
+    "vgtm": "Воло",
+    "ftod": "Скарбниця драконів",
+    "ps-amonkhet": "Амонхет",
+    "ps-kaladesh": "Каладеш",
+    "ps-ixalan": "Іксалан",
+    "ps-innistrad": "Іннистрад",
+    "ps-zendikar": "Зендікар",
+    "ps-dominaria": "Домінарія",
+    "sacoc": "Стриксгейвен",
+    "sato": "Спеллджаммер",
+    "ai": "Аквізишнз Інкорпорейтед",
+    "dmg": "Посібник Майстра",
+    "erlw": "Еберон",
+    "mpmm": "Мордекайнен (народи)",
+    "mtf": "Мордекайнен (вороги)",
+    "ggr": "Равніка",
+    "bgdia": "Брама Балдура",
+    "egw": "Уайлдмаунт",
+    "vgm": "Воло",
+    "scc": "Стриксгейвен",
+    "vrgr": "Рейвенлофт",
+    "gos": "Привиди Солтмаршу",
+    "ftd": "Скарбниця драконів",
+    "dsotdq": "Драгонланс",
+    "mot": "Терос",
+    "tce": "Таша",
+    "wbtw": "Відьмосвітло",
+    "bgg": "Велич велетнів",
+    "bmt": "Книга багатьох речей",
+    "awm": "Пригоди з Муком",
+    "oga": "Один грунг вище",
+    "lr": "Локатах",
+    "ttp": "Пакунок тортла",
+    "mm": "Посібник монстрів",
+}
+
+
+def book_label(source_id: str | None) -> str:
+    """«Книга гравця» для `phb-2014`; невідома книга — її код великими літерами (як `sourceLabel` на екрані)."""
+    if not source_id:
+        return ""
+    return SOURCE_SHORT.get(source_id) or SOURCE_SHORT.get(source_id.casefold()) or source_id.upper()
+
+
+def book_of(entry_id: str | None) -> str | None:
+    """Книга запису довідника за його id: `xgte/spell/toll-the-dead` → `xgte`; homebrew і власне — None."""
+    if not entry_id or "/" not in entry_id or entry_id.startswith(("homebrew/", "hb:")):
+        return None
+    return entry_id.split("/", 1)[0]

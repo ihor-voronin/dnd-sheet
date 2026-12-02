@@ -24,6 +24,7 @@ from dndsheet.characters.domain.character import Character
 from dndsheet.compendium.application.service import CompendiumService
 from dndsheet.shared.errors import NotFoundError
 from dndsheet.shared.translations import entry_name_uk, entry_text_uk
+from dndsheet.sheets.domain.labels import book_of
 
 #: Заголовок класового вміння: рівно три решітки.
 CLASS_HEADING = re.compile(r"^###\s+(.+?)\s*$")
@@ -73,6 +74,7 @@ def enrich_features(
                         "class_key": entry.class_key,
                         "class_name": definition.name_en,
                         "source": "subclass",
+                        "source_id": book_of(entry.subclass_key),
                         "subclass_name": item["subclass_name"],
                         "subclass_name_uk": item.get("subclass_name_uk"),
                         "description": item["description"],

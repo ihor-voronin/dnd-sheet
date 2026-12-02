@@ -50,7 +50,16 @@ CREDIT_KINDS = {"source": "Джерело", "based_on": "На основі"}
 LICENSES = {"CC-BY-4.0": "CC BY 4.0", "OGL-1.0a": "OGL 1.0a", "ORC": "ORC"}
 #: Ігрові системи, відмінні від 5e 2014 (на ній збудовано лист): як їх позначає homebrew.
 SYSTEMS = {"a5e": "Інша система: Advanced 5th Edition", "5e-2024": "Правила 2024"}
-CREDIT_FIELDS = ("document_key", "document_title", "publisher", "authors", "game_system", "license", "url")
+CREDIT_FIELDS = (
+    "document_key",
+    "document_title",
+    "document_short",
+    "publisher",
+    "authors",
+    "game_system",
+    "license",
+    "url",
+)
 #: Посилання на оригінал — лише http(s): лист показує його як посилання.
 SOURCE_URL = re.compile(r"^https?://[^\s/?#]+\S*$")
 MAX_CREDIT = 300
@@ -89,6 +98,8 @@ class HomebrewCredit:
     authors: str = ""
     game_system: str | None = None
     url: str | None = None
+    #: Коротка назва книги для чипа («Tome of Heroes», «A5E · Adventurer's Guide»); старі копії — без неї.
+    document_short: str = ""
 
     @classmethod
     def from_json(cls, kind: str, raw: Any) -> HomebrewCredit:  # noqa: ANN401 — довільний JSON
@@ -119,10 +130,16 @@ class HomebrewCredit:
             authors=values["authors"] or "",
             game_system=values["game_system"],
             url=values["url"],
+            document_short=values["document_short"] or "",
         )
 
     def to_json(self) -> dict[str, Any]:
         return {"kind": self.kind, **{field: getattr(self, field) for field in CREDIT_FIELDS}}
+
+    @property
+    def chip(self) -> str:
+        """Підпис чипа книги: коротка назва від homebrew, інакше повна."""
+        return self.document_short or self.document_title
 
     @property
     def source_line(self) -> str:

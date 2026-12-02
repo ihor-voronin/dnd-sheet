@@ -328,6 +328,9 @@ export interface HomebrewCreditInfo {
   kind: "source" | "based_on";
   document_key: string | null;
   document_title: string;
+  /** Коротка назва книги для чипа («Tome of Heroes»); `chip` — вона або повна назва. */
+  document_short?: string | null;
+  chip?: string;
   publisher: string | null;
   authors: string | null;
   game_system: string | null;
@@ -412,6 +415,9 @@ export interface BackgroundDetails {
   key: string;
   name_en: string;
   source_id: string;
+  /** Передісторія з homebrew: ключ копії й подяка (чип — коротка назва книги). */
+  homebrew?: string | null;
+  homebrew_credit?: HomebrewCreditInfo | null;
   feature_en: string | null;
   feature_text: string;
   description: string;
@@ -443,6 +449,10 @@ export interface SheetFeature {
   /** Українські назва й текст правила — з `content/translations/classes/`. */
   name_uk?: string | null;
   text_uk?: string | null;
+  /** Книга класу чи підкласу (`phb-2014`, `xgte`) — для чипа; підклас з homebrew — ключ копії й подяка. */
+  source_id?: string | null;
+  homebrew?: string | null;
+  homebrew_credit?: HomebrewCreditInfo | null;
 }
 
 /** Власне вміння: немає в книгах (дар майстра, сила предмета), текст дав гравець. */
