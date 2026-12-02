@@ -59,3 +59,24 @@ def test_background_items_get_their_translation() -> None:
     _background_item_names(payload)
     names = [item.get("name_uk") for item in payload["inventory"]["items"]]
     assert names == ["знаки розрізнення", "колода карт", None]
+
+
+def test_the_pdf_names_each_rows_book() -> None:
+    """Чип книги й у PDF: уміння, риси й предмети підписані книгою (закляття — у рядку параметрів)."""
+    from dndsheet.characters.api.print_view import _features, _inventory
+
+    sheet = {
+        "features": [{"name_en": "Hex Warrior", "class_name": "Warlock", "level": 1, "source_id": "xgte"}],
+        "feat_details": [{"name_en": "Alert", "source_id": "phb-2014"}],
+        "inventory": {
+            "items": [
+                {"name_en": "Rope", "name_uk": "Мотузка", "entry_id": "phb-2014/item/rope", "notes": "50 футів"},
+                {"name_en": "Моє", "name_uk": "Моє"},
+            ]
+        },
+    }
+    groups = _features(sheet, lambda name: name, {})
+    assert groups[0]["items"][0]["meta"] == "1 рівень · Ксанатар"
+    assert groups[1]["items"][0]["meta"] == "риса · Книга гравця"
+    rows = _inventory(sheet, lambda name, entry=None: {"title": name, "en": ""})["items"]
+    assert [row["notes"] for row in rows] == ["Книга гравця · 50 футів", ""]

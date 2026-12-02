@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from dndsheet.sheets.domain.labels import book_label, book_of
+from dndsheet.sheets.domain.labels import row_book
 
 #: Поля з прозою книг: у відповіді лишається початок.
 TEXT_LIMIT = 200
@@ -22,15 +22,8 @@ def book(item: dict[str, Any]) -> dict[str, Any]:
     homebrew — коротка назва книги з подяки (`chip`) або «homebrew» для власного запису гравця;
     книжкове — за `source_id`, інакше за першим сегментом id (`xgte/spell/…`).
     """
-    if item.get("homebrew"):
-        credit = item.get("homebrew_credit") or item.get("credit") or {}
-        label = (credit.get("chip") or credit.get("document_title")) if isinstance(credit, dict) else None
-        return {"book": label or "homebrew"}
-    source = item.get("source_id")
-    if source in ("custom", "homebrew"):
-        return {}
-    code = source or book_of(item.get("entry_id")) or book_of(item.get("id"))
-    return {"book": book_label(code)} if code else {}
+    label = row_book(item)
+    return {"book": label} if label else {}
 
 
 def _uk(item: dict[str, Any]) -> str:

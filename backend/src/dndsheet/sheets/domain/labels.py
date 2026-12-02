@@ -11,6 +11,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Any
+
 from dndsheet.shared.kernel import Ability, Skill
 from dndsheet.sheets.domain.document import LocalizedText
 
@@ -363,3 +366,17 @@ def book_of(entry_id: str | None) -> str | None:
     if not entry_id or "/" not in entry_id or entry_id.startswith(("homebrew/", "hb:")):
         return None
     return entry_id.split("/", 1)[0]
+
+
+def row_book(item: Mapping[str, Any]) -> str:
+    """З якої книги рядок листа (чип книги): homebrew — коротка назва з подяки або «homebrew»;
+    книжкове — за `source_id`, інакше за першим сегментом id (`xgte/spell/…`); власне — порожньо."""
+    if item.get("homebrew"):
+        credit = item.get("homebrew_credit") or item.get("credit") or {}
+        label = (credit.get("chip") or credit.get("document_title")) if isinstance(credit, Mapping) else None
+        return str(label or "homebrew")
+    source = item.get("source_id")
+    if source in ("custom", "homebrew"):
+        return ""
+    code = source or book_of(item.get("entry_id")) or book_of(item.get("id"))
+    return book_label(code) if code else ""
