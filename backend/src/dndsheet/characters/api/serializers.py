@@ -664,6 +664,7 @@ def step_answers(draft: Draft, step: WizardStep) -> dict[str, Any]:
             "background_key": draft.background_key,
             "custom_background": draft.custom_background,
             "alignment": draft.alignment,
+            "effect_choices": {key: list(values) for key, values in draft.background_choices.items()},
             "picks": [
                 {
                     "kind": item.kind.value,

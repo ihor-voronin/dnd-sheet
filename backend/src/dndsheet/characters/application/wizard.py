@@ -47,7 +47,7 @@ def _choice_map(raw: Any) -> dict[str, list[str]]:  # noqa: ANN401
     if not isinstance(raw, Mapping) or not all(
         isinstance(values, list) and all(isinstance(value, str) for value in values) for values in raw.values()
     ):
-        raise ValidationError("species_feat_choices має бути обʼєктом «група: [назви]»")
+        raise ValidationError("вибір має бути обʼєктом «ключ: [назви]»")
     return {str(key): list(values) for key, values in raw.items()}
 
 
@@ -135,8 +135,13 @@ class WizardService:
                 rolls=_int_list(body.get("rolls")),
             )
         elif step is WizardStep.BACKGROUND:
+            # Передісторія з homebrew: копія запису в чернетку, як для виду.
+            draft.attach_homebrew(
+                fetch_snapshots(self.homebrew, (_optional_text(body, "background_key"),), draft.homebrew_rules)
+            )
             draft.apply_background(
                 background_key=_text(body, "background_key"),
+                effect_choices=_choice_map(body.get("effect_choices")),
                 picks=_picks(body.get("picks")),
                 alignment=_optional_text(body, "alignment"),
                 custom=body.get("custom_background") if isinstance(body.get("custom_background"), dict) else None,

@@ -16,6 +16,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from dndsheet.characters.domain import starting_equipment
 from dndsheet.characters.domain.ports import RulesSource
 from dndsheet.compendium.domain import homebrew
 from dndsheet.compendium.domain.effects import Effects
@@ -57,6 +58,7 @@ class HomebrewSnapshot:
     data: Mapping[str, Any]
     credit: homebrew.HomebrewCredit | None
     species: SpeciesMechanics | None = None
+    background: BackgroundMechanics | None = None
     #: Запис бібліотеки як прийшов: його й зберігаємо, щоб читати новішим кодом.
     item: Mapping[str, Any] = field(default_factory=dict, repr=False, compare=False)
 
@@ -95,6 +97,7 @@ class HomebrewSnapshot:
         except ValueError as exc:
             raise ValidationError(f"{record.get('name_en')!r}: {exc}") from exc
         species = _species(key, item.get("mechanics"), data) if category == "species" else None
+        background = _background(key, item.get("mechanics")) if category == "background" else None
         return cls(
             key=key,
             category=category,
@@ -103,6 +106,7 @@ class HomebrewSnapshot:
             data=copy.deepcopy(dict(data)),
             credit=credit,
             species=species,
+            background=background,
             item=copy.deepcopy(dict(item)),
         )
 
@@ -152,6 +156,17 @@ def _species(key: str, mechanics: Any, data: Mapping[str, Any]) -> SpeciesMechan
     elif parent:
         parent = parent.strip().casefold()
     return replace(parsed, subrace_of=parent or None)
+
+
+def _background(key: str, mechanics: Any) -> BackgroundMechanics:  # noqa: ANN401
+    """Механіка передісторії homebrew: форма origin-mechanics + starting_equipment (compendium-format.json)."""
+    if not isinstance(mechanics, Mapping):
+        raise ValidationError(f"передісторія {key} без mechanics")
+    starting_equipment.parse(mechanics.get("starting_equipment"))
+    try:
+        return BackgroundMechanics.from_index(key, mechanics)
+    except (TypeError, ValueError) as exc:
+        raise ValidationError(f"передісторія {key}: mechanics не читаються ({exc})") from exc
 
 
 def parse_snapshots(items: Iterable[Any] | None) -> tuple[HomebrewSnapshot, ...]:
@@ -209,6 +224,9 @@ class HomebrewRules:
         return lookup(entry_id) if lookup is not None else None
 
     def background_mechanics(self, key: str) -> BackgroundMechanics | None:
+        if is_homebrew_key(key):
+            found = self.snapshots.get(key)
+            return found.background if found is not None else None
         return self.base.background_mechanics(key)
 
     def __getattr__(self, name: str) -> Any:  # noqa: ANN401 — решту знає довідник

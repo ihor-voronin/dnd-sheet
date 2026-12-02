@@ -38,8 +38,10 @@ from dndsheet.characters.domain.proficiencies import (
     ProficiencyKind,
     SourceKind,
 )
+from dndsheet.characters.domain.services.effect_modifiers import choice_key, choice_valid
 from dndsheet.characters.domain.spells import KnownSpell
 from dndsheet.characters.domain.vitals import HitPointState
+from dndsheet.compendium.domain.effects import Effects
 from dndsheet.shared.errors import NotFoundError, ValidationError
 from dndsheet.shared.kernel import Ability, AbilityScore, Money, Skill
 from dndsheet.shared.rules import (
@@ -127,6 +129,41 @@ CUSTOM_BACKGROUND_KEY = "custom"
 CUSTOM_BACKGROUND_NAME = "Власна передісторія"
 
 
+def _background_choices(
+    rules: Any,  # noqa: ANN401 — RulesSource
+    background_key: str,
+    raw: Mapping[str, Iterable[str]] | None,
+) -> dict[str, tuple[str, ...]]:
+    """Вибір для ефектів передісторії homebrew з `choose`: `{"<id ефекту>": ["insight"]}`.
+
+    Не обовʼязковий: ефект без вибору чекає на листі («Оберіть …»), як у риси з підвищення рівня.
+    """
+    if not raw:
+        return {}
+    snapshot = rules.snapshot(background_key) if hasattr(rules, "snapshot") else None
+    effects = snapshot.data.get("effects") if snapshot is not None else None
+    if not isinstance(effects, Mapping):
+        raise ValidationError("у цієї передісторії немає ефектів із вибором")
+    try:
+        grants = {grant.id: grant for grant in Effects.from_json(effects).grants}
+    except ValueError as exc:
+        raise ValidationError("ефекти передісторії не читаються") from exc
+    chosen_all: dict[str, tuple[str, ...]] = {}
+    for grant_id, values in raw.items():
+        grant = grants.get(str(grant_id))
+        if grant is None or not isinstance(grant.get("choose"), Mapping):
+            raise ValidationError(f"ефект {grant_id!r} не просить вибору")
+        chosen = tuple(dict.fromkeys(str(value).strip() for value in values or () if str(value).strip()))
+        if not chosen:
+            continue
+        if not choice_valid(grant, chosen):
+            raise ValidationError(
+                f"ефект {grant_id!r}: оберіть рівно {grant.get('choose', {}).get('count')} з варіантів"
+            )
+        chosen_all[str(grant_id)] = chosen
+    return chosen_all
+
+
 def _custom_background(raw: Mapping[str, Any] | None) -> dict[str, Any]:
     """Нормалізувати текст власної передісторії з форми."""
     data = dict(raw or {})
@@ -207,8 +244,10 @@ class Draft:
     species_source: str | None = None
     #: Вибори риси виду: «feat:skilled:Skills or Tools» → назви (як `class_choices`).
     species_feat_choices: dict[str, tuple[str, ...]] = field(default_factory=dict)
-    #: Копії записів homebrew, обраних у кроках (вид, підраса, підклас) — див. `homebrew_rules`.
+    #: Копії записів homebrew, обраних у кроках (вид, підраса, підклас, передісторія) — див. `homebrew_rules`.
     homebrew_rules: tuple[HomebrewSnapshot, ...] = ()
+    #: Вибір для ефектів передісторії з homebrew (`choose`): id ефекту → обране. У персонажі — `effect_choices`.
+    background_choices: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         self.homebrew_rules = tuple(self.homebrew_rules)
@@ -223,7 +262,9 @@ class Draft:
 
     @property
     def used_homebrew_rules(self) -> tuple[HomebrewSnapshot, ...]:
-        return referenced(self.homebrew_rules, (self.species_key, self.subspecies_key, self.subclass_key))
+        return referenced(
+            self.homebrew_rules, (self.species_key, self.subspecies_key, self.subclass_key, self.background_key)
+        )
 
     # ------------------------------------------------------------------
     # похідні
@@ -399,6 +440,7 @@ class Draft:
         picks: Iterable[Proficiency] = (),
         alignment: str | None = None,
         custom: Mapping[str, Any] | None = None,
+        effect_choices: Mapping[str, Iterable[str]] | None = None,
     ) -> None:
         background = self.rules.background_mechanics(background_key)
         if background is None:
@@ -408,6 +450,7 @@ class Draft:
         candidate.alignment = alignment.strip() if alignment else None
         candidate.picks = tuple(picks)
         candidate.custom_background = _custom_background(custom) if background.key == CUSTOM_BACKGROUND_KEY else None
+        candidate.background_choices = _background_choices(self.rules, background.key, effect_choices)
         candidate._validate_background()
         candidate.revision += 1
         self._commit(candidate)
@@ -536,6 +579,11 @@ class Draft:
             class_choices=dict(self.species_feat_choices),
             hp=HitPointState(),
             homebrew_rules=self.used_homebrew_rules,
+            effect_choices={
+                choice_key(self.background_key, grant_id): values
+                for grant_id, values in self.background_choices.items()
+                if self.background_key
+            },
         )
 
     # ------------------------------------------------------------------

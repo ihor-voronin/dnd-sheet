@@ -321,6 +321,7 @@ export function CreateWizard({ onFinished }: { onFinished: (characterId: string)
                 options={view.options as BackgroundOptions}
                 busy={busy}
                 onSubmit={submit}
+                onReload={draftId ? () => void load(draftId, step) : undefined}
               />
             ) : null}
             {step === "equipment" ? (

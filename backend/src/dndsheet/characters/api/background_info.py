@@ -15,6 +15,7 @@ import re
 from typing import Any
 
 from dndsheet.characters.api import backgrounds_uk
+from dndsheet.characters.domain import starting_equipment
 from dndsheet.characters.domain.character import Character
 from dndsheet.characters.domain.proficiencies import ProficiencyKind
 from dndsheet.compendium.application.service import CompendiumService
@@ -36,6 +37,10 @@ def enrich_background(
     background = character.background
     if background is None:
         payload["background_details"] = None
+        return
+    snapshot = character.rules.snapshot(background.key) if hasattr(character.rules, "snapshot") else None
+    if snapshot is not None:
+        payload["background_details"] = _homebrew_details(character, snapshot)
         return
     if character.custom_background:
         # Власні передісторії мають однакову назву в довіднику ("Custom
@@ -95,6 +100,44 @@ def _details(service: CompendiumService, character: Character) -> dict[str, Any]
             "languages_any": remaining(ProficiencyKind.LANGUAGE, background.languages_any_standard),
         }
     )
+
+
+def _homebrew_details(character: Character, snapshot: Any) -> dict[str, Any]:  # noqa: ANN401 — HomebrewSnapshot
+    """Передісторія з homebrew: текст автора (Markdown, українською) і спорядження зі структури копії."""
+    background = character.background
+    record = snapshot.item.get("compendium") or {}
+    rows, money = starting_equipment.rows((snapshot.item.get("mechanics") or {}).get("starting_equipment"))
+    text = str(record.get("text_uk") or record.get("text_en") or "").strip()
+    mine = [
+        item
+        for item in character.all_proficiencies().items
+        if item.source.kind.value == "background" and item.source.key == background.key
+    ]
+
+    def values(kind: ProficiencyKind) -> list[str]:
+        return sorted({str(item.value) for item in mine if item.kind is kind})
+
+    return {
+        "key": background.key,
+        "name_en": background.name_en,
+        "name_uk": snapshot.name_uk,
+        "source_id": "homebrew",
+        "feature_en": background.feature_en,
+        "feature_uk": background.feature_en,
+        "feature_text": "",
+        "description": text,
+        "description_uk": text,
+        "equipment": ", ".join(row.get("text_uk") or row["text"] for row in rows),
+        "equipment_rows": rows,
+        "money": money,
+        "skills": values(ProficiencyKind.SKILL),
+        "tools": values(ProficiencyKind.TOOL),
+        "languages": values(ProficiencyKind.LANGUAGE),
+        "skill_any": 0,
+        "tools_any": 0,
+        "languages_any": 0,
+        "homebrew": snapshot.key,
+    }
 
 
 def _custom_details(character: Character, custom: dict[str, Any]) -> dict[str, Any]:

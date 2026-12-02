@@ -63,6 +63,7 @@ import type { StartingItem, StartingOption } from "./startingEquipment";
 import type {
   AbilitiesOptions,
   BackgroundAnswers,
+  BackgroundChoice,
   BackgroundOptions,
   BackgroundView,
   ClassAnswers,
@@ -1140,6 +1141,28 @@ export function ClassStep({ answers, options, busy, onSubmit }: StepProps<{ clas
 }
 
 /** Що дає передісторія — назва й значення. */
+/** Назва передісторії: з homebrew — українська автора, з книги — переклад назви. */
+function backgroundName(item: BackgroundView): string {
+  return item.homebrew ? (item.name_uk ?? item.name_en) : termLabel(item.name_en);
+}
+
+/** Що обирається в ефекті передісторії: навичка, інструмент, мова, характеристика. */
+function choiceTitle(choice: BackgroundChoice): string {
+  if (choice.kind === "ability") return "характеристика";
+  const titles: Record<string, string> = {
+    skill: "навичка",
+    tool: "інструмент",
+    language: "мова",
+    save: "рятівний кидок",
+  };
+  return titles[choice.category ?? ""] ?? "варіант";
+}
+
+function choiceValueLabel(choice: BackgroundChoice, value: string): string {
+  if (choice.kind === "ability" || choice.category === "save") return abilityLabel(value);
+  return proficiencyValue(choice.category ?? "", value);
+}
+
 export function backgroundFacts(item: BackgroundView): Fact[] {
   const facts: Fact[] = [];
   if (item.skill_proficiencies.length || item.skill_any) {
@@ -1153,8 +1176,10 @@ export function backgroundFacts(item: BackgroundView): Fact[] {
     const fixed = item.tool_proficiencies.map((tool) => proficiencyValue("tool", tool)).join(", ");
     facts.push(["Інструменти", fixed + (item.tools_any ? `${fixed ? " + " : ""}${item.tools_any} на вибір` : "")]);
   }
-  if (item.languages_any_standard) {
-    facts.push([<Term k="language">Мови</Term>, `${item.languages_any_standard} на вибір`]);
+  if (item.languages?.length || item.languages_any_standard) {
+    const fixed = (item.languages ?? []).map((language) => proficiencyValue("language", language)).join(", ");
+    const any = item.languages_any_standard ? `${item.languages_any_standard} на вибір` : "";
+    facts.push([<Term k="language">Мови</Term>, [fixed, any].filter(Boolean).join(" + ")]);
   }
   if (item.feature_en) {
     facts.push([<Term k="background_feature">Риса</Term>, featureLabel(item.feature_en)]);
@@ -1523,9 +1548,20 @@ export function AbilitiesStep({
 // 4. передісторія й володіння
 // ---------------------------------------------------------------------------
 
-export function BackgroundStep({ answers, options, busy, onSubmit }: StepProps<BackgroundOptions>) {
+export function BackgroundStep({
+  answers,
+  options,
+  busy,
+  onSubmit,
+  onReload,
+}: StepProps<BackgroundOptions> & {
+  /** Перечитати крок (галочка «Показати homebrew» змінює список). */
+  onReload?: () => void;
+}) {
   const initial = answers as unknown as BackgroundAnswers;
   const [backgroundKey, setBackgroundKey] = useState(initial.background_key ?? "");
+  // Вибір ефектів передісторії з homebrew («навичка — Проникливість або Переконання»).
+  const [effectChoices, setEffectChoices] = useState<Record<string, string[]>>(initial.effect_choices ?? {});
   const [alignment, setAlignment] = useState(initial.alignment ?? "");
   const picks = initial.picks ?? [];
   const [classSkills, setClassSkills] = useState<string[]>(
@@ -1617,12 +1653,56 @@ export function BackgroundStep({ answers, options, busy, onSubmit }: StepProps<B
       {background ? (
         <section className="wizard-block species-card" data-jump="Передісторія" ref={bgCardRef}>
           <header className="species-card__head">
-            <h3>{termLabel(background.name_en)}</h3>
+            <h3>
+              {backgroundName(background)} {background.homebrew ? <HomebrewMark /> : null}
+            </h3>
             <button type="button" className="link-button" onClick={() => setBgGridOpen((open) => !open)}>
               {bgGridOpen ? "Згорнути список" : "Змінити передісторію"}
             </button>
           </header>
           <FactList facts={backgroundFacts(background)} />
+          {background.homebrew ? (
+            <div className="species-homebrew">
+              <p className="hint">
+                <HomebrewMark /> {backgroundName(background)} — з homebrew.voronin.app, не з книг.
+                {background.homebrew.system ? ` ${background.homebrew.system}.` : null}
+              </p>
+              <HomebrewCredit credit={background.homebrew_credit} />
+            </div>
+          ) : null}
+          {background.choices?.map((choice) => (
+            <div key={choice.id} className="wizard-block">
+              <h4 className="species-card__h4">
+                Оберіть {choice.count > 1 ? choice.count : ""} ({choiceTitle(choice)})
+              </h4>
+              <div className="chip-row">
+                {(choice.options ?? []).map((value) => {
+                  const chosen = effectChoices[choice.id] ?? [];
+                  const active = chosen.includes(value);
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      className={`chip ${active ? "chip--active" : ""}`}
+                      aria-pressed={active}
+                      onClick={() =>
+                        setEffectChoices((current) => ({
+                          ...current,
+                          [choice.id]: active
+                            ? chosen.filter((item) => item !== value)
+                            : choice.count === 1
+                              ? [value]
+                              : [...chosen, value].slice(-choice.count),
+                        }))
+                      }
+                    >
+                      {choiceValueLabel(choice, value)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
 
           {background.description ? (
             <details className="reckoning species-description" open>
@@ -1671,6 +1751,10 @@ export function BackgroundStep({ answers, options, busy, onSubmit }: StepProps<B
         <p className="hint">Оберіть передісторію зі списку — тут зʼявиться її опис, риса й спорядження.</p>
       )}
 
+      {bgGridOpen ? <HomebrewToggle status={options.homebrew_status} onChange={onReload} /> : null}
+      {bgGridOpen && options.homebrew_status === "unavailable" ? (
+        <p className="hint">homebrew.voronin.app зараз не відповідає — показано лише передісторії з книг.</p>
+      ) : null}
       {bgGridOpen ? (
         <>
           <div className="wizard-list-anchor" data-jump="Список передісторій" />
@@ -1681,7 +1765,7 @@ export function BackgroundStep({ answers, options, busy, onSubmit }: StepProps<B
                 matches(
                   bgQuery,
                   item.name_en,
-                  termLabel(item.name_en),
+                  backgroundName(item),
                   item.skill_proficiencies.map(skillLabel).join(" "),
                 ),
               )
@@ -1698,7 +1782,7 @@ export function BackgroundStep({ answers, options, busy, onSubmit }: StepProps<B
                     window.setTimeout(() => bgCardRef.current?.scrollIntoView({ block: "start" }), 0);
                   }}
                 >
-                  <strong>{item.custom ? "Власна передісторія" : termLabel(item.name_en)}</strong>
+                  <strong>{item.custom ? "Власна передісторія" : backgroundName(item)}</strong>
                   <span className="choice-meta">
                     {item.custom
                       ? "напишіть свою: 2 навички, інструмент, мова"
@@ -1706,7 +1790,12 @@ export function BackgroundStep({ answers, options, busy, onSubmit }: StepProps<B
                         ? item.skill_proficiencies.map(skillLabel).join(", ")
                         : "навички на вибір"}
                   </span>
-                  {item.source_id && item.source_id !== "phb-2014" && !item.custom ? (
+                  {item.homebrew ? (
+                    <span className="choice-meta">
+                      <HomebrewMark />
+                      {item.homebrew.system ? ` ${item.homebrew.system}` : null}
+                    </span>
+                  ) : item.source_id && item.source_id !== "phb-2014" && !item.custom ? (
                     <span className="choice-meta choice-meta--source">{sourceLabel(item.source_id)}</span>
                   ) : null}
                 </button>
@@ -1980,6 +2069,11 @@ export function BackgroundStep({ answers, options, busy, onSubmit }: StepProps<B
             background_key: backgroundKey,
             alignment: alignment || null,
             picks: picked,
+            effect_choices: Object.fromEntries(
+              (background?.choices ?? [])
+                .map((choice) => [choice.id, effectChoices[choice.id] ?? []] as const)
+                .filter(([, values]) => values.length),
+            ),
             custom_background: background?.custom
               ? {
                   name: customName.trim(),
@@ -2118,8 +2212,9 @@ export function EquipmentStep({
       choices: string[];
       text_uk?: string;
       choices_uk?: string[];
+      quantity?: number;
     }[];
-    money: { gp?: number };
+    money: { gp?: number; sp?: number; cp?: number; pp?: number; ep?: number };
   } | null;
 }>) {
   const initial = answers as unknown as EquipmentAnswers;
@@ -2289,11 +2384,22 @@ export function EquipmentStep({
     const bodies: ItemPayload[] = [];
     for (const [index, row] of background.equipment.entries()) {
       const pick = chosen[row.text] ?? row.text;
-      bodies.push(await resolveItem(pick, `${BACKGROUND_MARK}:${index}`));
+      const body = await resolveItem(pick, `${BACKGROUND_MARK}:${index}`);
+      // Передісторія з homebrew каже кількість окремо («5 паличок пахощів»).
+      bodies.push(row.quantity && row.quantity > 1 ? { ...body, quantity: row.quantity } : body);
     }
     setItems((current) => [...current, ...bodies]);
-    const gold = background.money?.gp ?? 0;
-    if (gold) setMoney((current) => ({ ...current, gp: current.gp + gold }));
+    const coins = background.money ?? {};
+    if (Object.values(coins).some(Boolean)) {
+      setMoney((current) => ({
+        ...current,
+        pp: current.pp + (coins.pp ?? 0),
+        gp: current.gp + (coins.gp ?? 0),
+        ep: current.ep + (coins.ep ?? 0),
+        sp: current.sp + (coins.sp ?? 0),
+        cp: current.cp + (coins.cp ?? 0),
+      }));
+    }
     setBgApplied(true);
   }
 

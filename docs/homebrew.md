@@ -107,7 +107,13 @@ the JWKS when it sees an unknown `kid` (at most once a minute).
       `thieves' cant`, and `homebrew.background_mechanics.starting_equipment` in `compendium-format.json` —
       groups `_` (given) or `a`, `b`, `c`… (pick one), entries `item` / `equipment_type` (+ `except`) /
       `special` (+ `text_uk`) / `money`, read by `characters/domain/starting_equipment.py` into the rows the
-      equipment step shows. Next: the background step offers homebrew's public catalog (`kind=background`).
+      equipment step shows.
+      Wizard backgrounds are in: with «Показати homebrew» ticked, the «Передісторія» step lists homebrew's public
+      catalog (`kind=background`) after the books, marked «homebrew» with the system and credit. Picking one stores
+      its copy in the draft (and the character); its mechanics fill the step like a book one (fixed skills, tools,
+      named languages such as `thieves' cant`), its `choose` effects are asked on the same step (`effect_choices`
+      → the character's `effect_choices`, optional: an unchosen one waits on the sheet), its other effects apply
+      on the sheet, and the equipment step and the sheet's background tab read `starting_equipment` from the copy.
 - [x] «A newer version exists» hints: `GET /api/v1/characters/{id}/homebrew/updates` asks
       `/api/v1/versions/latest` for every copy (features, spells, items, species, subclass, feat) and the
       sheet lists those with a newer library version. Copies never change by themselves.
