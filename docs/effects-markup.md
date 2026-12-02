@@ -60,6 +60,20 @@ spell, spell_list, action, feature, note.
     - grant ids are short `[a-z0-9_-]`, unique within the row;
     - the row id is the record id given in the batch.
 
+## Class, subclass and species rows
+
+The row describes the whole record in one block (the overlay allows it for `class`, `subclass` and `species`). The
+reader applies it by class level (class, subclass; each class of a multiclass on its own) or character level
+(species); the class row is the PHB record (`phb-2014/class/<key>`), never the TCoE optional features.
+
+- **Every effect id starts with the feature key**: the slug of the feature name without brackets, at most 24
+  characters (`scripts/effects_coded.py` → `feature_key`), then an optional `-suffix`: `oath-spells-3a`,
+  `divine-strike-14`. `batches` lists each record's features with their keys and levels.
+- **`level` is the feature's level** (`check` refuses a lower one); growth goes in `level` / `level_max` pairs or in the text.
+- **Coded features get no effects.** `batches` marks them `coded`; `check` and the test refuse them. The list is
+  `scripts/effects_coded.py`; a species row is also checked against the numbers in `origin-mechanics.json`.
+- Options the player picks (a totem, an armor model, a storm aura) are notes or actions naming the option, never numbers.
+
 ## Rules for the reviewer
 
 Read each proposed row next to the item's text and decide `ok`, `fix` (give the corrected row) or `drop`.

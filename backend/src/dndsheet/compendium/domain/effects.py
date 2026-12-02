@@ -132,13 +132,18 @@ def _blocks(record: Mapping[str, Any]) -> Iterator[tuple[str, Mapping[str, Any],
             )
 
 
-def rule_problems(record: Mapping[str, Any]) -> list[str]:  # noqa: C901 — перелік правил контракту
-    """Порушення правил `effects` у записі compendium (форму перевіряє схема)."""
+def rule_problems(record: Mapping[str, Any], *, overlay: bool = False) -> list[str]:  # noqa: C901 — перелік правил
+    """Порушення правил `effects` у записі compendium (форму перевіряє схема).
+
+    `overlay` — рядок шару книжкових ефектів (content/effects): він описує весь запис одним блоком, тож блок
+    дозволений і класу та підкласу (уміння названі в id ефектів, scripts/effects_coded.py).
+    """
     problems: list[str] = []
     category = str(record.get("category") or "")
     data = record.get("data") or {}
     is_item = category == "item"
-    if "effects" in data and category not in RECORD_CATEGORIES:
+    allowed = RECORD_CATEGORIES | (FEATURE_CATEGORIES if overlay else frozenset())
+    if "effects" in data and category not in allowed:
         problems.append(f"data.effects: не для категорії {category!r}")
     for key in ("item_base", "magic_bonus"):
         if key in data and not is_item:

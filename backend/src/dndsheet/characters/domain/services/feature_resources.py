@@ -146,6 +146,8 @@ RULES: tuple[_Rule, ...] = (
         class_key="druid",
         steps=((2, 1),),
         recharge=LONG,
+        # Вміння Кола землі (PHB, p. 68), не кожного друїда.
+        subclass="circle-of-the-land",
     ),
     _Rule(
         key="monk:ki",
