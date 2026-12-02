@@ -38,6 +38,8 @@ export const SKILL_LABELS: Record<string, string> = {
   investigation: "Розслідування",
   nature: "Природа",
   religion: "Релігія",
+  culture: "Культура",
+  engineering: "Інженерія",
   animal_handling: "Поводження з тваринами",
   insight: "Проникливість",
   medicine: "Медицина",
@@ -49,6 +51,12 @@ export const SKILL_LABELS: Record<string, string> = {
   persuasion: "Переконання",
 };
 
+/** Навички не з PHB (A5E): лише з володінням на листі, не в «будь-якій навичці». */
+export const OPTIONAL_SKILLS = new Set(["culture", "engineering"]);
+
+/** 18 навичок PHB — з них обирають «будь-яку навичку». */
+export const BOOK_SKILLS = Object.keys(SKILL_LABELS).filter((skill) => !OPTIONAL_SKILLS.has(skill));
+
 export const SKILL_ABILITY: Record<string, string> = {
   athletics: "str",
   acrobatics: "dex",
@@ -59,6 +67,8 @@ export const SKILL_ABILITY: Record<string, string> = {
   investigation: "int",
   nature: "int",
   religion: "int",
+  culture: "int",
+  engineering: "int",
   animal_handling: "wis",
   insight: "wis",
   medicine: "wis",
@@ -163,6 +173,7 @@ export const LANGUAGE_LABELS: Record<string, string> = {
   primordial: "первісна",
   giant: "велетнів",
   "deep speech": "глибока мова",
+  "thieves' cant": "злодійський жаргон",
 };
 
 export const PROFICIENCY_VALUE_LABELS: Record<string, string> = {

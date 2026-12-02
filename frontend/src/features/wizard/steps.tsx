@@ -14,11 +14,11 @@ import { Term } from "../../components/Term";
 import {
   ABILITY_SHORT,
   ALIGNMENT_LABELS,
+  BOOK_SKILLS,
   DAMAGE_TYPE_LABELS,
   ITEM_KIND_LABELS,
   METHOD_LABELS,
   SIZE_LABELS,
-  SKILL_LABELS,
   abilityLabel,
   abilityModifier,
   modifierLabel,
@@ -89,7 +89,7 @@ export interface StepProps<TOptions> {
 }
 
 const ABILITIES = ["str", "dex", "con", "int", "wis", "cha"] as const;
-const ALL_SKILLS = Object.keys(SKILL_LABELS);
+const ALL_SKILLS = BOOK_SKILLS;
 
 function bonusesText(bonuses: Record<string, number>): string {
   const parts = Object.entries(bonuses)

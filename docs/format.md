@@ -71,7 +71,10 @@ differences:
 
 The validator is `compendium/domain/homebrew.py`; examples — `contract/fixtures/homebrew/records.json`;
 tests — `backend/tests/contract/test_homebrew_format.py`. Mechanics records name skills by the keys in
-`contract/mechanics-format.json` → `rules.skills`.
+`contract/mechanics-format.json` → `rules.skills`. Besides the 18 PHB skills it has `culture` and `engineering` (Intelligence, from A5E):
+a record may grant them by key or in a `choose` list, the sheet, PDF and MCP show them only when the character is
+proficient, and «any skill» (`skill_any`, `choose from: any`) still means the 18 PHB skills. Languages for effects
+also take the secret `thieves' cant`; `choose from: any` for a language is the 16 standard and exotic ones.
 
 ### Effects: what a record grants (`data.effects`)
 

@@ -42,6 +42,8 @@ SKILL = {
     "medicine": "Медицина",
     "perception": "Спостережливість",
     "survival": "Виживання",
+    "culture": "Культура",
+    "engineering": "Інженерія",
     "deception": "Обман",
     "intimidation": "Залякування",
     "performance": "Виступ",

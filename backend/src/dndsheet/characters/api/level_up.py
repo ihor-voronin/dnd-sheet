@@ -29,7 +29,7 @@ from dndsheet.characters.domain.services.feature_resources import name_of
 from dndsheet.characters.domain.services.level_up import LevelPlan
 from dndsheet.compendium.api.serializers import entry_brief
 from dndsheet.compendium.application.service import CompendiumService
-from dndsheet.shared.kernel import Skill
+from dndsheet.shared.kernel import BOOK_SKILLS
 from dndsheet.shared.rules import MULTICLASS_SKILLS, MUSICAL_INSTRUMENTS, feat_ability_options
 
 
@@ -98,7 +98,7 @@ def _multiclass_skills(character, plan: LevelPlan) -> list[str]:  # noqa: ANN001
     if not plan.is_new_class or plan.class_key not in MULTICLASS_SKILLS:
         return []
     definition = character.class_definition(plan.class_key)
-    pool = tuple(Skill) if definition.skill_any else definition.skill_options()
+    pool = BOOK_SKILLS if definition.skill_any else definition.skill_options()
     owned = character.all_proficiencies()
     return [skill.value for skill in pool if not owned.has(ProficiencyKind.SKILL, skill.value)]
 

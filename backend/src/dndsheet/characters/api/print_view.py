@@ -439,6 +439,7 @@ def build_print_view(
                 "disadvantage": sheet["skills"][skill.value].get("disadvantage", False),
             }
             for skill in SKILL_ORDER
+            if skill.value in sheet["skills"]  # Культура, Інженерія — лише з володінням
         ],
         "passives": [
             ("Спостережливість", sheet["passive_perception"]),

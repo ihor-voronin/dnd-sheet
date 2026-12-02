@@ -16,7 +16,7 @@ from dndsheet.characters.domain.character import Character
 from dndsheet.characters.domain.proficiencies import ProficiencyKind
 from dndsheet.compendium.application.service import CompendiumService
 from dndsheet.shared.errors import ValidationError
-from dndsheet.shared.kernel import Skill
+from dndsheet.shared.kernel import OPTIONAL_SKILLS, Skill
 from dndsheet.shared.rules import (
     ALL_TOOLS,
     CHOICE_FEATURE_TYPES,
@@ -91,6 +91,8 @@ def _derived_options(
             uk, en = DEMO_SKILLS[skill]
             if allowed_skills and en.casefold() not in allowed_skills:
                 continue
+            if not allowed_skills and skill in OPTIONAL_SKILLS:
+                continue  # «будь-яка навичка» книги — 18 навичок PHB
             rows.append(_plain(en, uk, lock(ProficiencyKind.SKILL, skill.value, en)))
     if choice.kind == "skill_or_language":
         rows.extend(

@@ -39,6 +39,7 @@ from dndsheet.characters.domain.services.spell_slots import (
     SpellSlotService,
 )
 from dndsheet.shared.kernel import (
+    OPTIONAL_SKILLS,
     SKILL_ABILITY,
     Ability,
     Skill,
@@ -237,6 +238,9 @@ class DerivedStatsCalculator:
             if key in overrides:
                 skills[skill] = overrides[key]
                 applied.add(key)
+        # Культура, Інженерія — лише з володінням: лист персонажа з книг PHB не міняється.
+        for skill in OPTIONAL_SKILLS - {skill for skill, owned in skill_proficiency.items() if owned}:
+            del skills[skill], skill_proficiency[skill], skill_expertise[skill]
 
         armor_class, ac_parts = self._armor_class(character, modifiers_map, modifiers, extras.armor_bases)
         if "armor_class" in overrides:

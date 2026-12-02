@@ -8,7 +8,7 @@ import pytest
 from dndsheet.characters.domain.inventory import Inventory, InventoryItem, ItemKind
 from dndsheet.characters.domain.services.effect_modifiers import collect
 from dndsheet.compendium.infrastructure.effects_overlay import BookEffectsOverlay
-from dndsheet.shared.kernel import Ability, AbilityScore, Skill
+from dndsheet.shared.kernel import Ability, AbilityScore
 from helpers import make_character
 
 OVERLAY = BookEffectsOverlay()
@@ -96,7 +96,7 @@ def test_bracers_need_no_armor_and_no_shield(rules, calculator) -> None:  # noqa
 def test_a_luckstone_adds_to_checks_initiative_and_saves(rules, calculator) -> None:  # noqa: ANN001
     plain = calculator.compute(make_character(rules))
     lucky = calculator.compute(_character(rules, _item("stone-of-good-luck-luckstone")))
-    assert all(lucky.skills[s] == plain.skills[s] + 1 for s in Skill)
+    assert all(lucky.skills[s] == plain.skills[s] + 1 for s in plain.skills)
     assert lucky.initiative == plain.initiative + 1
     assert lucky.passive_perception == plain.passive_perception + 1
     assert lucky.saving_throws[Ability.CON] == plain.saving_throws[Ability.CON] + 1

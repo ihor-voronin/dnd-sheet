@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from dndsheet.shared.errors import ValidationError
 from dndsheet.shared.kernel import (
+    BOOK_SKILLS,
     SKILL_ABILITY,
     Ability,
     AbilityScore,
@@ -50,7 +51,7 @@ def test_proficiency_bonus_rejects_invalid_level(level: int) -> None:
 
 def test_every_skill_has_ability_mapping() -> None:
     assert set(SKILL_ABILITY) == set(Skill)
-    assert len(Skill) == 18
+    assert len(Skill) == 20 and len(BOOK_SKILLS) == 18  # + Культура, Інженерія (A5E)
 
 
 @pytest.mark.parametrize(

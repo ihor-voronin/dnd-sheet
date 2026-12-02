@@ -463,7 +463,7 @@ def _save_and_skill_fields(computed: ComputedSheet, fields: dict[str, Field]) ->
         save_ids.append(save_id)
 
     skill_ids: list[str] = []
-    for skill in Skill:
+    for skill in computed.skills:
         skill_id = f"skill.{skill.value}"
         fields[skill_id] = Field(
             id=skill_id,

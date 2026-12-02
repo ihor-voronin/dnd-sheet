@@ -24,7 +24,8 @@ from typing import Any
 
 from dndsheet.characters.domain.proficiencies import GrantSource, SourceKind
 from dndsheet.compendium.domain.effects import Effects, Grant
-from dndsheet.shared.kernel import SKILL_ABILITY, Ability, Skill, proficiency_bonus
+from dndsheet.shared.kernel import BOOK_SKILLS, SKILL_ABILITY, Ability, Skill, proficiency_bonus
+from dndsheet.shared.rules import LANGUAGES
 
 #: Типова умова предмета без власної: споряджено (книжкові рядки предметів завжди називають active).
 DEFAULT_ITEM_CONDITION = "equipped"
@@ -68,7 +69,7 @@ def choice_key(source_key: str, grant_id: str) -> str:
 
 
 def choice_options(grant: Grant) -> list[str] | None:
-    """З чого обирати для ефекту з `choose`; None — вільне значення (будь-яка мова, інструмент, закляття)."""
+    """З чого обирати для ефекту з `choose`; None — вільне значення (будь-який інструмент, закляття)."""
     choose = grant.get("choose")
     if not isinstance(choose, Mapping):
         return None
@@ -78,7 +79,9 @@ def choice_options(grant: Grant) -> list[str] | None:
     if grant.kind == "ability" or (grant.kind == "proficiency" and grant.get("category") == "save"):
         return [ability.value for ability in Ability]
     if grant.kind == "proficiency" and grant.get("category") == "skill":
-        return [skill.value for skill in Skill]
+        return [skill.value for skill in BOOK_SKILLS]  # Культуру, Інженерію — лише явним from
+    if grant.kind == "proficiency" and grant.get("category") == "language":
+        return list(LANGUAGES)  # будь-яка — стандартні й екзотичні (PHB, p. 123), без таємних
     if grant.kind == "defense":
         return list(DAMAGE_TYPES)
     return None
