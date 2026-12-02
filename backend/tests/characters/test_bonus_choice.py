@@ -24,3 +24,11 @@ def test_the_choice_lists_targets_and_becomes_a_plain_bonus() -> None:
 
 def test_an_open_choice_reads_as_options() -> None:
     assert describe(_grant()).startswith("+2 на вибір до: пасивної Спостережливість")
+
+
+def test_proficiency_keys_read_in_ukrainian() -> None:
+    """На проді «Володіння: thieves' cant» ішло ключем; тепер — назвою, як у списку володінь."""
+    language = Grant(id="cant", kind="proficiency", params={"category": "language", "keys": ["thieves' cant"]})
+    assert describe(language) == "Володіння: злодійський жаргон"
+    skill = Grant(id="s", kind="proficiency", params={"category": "skill", "keys": ["insight"]})
+    assert describe(skill) == "Володіння: Проникливість"

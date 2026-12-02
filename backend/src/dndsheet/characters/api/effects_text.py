@@ -95,6 +95,19 @@ def _signed(value: Any) -> str:  # noqa: ANN401
     return f"+ {SCALING.get(str(value), str(value))}"
 
 
+def _proficiency_name(category: str, key: str) -> str:
+    """Ключ володіння українською: навичка, рятівний кидок, мова (thieves' cant → злодійський жаргон)."""
+    from dndsheet.sheets.domain.labels import LANGUAGE_LABELS  # noqa: PLC0415 — підписи листа
+
+    if category == "skill":
+        return SKILL.get(key, key)
+    if category == "save":
+        return f"рятівні кидки {ABILITY_OF.get(key, key)}"
+    if category == "language":
+        return LANGUAGE_LABELS.get(key, (key, ""))[0]
+    return key
+
+
 def _target(target: str) -> str:
     head, _, key = target.partition(":")
     names = {
@@ -162,7 +175,9 @@ def describe(grant: Any) -> str:  # noqa: ANN401, C901, PLR0911 — Grant; пе�
         return f"{DEFENSE.get(str(get('mode')), '')}: {', '.join(what) or 'на вибір'}"
     if kind == "proficiency":
         # Своя мова запису ({"custom": …}) — українською назвою, як у списку володінь.
-        return f"Володіння: {', '.join(key_value(key) for key in get('keys') or ()) or 'на вибір'}"
+        category = str(get("category") or "")
+        names = [_proficiency_name(category, key_value(key)) for key in get("keys") or ()]
+        return f"Володіння: {', '.join(names) or 'на вибір'}"
     if kind == "spell":
         spell = get("spell") or {}
         return f"Закляття: {spell.get('name_en') or spell.get('homebrew') or 'на вибір'}"
