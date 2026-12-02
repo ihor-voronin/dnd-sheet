@@ -402,6 +402,20 @@ def species_record_ids(character: Any, key: str | None) -> tuple[str, ...]:  # n
     return tuple(dict.fromkeys(f"{book}/species/{slug}" for slug in slugs if slug))
 
 
+def _species_keys(character: Any) -> tuple[str | None, ...]:  # noqa: ANN401
+    """Вид і підраса, рядки яких діють. Підраса з іншої книги (тифлінги MTF, драконороджені EGW, мітки ERLW)
+    замінює частину рис виду, тож рядок батька з книги виду не діє: краще без ефекту, ніж із чужим."""
+    species = getattr(character, "species_key", None)
+    subspecies = getattr(character, "subspecies_key", None)
+    if not species or not subspecies or str(species).startswith("hb:") or str(subspecies).startswith("hb:"):
+        return (species, subspecies)
+    parent_book = _book(_mechanics(character, "species_mechanics", str(species).strip().casefold()))
+    own_book = _book(_mechanics(character, "species_mechanics", str(subspecies).strip().casefold()))
+    if parent_book and own_book and parent_book != own_book:
+        return (subspecies,)
+    return (species, subspecies)
+
+
 def _book_sources(character: Any, total_level: int) -> Iterable[tuple[str, SourceKind, str, int]]:  # noqa: ANN401
     """Книжкові записи класів, підкласів, виду й підраси: (id, вид джерела, підпис, рівень для ефектів).
 
@@ -421,7 +435,7 @@ def _book_sources(character: Any, total_level: int) -> Iterable[tuple[str, Sourc
         if subclass.count("/") == 2 and not subclass.startswith("hb:") and subclass not in snapshots:
             yield subclass, SourceKind.CLASS, _title(subclass), level
     seen: set[str] = set()
-    for key in (getattr(character, "species_key", None), getattr(character, "subspecies_key", None)):
+    for key in _species_keys(character):
         if not key or key in snapshots:
             continue
         for candidate in species_record_ids(character, key):
