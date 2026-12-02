@@ -132,14 +132,10 @@ def rows(value: Any) -> tuple[list[dict[str, Any]], dict[str, int]]:  # noqa: AN
                 out.append(row)
             continue
         labels = [_option_label(group[key]) for key in sorted(group)]
-        out.append(
-            {
-                "text": labels[0][0],
-                "choices": [label for label, _ in labels],
-                "text_uk": labels[0][1],
-                "choices_uk": [label_uk for _, label_uk in labels],
-            }
-        )
+        row = {"text": labels[0][0], "choices": [label for label, _ in labels], "text_uk": labels[0][1] or None}
+        if any(label_uk for _, label_uk in labels):
+            row["choices_uk"] = [label_uk for _, label_uk in labels]  # «» — екран бере словник предметів
+        out.append(row)
     for row in out:
         if row.get("text_uk") is None:
             row.pop("text_uk")
@@ -160,9 +156,11 @@ def _label(item: Mapping[str, Any]) -> tuple[str, str | None]:
 
 
 def _option_label(items: list[dict[str, Any]]) -> tuple[str, str]:
-    """Варіант вибору: «X», або кілька предметів через «and» / «і»."""
+    """Варіант вибору: «X», або кілька предметів через «and» / «і». Без українського тексту — «»:
+    екран тоді перекладає назву словником предметів, а не показує англійську як переклад."""
     parts = [(_with_quantity(*_label(item), item["quantity"])) for item in items]
-    return " and ".join(en for en, _ in parts), " і ".join(uk or en for en, uk in parts)
+    uk = " і ".join(uk or "" for _, uk in parts) if all(uk for _, uk in parts) else ""
+    return " and ".join(en for en, _ in parts), uk
 
 
 def _with_quantity(en: str, uk: str | None, quantity: int) -> tuple[str, str | None]:
