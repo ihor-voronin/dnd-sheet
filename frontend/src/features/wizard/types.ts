@@ -166,8 +166,24 @@ export interface BackgroundView {
     choices: string[];
     text_uk?: string;
     choices_uk?: string[];
+    quantity?: number;
   }[];
-  money?: { gp?: number };
+  money?: { gp?: number; sp?: number; cp?: number; pp?: number; ep?: number };
+  /** Передісторія з homebrew: українська назва, названі мови, вибір її ефектів, позначка й подяка. */
+  name_uk?: string | null;
+  languages?: string[];
+  choices?: BackgroundChoice[];
+  homebrew?: { key: string; system: string | null } | null;
+  homebrew_credit?: HomebrewCreditInfo | null;
+}
+
+/** Ефект передісторії з `choose`: «навичка — Проникливість або Переконання». */
+export interface BackgroundChoice {
+  id: string;
+  kind: string;
+  category?: string | null;
+  count: number;
+  options: string[] | null;
 }
 
 export interface AbilitiesOptions {
@@ -200,6 +216,8 @@ export interface SpeciesSkillsOption {
 
 export interface BackgroundOptions {
   backgrounds: BackgroundView[];
+  /** Каталог homebrew: `hidden` — без галочки «Показати homebrew», `unavailable` — не відповів. */
+  homebrew_status?: "ok" | "off" | "unavailable" | "hidden";
   alignments: string[];
   class_skills: ClassSkillsOption | null;
   species_skills: SpeciesSkillsOption | null;
@@ -565,6 +583,8 @@ export interface BackgroundAnswers {
   custom_background?: CustomBackgroundPayload | null;
   alignment: string | null;
   picks: PickPayload[];
+  /** Вибір для ефектів передісторії з homebrew: id ефекту → обране. */
+  effect_choices?: Record<string, string[]>;
 }
 
 export interface EquipmentAnswers {

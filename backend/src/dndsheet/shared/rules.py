@@ -671,6 +671,8 @@ class BackgroundMechanics:
     languages_any_standard: int = 0
     feature_en: str | None = None
     variants: tuple[str, ...] = ()
+    #: Названі мови (у книг PHB їх немає; дають передісторії homebrew: Crime Syndicate — thieves' cant).
+    languages: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.key.strip():
@@ -689,6 +691,7 @@ class BackgroundMechanics:
             languages_any_standard=int(record.get("languages_any_standard") or 0),
             feature_en=_optional_str(record.get("feature")),
             variants=tuple(str(item) for item in record.get("variants") or ()),
+            languages=tuple(str(item).strip().casefold() for item in record.get("languages") or ()),
         )
 
 

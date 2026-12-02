@@ -530,6 +530,7 @@ def draft_to_record(draft: Draft) -> dict[str, Any]:
         "species_feat_choices": {key: list(values) for key, values in draft.species_feat_choices.items()},
         "species_feat_ability": draft.species_feat_ability.value if draft.species_feat_ability else None,
         "homebrew_rules": [snapshot.to_item() for snapshot in draft.used_homebrew_rules],
+        "background_choices": {key: list(values) for key, values in draft.background_choices.items()},
     }
 
 
@@ -572,4 +573,8 @@ def draft_from_record(record: Mapping[str, Any], rules: RulesSource) -> Draft:
             Ability(str(record["species_feat_ability"])) if record.get("species_feat_ability") else None
         ),
         homebrew_rules=parse_snapshots(record.get("homebrew_rules")),
+        background_choices={
+            str(key): tuple(str(value) for value in values)
+            for key, values in (record.get("background_choices") or {}).items()
+        },
     )

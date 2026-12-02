@@ -18,8 +18,9 @@ from typing import Any
 from dndsheet.characters.api import classes_uk, subclasses_uk
 from dndsheet.characters.api.background_info import background_details, parse_equipment
 from dndsheet.characters.api.features import class_details
-from dndsheet.characters.api.homebrew_options import merge_species
+from dndsheet.characters.api.homebrew_options import background_payload, merge_species
 from dndsheet.characters.api.species_traits import species_details
+from dndsheet.characters.domain.starting_equipment import rows as homebrew_equipment_rows
 from dndsheet.characters.domain.wizard import (
     POINT_BUY_BUDGET,
     POINT_BUY_COSTS,
@@ -76,7 +77,7 @@ def build_options(
     if step is WizardStep.ABILITIES:
         return _abilities_options(draft)
     if step is WizardStep.BACKGROUND:
-        return _background_options(draft, service, cache)
+        return _background_options(draft, service, cache, homebrew_offer)
     if step is WizardStep.EQUIPMENT:
         return _equipment_options(draft, service, cache)
     return _spells_options(draft, service)
@@ -293,6 +294,7 @@ def _background_options(
     draft: Draft,
     service: CompendiumService,
     cache: dict[str, Any] | None = None,
+    homebrew_offer: tuple[str, list[Any]] | None = None,
 ) -> dict[str, Any]:
     """Передісторії з описом, рисою й спорядженням — для вибору й екрана.
 
@@ -320,6 +322,9 @@ def _background_options(
         payload["feature_uk"] = details.get("feature_uk")
         payload["feature_text_uk"] = details.get("feature_text_uk")
         backgrounds.append(payload)
+    # Передісторії з homebrew — після книг, з позначкою (без галочки «Показати homebrew» — лише обрана).
+    homebrew_status, offer = homebrew_offer or ("off", [])
+    backgrounds.extend(background_payload(snapshot, item) for snapshot, item in offer)
     # «Власна передісторія»: гравець пише назву, опис, рису й спорядження
     # сам, а правила вибору — стандартні (2 навички / 1 інструмент / 1 мова).
     backgrounds.append(
@@ -345,6 +350,7 @@ def _background_options(
     )
     options: dict[str, Any] = {
         "backgrounds": backgrounds,
+        "homebrew_status": homebrew_status,
         "alignments": list(ALIGNMENTS),
         "class_skills": None,
         "species_skills": None,
@@ -398,6 +404,17 @@ def _equipment_options(
             options["background"] = {
                 "key": background.key,
                 "name_en": str(custom.get("name") or background.name_en),
+                "equipment": rows,
+                "money": money,
+            }
+        elif (
+            snapshot := draft.rules.snapshot(background.key) if hasattr(draft.rules, "snapshot") else None
+        ) is not None:
+            # Передісторія з homebrew: спорядження — структурою з копії (контракт starting_equipment).
+            rows, money = homebrew_equipment_rows((snapshot.item.get("mechanics") or {}).get("starting_equipment"))
+            options["background"] = {
+                "key": background.key,
+                "name_en": background.name_en,
                 "equipment": rows,
                 "money": money,
             }

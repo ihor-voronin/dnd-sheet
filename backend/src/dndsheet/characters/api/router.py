@@ -43,7 +43,7 @@ from dndsheet.characters.api.features import (
     subclass_features,
     subclass_intro,
 )
-from dndsheet.characters.api.homebrew_options import feat_offer, species_offer
+from dndsheet.characters.api.homebrew_options import background_offer, feat_offer, species_offer
 from dndsheet.characters.api.level_up import level_up_payload, report_payload
 from dndsheet.characters.api.print_view import build_print_view
 from dndsheet.characters.api.school_limits import check_schools
@@ -424,9 +424,7 @@ def _step_payload(request: Request, draft: Draft, step: WizardStep) -> dict[str,
             draft,
             _compendium(request),
             _step_cache(request, step),
-            species_offer(_homebrew_shown(request), draft.homebrew_rules, hidden=_homebrew_hidden(request))
-            if step is WizardStep.SPECIES
-            else None,
+            _homebrew_offer(request, draft, step),
         ),
         "errors": [],
     }
@@ -870,6 +868,15 @@ def remove_custom_feature(
     except DomainError as exc:
         raise _http_error(exc) from exc
     return {"sheet": _sheet_payload(request, character), "version": character.version}
+
+
+def _homebrew_offer(request: Request, draft: Draft, step: WizardStep) -> tuple[str, list[Any]] | None:
+    """Варіанти з каталогу homebrew для кроку «Вид» чи «Передісторія» (решта кроків їх не має)."""
+    offers = {WizardStep.SPECIES: species_offer, WizardStep.BACKGROUND: background_offer}
+    offer = offers.get(step)
+    if offer is None:
+        return None
+    return offer(_homebrew_shown(request), draft.homebrew_rules, hidden=_homebrew_hidden(request))
 
 
 def _homebrew_hidden(request: Request) -> bool:

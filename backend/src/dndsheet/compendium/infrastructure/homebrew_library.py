@@ -51,7 +51,7 @@ CATALOG_SUBJECT = "dnd-catalog"
 #: Скільки записів окремих версій тримати в кеші: версія незмінна, тож це лише межа памʼяті.
 RECORD_CACHE = 512
 #: Записи каталогу: вид чи підклас; id — як у записах homebrew.
-CATALOG_KINDS = frozenset({"species", "subclass"})
+CATALOG_KINDS = frozenset({"species", "subclass", "background"})
 ENTRY_ID = re.compile(r"^hb-[a-z0-9]{10}$")
 CLASS_KEY = re.compile(r"^([a-z][a-z0-9_-]{0,63}|homebrew/class/hb-[a-z0-9]{10})$")
 #: Система правил запису, якщо homebrew її не назвав: власний запис гравця — 5e 2014.

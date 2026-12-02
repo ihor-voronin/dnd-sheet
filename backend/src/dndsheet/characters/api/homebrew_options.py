@@ -20,8 +20,9 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from dndsheet.characters.api.serializers import homebrew_credit
+from dndsheet.characters.domain import starting_equipment
 from dndsheet.characters.domain.homebrew_rules import HomebrewSnapshot
-from dndsheet.compendium.api.serializers import species_mechanics_full
+from dndsheet.compendium.api.serializers import background_mechanics_full, species_mechanics_full
 from dndsheet.compendium.domain import homebrew
 from dndsheet.compendium.infrastructure.homebrew_library import (
     DEFAULT_SYSTEM,
@@ -80,7 +81,7 @@ def species_offer(
     видав нову версію (рядок каталогу тоді — None).
     """
     found: dict[str, tuple[HomebrewSnapshot, CatalogItem | None]] = {
-        snapshot.key: (snapshot, None) for snapshot in own
+        snapshot.key: (snapshot, None) for snapshot in own if snapshot.category == "species"
     }
     if hidden:
         return "hidden", list(found.values())
@@ -131,6 +132,89 @@ def species_payload(snapshot: HomebrewSnapshot, item: CatalogItem | None) -> dic
     system = item.game_system if item is not None else (credit.game_system if credit else None)
     payload["homebrew"] = {"key": snapshot.key, "system": system_note(system)}
     payload["homebrew_credit"] = homebrew_credit(credit)
+    return payload
+
+
+def background_offer(
+    library: HomebrewLibrary | None,
+    own: Iterable[HomebrewSnapshot] = (),
+    *,
+    hidden: bool = False,
+) -> tuple[str, list[tuple[HomebrewSnapshot, CatalogItem | None]]]:
+    """Передісторії з каталогу homebrew (`kind=background`) — як `species_offer`: обрана лишається завжди."""
+    found: dict[str, tuple[HomebrewSnapshot, CatalogItem | None]] = {
+        snapshot.key: (snapshot, None) for snapshot in own if snapshot.category == "background"
+    }
+    if hidden:
+        return "hidden", list(found.values())
+    if library is None:
+        return "off", list(found.values())
+    try:
+        items = library.catalog("background")
+    except HomebrewUnavailable:
+        log.warning("homebrew: каталог передісторій недоступний", exc_info=True)
+        return "unavailable", list(found.values())
+
+    def load(item: CatalogItem) -> tuple[HomebrewSnapshot, CatalogItem] | None:
+        try:
+            return HomebrewSnapshot.from_item(library.record(item.id, item.version)), item
+        except (HomebrewUnavailable, ValidationError) as exc:
+            log.warning("homebrew: передісторію %s не показано: %s", item.key, exc)
+            return None
+
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        for loaded in pool.map(load, [item for item in items if item.key not in found]):
+            if loaded is not None:
+                found[loaded[0].key] = loaded
+    return "ok", sorted(found.values(), key=lambda pair: (pair[0].name_uk or pair[0].name_en).casefold())
+
+
+def background_payload(snapshot: HomebrewSnapshot, item: CatalogItem | None) -> dict[str, Any]:
+    """Передісторія з homebrew у формі книжкових (`wizard_options._background_options`) + вибір її ефектів."""
+    from dndsheet.characters.domain.services.effect_modifiers import choice_options  # noqa: PLC0415
+    from dndsheet.compendium.domain.effects import Effects  # noqa: PLC0415
+
+    assert snapshot.background is not None  # noqa: S101 — категорія background завжди має механіку
+    payload = background_mechanics_full(snapshot.background)
+    record = snapshot.item.get("compendium") or {}
+    mechanics = snapshot.item.get("mechanics") or {}
+    rows, money = starting_equipment.rows(mechanics.get("starting_equipment"))
+    text = str(record.get("text_uk") or record.get("text_en") or "").strip()
+    grants = ()
+    if isinstance(snapshot.data.get("effects"), dict):
+        try:
+            grants = Effects.from_json(snapshot.data["effects"]).grants
+        except ValueError:
+            grants = ()
+    credit = item.credit if item is not None else snapshot.credit
+    system = item.game_system if item is not None else (credit.game_system if credit else None)
+    payload.update(
+        {
+            "name_uk": snapshot.name_uk,
+            "languages": list(snapshot.background.languages),
+            # Текст автора — Markdown українською, з рисою й «Вибір за книгою» всередині.
+            "description": text,
+            "description_uk": text,
+            "feature_text": "",
+            "feature_uk": snapshot.background.feature_en,
+            "feature_text_uk": None,
+            "equipment": rows,
+            "money": money,
+            "choices": [
+                {
+                    "id": grant.id,
+                    "kind": grant.kind,
+                    "category": grant.get("category"),
+                    "count": grant.get("choose", {}).get("count"),
+                    "options": choice_options(grant),
+                }
+                for grant in grants
+                if isinstance(grant.get("choose"), dict)
+            ],
+            "homebrew": {"key": snapshot.key, "system": system_note(system)},
+            "homebrew_credit": homebrew_credit(credit),
+        }
+    )
     return payload
 
 

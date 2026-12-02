@@ -272,11 +272,14 @@ COPY_KINDS = {
 
 
 def _homebrew_sources(character: Any, total_level: int) -> Iterable[tuple[Any, SourceKind, int]]:  # noqa: ANN401
-    """Копії homebrew, що діють: вид і підраса — з рівнем персонажа, підклас — з рівнем свого класу."""
+    """Копії homebrew, що діють: вид, підраса й передісторія — з рівнем персонажа, підклас — з рівнем свого класу."""
     snapshots = {snapshot.key: snapshot for snapshot in getattr(character, "homebrew_rules", ())}
     for key in (character.species_key, character.subspecies_key):
         if key in snapshots:
             yield snapshots[key], SourceKind.SPECIES, total_level
+    background_key = getattr(character, "background_key", None)
+    if background_key in snapshots:
+        yield snapshots[background_key], SourceKind.BACKGROUND, total_level
     for entry in character.classes:
         if entry.subclass_key in snapshots:
             yield snapshots[entry.subclass_key], SourceKind.CLASS, max(1, entry.level)
@@ -284,7 +287,8 @@ def _homebrew_sources(character: Any, total_level: int) -> Iterable[tuple[Any, S
         if key in snapshots:
             yield snapshots[key], SourceKind.FEAT, total_level
     # Додане кнопкою «+ Додати з homebrew» як уміння (клас, передісторія, риса, опційне вміння) — рівень персонажа.
-    done = {character.species_key, character.subspecies_key, *(entry.subclass_key for entry in character.classes)}
+    done = {character.species_key, character.subspecies_key, background_key}
+    done |= {entry.subclass_key for entry in character.classes}
     done |= set(getattr(character, "feats", ()))
     for feature in getattr(character, "custom_features", ()):
         key = feature.homebrew

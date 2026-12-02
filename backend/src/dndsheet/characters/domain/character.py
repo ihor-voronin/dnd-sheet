@@ -183,10 +183,11 @@ class Character:
 
     @property
     def used_homebrew_rules(self) -> tuple[HomebrewSnapshot, ...]:
-        """Копії homebrew, на які персонаж справді посилається (вид, підраса, підкласи, риси й батьки підрас)."""
+        """Копії homebrew, на які персонаж справді посилається (вид, підраса, передісторія, підкласи, риси…)."""
         keys = (
             self.species_key,
             self.subspecies_key,
+            self.background_key,
             *(entry.subclass_key for entry in self.classes),
             *self.feats,
             # Додане кнопкою «+ Додати з homebrew»: вміння, закляття, предмети.
@@ -765,6 +766,9 @@ class Character:
                 Proficiency(kind=ProficiencyKind.TOOL, value=name, source=source)
                 for name in background.tool_proficiencies
                 if not is_choice_label(name)
+            )
+            items.extend(
+                Proficiency(kind=ProficiencyKind.LANGUAGE, value=name, source=source) for name in background.languages
             )
         # Resilient: володіння рятівним кидком обраної характеристики (PHB, p. 168).
         items.extend(
