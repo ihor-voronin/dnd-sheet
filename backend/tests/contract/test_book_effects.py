@@ -54,7 +54,7 @@ def test_every_row_follows_the_contract() -> None:
         if "magic_bonus" in row:
             magic_bonus.validate(row["magic_bonus"])
         record = {"category": category, "data": {k: v for k, v in row.items() if k != "id"}}
-        assert rule_problems(record) == [], where
+        assert rule_problems(record, overlay=True) == [], where
         if category == "item":
             assert "active" in row["effects"], f"{where}: предмет має назвати, коли діє (carried/equipped/attuned)"
         assert slug not in CODED, f"{where}: {slug} уже рахується кодом — рядок подвоїв би число"

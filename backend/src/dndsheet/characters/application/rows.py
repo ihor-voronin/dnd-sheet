@@ -18,6 +18,7 @@ from dndsheet.characters.domain.character import Character
 from dndsheet.characters.domain.inventory import InventoryItem
 from dndsheet.characters.domain.proficiencies import Proficiencies, ProficiencyKind
 from dndsheet.characters.domain.services.derived_stats import ComputedSheet
+from dndsheet.characters.domain.services.effect_modifiers import source_category
 from dndsheet.compendium.domain.homebrew import HomebrewCredit
 
 #: Звідки взялося закляття: від класу (вибір гравця), виду або підкласу.
@@ -243,7 +244,9 @@ _SOURCE_UK = {
     "feat": "від риси",
     "background": "від передісторії",
     "species": "від виду",
-    "class": "від підкласу",
+    "class": "від класу",
+    "subclass": "від підкласу",
+    "optionalfeature": "від вміння класу",
 }
 
 
@@ -270,7 +273,7 @@ def _effect_spell_rows(computed: ComputedSheet) -> list[SpellRow]:
             how.append(f"КС {dc}")
         if isinstance(attack, int):
             how.append(f"атака {attack:+d}")
-        how.append(f"{_SOURCE_UK.get(entry.source.kind.value, 'від')} «{entry.label}»")
+        how.append(f"{_SOURCE_UK.get(source_category(entry.source), 'від')} «{entry.label}»")
         level = grant.get("cast_level")
         rows.append(
             SpellRow(

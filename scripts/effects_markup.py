@@ -1,7 +1,9 @@
 """Розмітка книжкових записів ефектами (docs/effects-markup.md): партії для агентів, перевірка, злиття.
 
-    python scripts/effects_markup.py batches <тека> [--category item] [--size 50]
-        записи без рядка в шарі ефектів → <тека>/batch-NN.json (id, назва, текст, налаштування, база)
+    python scripts/effects_markup.py batches <тека> [--category item] [--size 50] [--sources phb-2014,xgte]
+        записи без рядка в шарі ефектів → <тека>/batch-NN.json (id, назва, текст, налаштування, база);
+        для class / subclass / species — ще й уміння запису (назва, ключ для id ефекту, рівень, українська назва,
+        `coded` — лист уже рахує), а текст класу — лише розділ «Class Features» (підкласи — окремі записи)
     python scripts/effects_markup.py check <тека>/proposed-NN.jsonl <тека>/batch-NN.json
         схема + правила + «кожне число ефекту є в тексті» → звіт; код 1, якщо є проблеми
     python scripts/effects_markup.py merge <файл.jsonl> [...]
@@ -12,6 +14,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sys
@@ -22,6 +25,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend" / "src"))
 
 from dndsheet.compendium.domain.effects import rule_problems  # noqa: E402
+
+sys.path.insert(0, str(ROOT / "scripts"))
+import effects_coded  # noqa: E402 — закодовані вміння класів, підкласів і видів
 
 CORPUS = ROOT / "content" / "compendium"
 LAYER = ROOT / "content" / "effects"
@@ -42,19 +48,112 @@ def _magic(record: dict[str, Any]) -> bool:
     return bool(data.get("magical")) or data.get("rarity") not in (None, "", "none", "unknown", "mundane")
 
 
-def _have() -> set[str]:
+def _have(category: str) -> set[str]:
     slugs: set[str] = set()
-    for path in LAYER.glob("*/*.jsonl"):
+    for path in LAYER.glob(f"*/{category}.jsonl"):
         for line in path.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 slugs.add(json.loads(line)["id"].rsplit("/", 1)[-1])
     return slugs
 
 
-def batches(folder: Path, category: str = "item", size: int = 50) -> None:
-    have = _have()
+#: Категорії, чиї рядки описують уміння (id ефекту починається з ключа вміння, effects_coded.py).
+FEATURE_CATEGORIES = ("class", "subclass", "species")
+ORDINAL_LEVEL = re.compile(r"\*(\d+)(?:st|nd|rd|th)-level [^*]*feature\*")
+
+
+def _names_uk() -> dict[str, str]:
+    """Українські назви вмінь із шарів перекладу (ключ — sha1 англійської назви)."""
+    found: dict[str, str] = {}
+    for folder in ("classes", "subclasses", "species"):
+        for path in sorted((ROOT / "content" / "translations" / folder).glob("*names*.json")):
+            for item in json.loads(path.read_text(encoding="utf-8")):
+                found.setdefault(item["id"], item["name_uk"])
+    return found
+
+
+def _class_levels() -> dict[str, dict[str, int]]:
+    path = ROOT / "content" / "index" / "class-mechanics.json"
+    classes = json.loads(path.read_text(encoding="utf-8")).get("classes", {})
+    levels: dict[str, dict[str, int]] = {}
+    for key, mechanics in classes.items():
+        for feature in mechanics.get("features") or ():
+            name = effects_coded.feature_key(feature["name"])
+            levels.setdefault(key, {})[name] = min(feature["level"], levels.get(key, {}).get(name, 20))
+    return levels
+
+
+def class_text(record: dict[str, Any]) -> str:
+    """Текст класу без підкласів: розділ «Class Features» (підкласи — окремі записи довідника)."""
+    text = record.get("text_en") or ""
+    match = re.search(r"^## Class Features\s*$(.*?)(?=^## |\Z)", text, re.M | re.S)
+    return match.group(1).strip() if match else text.strip()
+
+
+def species_text(record: dict[str, Any]) -> str:
+    """Риси виду: від останнього заголовка «… Traits» (опис народу й імена — не механіка)."""
+    text = record.get("text_en") or ""
+    heads = list(re.finditer(r"^#+ .*Traits\s*$", text, re.M))
+    return text[heads[-1].end() :].strip() if heads else text.strip()
+
+
+def record_features(record: dict[str, Any], levels: dict[str, dict[str, int]] | None = None) -> list[dict[str, Any]]:
+    """Уміння запису: назва, ключ (початок id ефекту), рівень."""
+    category = record["id"].split("/")[1]
+    features: list[dict[str, Any]] = []
+    if category == "subclass":
+        parts = re.split(r"^## (.+)$", record.get("text_en") or "", flags=re.M)
+        level = (record.get("data") or {}).get("level") or 1
+        for index in range(1, len(parts), 2):
+            found = ORDINAL_LEVEL.search(parts[index + 1])
+            level = int(found.group(1)) if found else level
+            features.append({"name": parts[index].strip(), "level": level})
+    elif category == "class":
+        own = (levels or {}).get(record["id"].rsplit("/", 1)[-1], {})
+        for name in re.findall(r"^### (.+)$", class_text(record), re.M):
+            features.append({"name": name.strip(), "level": own.get(effects_coded.feature_key(name), 1)})
+    elif category == "species":
+        for name in re.findall(r"^([A-Z][A-Za-z'’ ,()-]{1,50}?)\. ", species_text(record), re.M):
+            features.append({"name": name.strip(), "level": 1})
+    seen: set[str] = set()
+    unique = []
+    for feature in features:
+        feature["key"] = effects_coded.feature_key(feature["name"])
+        if feature["key"] and feature["key"] not in seen:
+            seen.add(feature["key"])
+            unique.append(feature)
+    return unique
+
+
+def _feature_entry(record: dict[str, Any], levels: dict[str, dict[str, int]], names: dict[str, str]) -> dict[str, Any]:
+    category = record["id"].split("/")[1]
+    coded = effects_coded.coded_features(record["id"])
+    features = [
+        {
+            **feature,
+            "name_uk": names.get(hashlib.sha1(feature["name"].encode("utf-8")).hexdigest()[:10]),
+            **({"coded": True} if feature["key"] in coded else {}),
+        }
+        for feature in record_features(record, levels)
+    ]
+    text = {"class": class_text, "species": species_text}.get(category, lambda r: (r.get("text_en") or "").strip())
+    data = record.get("data") or {}
+    return {
+        "id": record["id"],
+        "name": record["name_en"],
+        **({"class": data.get("class")} if data.get("class") else {}),
+        **({"subrace_of": data.get("subrace_of")} if data.get("subrace_of") else {}),
+        "features": features,
+        "text": text(record),
+    }
+
+
+def batches(folder: Path, category: str = "item", size: int = 50, sources: tuple[str, ...] = ()) -> None:
+    have = _have(category)
+    levels = _class_levels() if category in FEATURE_CATEGORIES else {}
+    names = _names_uk() if category in FEATURE_CATEGORIES else {}
     files = sorted(
-        CORPUS.glob(f"*/{category}.jsonl"),
+        (path for path in CORPUS.glob(f"*/{category}.jsonl") if not sources or path.parent.name in sources),
         key=lambda p: (
             p.parent.name not in PREFERRED,
             PREFERRED.index(p.parent.name) if p.parent.name in PREFERRED else 0,
@@ -67,6 +166,9 @@ def batches(folder: Path, category: str = "item", size: int = 50) -> None:
             record = json.loads(line)
             slug = record["id"].rsplit("/", 1)[-1]
             if slug in have or slug in chosen or (category == "item" and not _magic(record)):
+                continue
+            if category in FEATURE_CATEGORIES:
+                chosen[slug] = _feature_entry(record, levels, names)
                 continue
             data = record.get("data") or {}
             chosen[slug] = {
@@ -152,7 +254,9 @@ def check(proposed: Path, batch: Path) -> int:
             )
         category = row["id"].split("/")[1]
         record = {"category": category, "data": {k: v for k, v in row.items() if k != "id"}}
-        problems.extend(f"{where} {row['id']}: {problem}" for problem in rule_problems(record))
+        problems.extend(f"{where} {row['id']}: {problem}" for problem in rule_problems(record, overlay=True))
+        if category in FEATURE_CATEGORIES:
+            problems.extend(f"{where} {row['id']}: {problem}" for problem in feature_problems(row, entry))
         if category == "item" and "active" not in (row.get("effects") or {}):
             problems.append(f"{where} {row['id']}: предмет без active")
         for key, value in _numbers({k: v for k, v in row.items() if k != "id"}):
@@ -177,6 +281,35 @@ def check(proposed: Path, batch: Path) -> int:
         print(problem)
     print(f"{proposed.name}: рядків {rows}, проблем {len(problems)}")
     return 1 if problems else 0
+
+
+_SPECIES_MECHANICS: dict[str, Any] | None = None
+
+
+def feature_problems(row: dict[str, Any], entry: dict[str, Any]) -> list[str]:
+    """Рядок класу, підкласу, виду: кожен ефект називає вміння запису, не закодоване, не раніше за його рівень."""
+    global _SPECIES_MECHANICS  # noqa: PLW0603 — кеш індексу механік
+    features = {feature["key"]: feature for feature in entry.get("features") or ()}
+    coded = effects_coded.coded_features(row["id"])
+    problems: list[str] = []
+    grants = (row.get("effects") or {}).get("grants") or ()
+    for grant in grants:
+        key = effects_coded.feature_of(str(grant.get("id")), features)
+        if key is None:
+            problems.append(f"{grant.get('id')}: id не починається з ключа вміння запису ({', '.join(features)})")
+            continue
+        if key in coded:
+            problems.append(f"{grant.get('id')}: уміння «{features[key]['name']}» лист уже рахує кодом")
+        level = features[key].get("level") or 1
+        if row["id"].split("/")[1] != "species" and level > 1 and (grant.get("level") or 1) < level:
+            problems.append(f"{grant.get('id')}: уміння {level} рівня — ефекту потрібен level ≥ {level}")
+    if row["id"].split("/")[1] == "species":
+        if _SPECIES_MECHANICS is None:
+            _SPECIES_MECHANICS = effects_coded.species_mechanics_by_record()
+        mechanics = _SPECIES_MECHANICS.get(row["id"])
+        if mechanics is not None:
+            problems.extend(effects_coded.species_clashes(grants, mechanics))
+    return problems
 
 
 def merge(files: list[Path]) -> None:
@@ -212,7 +345,8 @@ def main(argv: list[str]) -> int:
     if command == "batches":
         category = rest[rest.index("--category") + 1] if "--category" in rest else "item"
         size = int(rest[rest.index("--size") + 1]) if "--size" in rest else 50
-        batches(Path(rest[0]), category, size)
+        sources = tuple(rest[rest.index("--sources") + 1].split(",")) if "--sources" in rest else ()
+        batches(Path(rest[0]), category, size, sources)
         return 0
     if command == "check":
         return check(Path(rest[0]), Path(rest[1]))

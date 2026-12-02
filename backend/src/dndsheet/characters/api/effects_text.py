@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from dndsheet.characters.api.serializers import homebrew_credit
-from dndsheet.characters.domain.services.effect_modifiers import ActiveGrant
+from dndsheet.characters.domain.services.effect_modifiers import REASONS, ActiveGrant, key_value, source_category
 
 ABILITY = {
     "str": "Сила",
@@ -61,7 +61,9 @@ SOURCE = {
     "feat": "від риси",
     "background": "від передісторії",
     "species": "від виду",
-    "class": "від підкласу",
+    "class": "від класу",
+    "subclass": "від підкласу",
+    "optionalfeature": "від вміння класу",
 }
 DEFENSE = {"resistance": "Опір", "immunity": "Імунітет", "vulnerability": "Вразливість"}
 SCALING = {"proficiency_bonus": "бонус майстерності", "level": "рівень"}
@@ -155,7 +157,8 @@ def describe(grant: Any) -> str:  # noqa: ANN401, C901, PLR0911 — Grant; пе�
         ]
         return f"{DEFENSE.get(str(get('mode')), '')}: {', '.join(what) or 'на вибір'}"
     if kind == "proficiency":
-        return f"Володіння: {', '.join(get('keys') or ()) or 'на вибір'}"
+        # Своя мова запису ({"custom": …}) — українською назвою, як у списку володінь.
+        return f"Володіння: {', '.join(key_value(key) for key in get('keys') or ()) or 'на вибір'}"
     if kind == "spell":
         spell = get("spell") or {}
         return f"Закляття: {spell.get('name_en') or spell.get('homebrew') or 'на вибір'}"
@@ -170,13 +173,20 @@ def describe(grant: Any) -> str:  # noqa: ANN401, C901, PLR0911 — Grant; пе�
 
 def note_line(item: ActiveGrant) -> str:
     """Примітка ефекту на листі: що й від кого."""
-    return f"{describe(item.grant)} — {SOURCE.get(item.source.kind.value, 'від')} «{item.label}»"
+    return f"{describe(item.grant)} — {source_line(item)}"
+
+
+def source_line(item: ActiveGrant) -> str:
+    """«від підкласу «The Hexblade»», «від виду «Hill Dwarf»»: хто дав ефект."""
+    return f"{SOURCE.get(source_category(item.source), 'від')} «{item.label}»"
 
 
 def effect_rows(effects: tuple[ActiveGrant, ...], credits: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """Рядки ефектів для листа: що, від кого, чи діє (і чому ні), повнота, подяка за відкритий матеріал."""
     rows = []
     for item in effects:
+        if not item.active and item.reason == REASONS["level"] and item.source.kind.value in ("class", "species"):
+            continue  # вміння класу чи виду з вищого рівня: лист їх не показує, доки персонаж не доріс
         rows.append(
             {
                 "id": item.grant.id,
@@ -186,7 +196,7 @@ def effect_rows(effects: tuple[ActiveGrant, ...], credits: dict[str, Any] | None
                     "kind": item.source.kind.value,
                     "key": item.source.key,
                     "label": item.label,
-                    "line": f"{SOURCE.get(item.source.kind.value, 'від')} «{item.label}»",
+                    "line": source_line(item),
                 },
                 "homebrew": item.homebrew,
                 "active": item.active,

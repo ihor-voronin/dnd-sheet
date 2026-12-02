@@ -5,6 +5,10 @@
 - предмети в інвентарі — книжкові за `entry_id` (шар `content/effects`, через `rules.record_effects`), за станом
   «при собі / споряджено / налаштовано»;
 - риси й передісторія з книг — так само з шару;
+- класи, підкласи, вид і підраса з книг — рядки шару саме цих записів (`_book_sources`): клас за індексом механік
+  (`phb-2014/class/warlock`), підклас за своїм ключем-id, вид за назвою й книгою механік; ефект діє з рівня
+  класу (клас, підклас) чи персонажа (вид), `level` ефекту — рівень самого вміння. Закодоване правило не має
+  рядка в шарі (тест `test_effects_optional_features.py`);
 - копії homebrew у персонажі — `features[].effects` виду й підраси (рівень персонажа) та підкласу (рівень класу).
 
 Правила складання (contract/compendium-format.json → effects.rules): той самий запис двічі — ефект з тим самим id
@@ -158,7 +162,7 @@ def _item_state(item: Any, condition: str) -> str | None:  # noqa: ANN401
 
 
 def collect(character: Any) -> tuple[ActiveGrant, ...]:  # noqa: ANN401 — Character, без циклу імпортів
-    """Усі ефекти персонажа з джерелами, діючі й ні (лист показує недіючі сірими з причиною)."""
+    """Усі ефекти персонажа з джерелами, чинні й ні (лист показує нечинні сірими з причиною)."""
     total_level = max(1, character.total_level)
     found: list[ActiveGrant] = []
     seen: set[tuple[str, str]] = set()
@@ -254,6 +258,11 @@ def collect(character: Any) -> tuple[ActiveGrant, ...]:  # noqa: ANN401 — Char
                 homebrew=False,
                 level=total_level,
             )
+    # Класи, підкласи, вид і підраса з книг — рядки шару саме цих записів (рівень класу / рівень персонажа).
+    for entry_id, kind, label, level in _book_sources(character, total_level):
+        book = _exact_record(character, entry_id)
+        if book is not None:
+            add(book.effects, GrantSource.of(kind, book.id), label, homebrew=False, level=level)
     for snapshot, kind, level in _homebrew_sources(character, total_level):
         top = snapshot.data.get("effects")
         if isinstance(top, Mapping):  # риса: ефекти всього запису (data.effects)
@@ -327,6 +336,98 @@ def _homebrew_sources(character: Any, total_level: int) -> Iterable[tuple[Any, S
             yield snapshots[key], COPY_KINDS.get(snapshots[key].category, SourceKind.FEAT), total_level
 
 
+#: Книги індексу механік (коди 5e.tools у `source_id`) → теки довідника: з них id записів класу й виду.
+MECHANICS_BOOKS = {
+    "PHB": "phb-2014", "DMG": "dmg-2014", "XGE": "xgte", "TCE": "tcoe", "SCAG": "scag", "VGM": "vgtm",
+    "MPMM": "motm", "MTF": "mtof", "ERLW": "erftlw", "EGW": "egtw", "GGR": "ggtr", "MOT": "moot",
+    "VRGR": "vrgtr", "FTD": "ftod", "SCC": "sacoc", "TTP": "ttp", "AI": "ai", "AWM": "awm", "OGA": "oga",
+    "DSotDQ": "sotdq", "LR": "lr", "WBtW": "twbtw", "AAG": "sais", "AIS": "sais",
+}  # fmt: skip
+#: Ключі видів, чий хвіст id у довіднику інший («drow elf» — `phb-2014/species/dark-elf-drow`).
+SPECIES_SLUGS = {
+    "drow elf": "dark-elf-drow",
+    "dragonborn (chromatic)": "chromatic-dragonborn",
+    "dragonborn (gem)": "gem-dragonborn",
+    "dragonborn (metallic)": "metallic-dragonborn",
+}
+
+
+def source_category(source: GrantSource) -> str:
+    """Що за запис дав ефект — для підпису «від класу / підкласу / виду…».
+
+    Книжковий запис — його категорія в довіднику (`class`, `subclass`, `optionalfeature`, `species`…); копія
+    homebrew класу — `subclass` (так її підписували й досі), інша копія — вид джерела.
+    """
+    parts = source.key.split("/")
+    if len(parts) == 3 and not source.key.startswith("hb:"):
+        return parts[1]
+    return "subclass" if source.kind is SourceKind.CLASS else source.kind.value
+
+
+def _exact_record(character: Any, entry_id: str) -> Any:  # noqa: ANN401 — BookEffects | None
+    """Рядок шару саме цього запису: клас TCoE (опційні вміння) не підміняє клас PHB за слагом."""
+    book = _record_effects(character, entry_id)
+    return book if book is not None and str(book.id).casefold() == entry_id.casefold() else None
+
+
+def _mechanics(character: Any, method: str, key: str) -> Any:  # noqa: ANN401
+    lookup = getattr(getattr(character, "rules", None), method, None)
+    try:
+        return lookup(key) if lookup is not None and key else None
+    except Exception:  # noqa: BLE001 — немає механік: запису шару не шукаємо
+        return None
+
+
+def _book(mechanics: Any) -> str | None:  # noqa: ANN401
+    return MECHANICS_BOOKS.get(str(getattr(mechanics, "source_id", "") or ""))
+
+
+def species_record_ids(character: Any, key: str | None) -> tuple[str, ...]:  # noqa: ANN401
+    """Кандидати id запису довідника для ключа виду чи підраси («lightfoot halfling» → `phb-2014/species/lightfoot`)."""
+    name = (key or "").strip().casefold()
+    if not name or name.startswith("hb:"):
+        return ()
+    mechanics = _mechanics(character, "species_mechanics", name)
+    book = _book(mechanics)
+    if book is None:
+        return ()
+    slugs = [SPECIES_SLUGS.get(name), _slug(name)]
+    parent = (getattr(mechanics, "subrace_of", None) or "").strip().casefold()
+    if parent and name.endswith(f" {parent}"):
+        slugs.append(_slug(name.removesuffix(f" {parent}")))  # PHB пише підрасу без виду: «Lightfoot», «Stout»
+    return tuple(dict.fromkeys(f"{book}/species/{slug}" for slug in slugs if slug))
+
+
+def _book_sources(character: Any, total_level: int) -> Iterable[tuple[str, SourceKind, str, int]]:  # noqa: ANN401
+    """Книжкові записи класів, підкласів, виду й підраси: (id, вид джерела, підпис, рівень для ефектів).
+
+    Клас і підклас — з рівнем свого класу (мультиклас: кожен окремо), вид і підраса — з рівнем персонажа.
+    Копії homebrew (`hb:`) читає `_homebrew_sources`; тут їх немає.
+    """
+    snapshots = {snapshot.key for snapshot in getattr(character, "homebrew_rules", ())}
+    for entry in getattr(character, "classes", ()):
+        class_key = getattr(entry, "class_key", None)
+        level = max(1, getattr(entry, "level", 1) or 1)
+        mechanics = _mechanics(character, "class_mechanics", class_key or "")
+        book = _book(mechanics)
+        if book is not None and class_key:
+            label = getattr(mechanics, "name_en", None) or _title(class_key)
+            yield f"{book}/class/{_slug(class_key)}", SourceKind.CLASS, label, level
+        subclass = (getattr(entry, "subclass_key", None) or "").strip().casefold()
+        if subclass.count("/") == 2 and not subclass.startswith("hb:") and subclass not in snapshots:
+            yield subclass, SourceKind.CLASS, _title(subclass), level
+    seen: set[str] = set()
+    for key in (getattr(character, "species_key", None), getattr(character, "subspecies_key", None)):
+        if not key or key in snapshots:
+            continue
+        for candidate in species_record_ids(character, key):
+            if candidate not in seen and _exact_record(character, candidate) is not None:
+                seen.add(candidate)
+                mechanics = _mechanics(character, "species_mechanics", key)
+                yield candidate, SourceKind.SPECIES, getattr(mechanics, "name_en", None) or _title(key), total_level
+                break
+
+
 def _slug(name: str) -> str:
     """«Devil's Sight» → «devil-s-sight», як хвости id корпусу."""
     return "-".join(part for part in "".join(ch if ch.isalnum() else " " for ch in name.casefold()).split())
@@ -361,7 +462,7 @@ def scaled(value: Any, character: Any, level: int) -> int:  # noqa: ANN401 — �
 
 
 def numbers(character: Any, grants: Iterable[ActiveGrant]) -> list[tuple[str, int, str | None, ActiveGrant]]:  # noqa: ANN401, C901
-    """(вид модифікатора, значення, ключ, ефект) для обчислювача — лише безумовні числа з діючих ефектів.
+    """(вид модифікатора, значення, ключ, ефект) для обчислювача — лише безумовні числа з чинних ефектів.
 
     Види — значення `ModifierKind` (рядки, щоб не тягти сюди резолвер): ability, ability_set, armor_class, speed,
     saving_throw, skill, initiative, passive, max_hit_points.
@@ -457,7 +558,7 @@ NOTE_PLACES = {
 
 
 def proficiencies(character: Any) -> list[Any]:  # noqa: ANN401 — Character → [Proficiency]
-    """Володіння з діючих ефектів (і компетентність — теж володіння), з джерелом-записом."""
+    """Володіння з чинних ефектів (і компетентність — теж володіння), з джерелом-записом."""
     from dndsheet.characters.domain.proficiencies import Proficiency, ProficiencyKind  # noqa: PLC0415
 
     items = []

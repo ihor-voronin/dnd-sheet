@@ -113,7 +113,7 @@ def _effect_notes(computed: ComputedSheet, place: str) -> list[str]:
 
 
 def _effect_actions(character: Character, computed: ComputedSheet) -> list[dict[str, Any]]:
-    from dndsheet.characters.api.effects_text import SOURCE  # noqa: PLC0415
+    from dndsheet.characters.api.effects_text import source_line  # noqa: PLC0415
 
     proficiency = computed.proficiency_bonus
     mods = {ability.value: value for ability, value in computed.ability_modifiers.items()}
@@ -154,7 +154,7 @@ def _effect_actions(character: Character, computed: ComputedSheet) -> list[dict[
                 "cost_charges": cost,
                 # Лічильник «N разів до відпочинку» — у feature_resources з тим самим ключем.
                 "resource_key": f"effect:{entry.source.key}:{grant.id}" if grant.get("uses") else None,
-                "source": f"{SOURCE.get(entry.source.kind.value, 'від')} «{entry.label}»",
+                "source": source_line(entry),
                 "homebrew": entry.homebrew,
             }
         )

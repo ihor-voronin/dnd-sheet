@@ -31,6 +31,9 @@ same schema checks it, and it must pass `rule_problems`.
 record with a coded rule is refused by a test. A coded rule moves to the overlay only by deleting the code in
 the same change.
 
+For class, subclass and species rows the check is per feature: each effect id names its feature, and the coded
+features are listed in `scripts/effects_coded.py` (see [effects-markup.md](effects-markup.md)).
+
 ## Phases (dnd)
 
 | # | What | Size |

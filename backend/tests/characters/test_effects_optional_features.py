@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import re
+import runpy
+from functools import cache
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -90,3 +92,103 @@ def test_no_overlay_row_for_a_rule_dnd_already_codes() -> None:
             if re.search(r"""["'](%s|%s)["']""" % (re.escape(name), re.escape(slug)), code, re.IGNORECASE):
                 clashes.append(row_id)
     assert clashes == []
+
+
+# ---------------------------------------------------------------------------
+# класи, підкласи, види (фаза 4): закодоване вміння — без ефектів у шарі
+# ---------------------------------------------------------------------------
+
+FEATURE_CATEGORIES = ("class", "subclass", "species")
+
+
+@cache
+def _markup() -> dict[str, Any]:
+    """scripts/effects_markup.py: уміння запису й перевірка рядка (той самий код, що й `check` для агентів)."""
+    return runpy.run_path(str(ROOT / "scripts" / "effects_markup.py"))
+
+
+@cache
+def _records() -> dict[str, dict[str, Any]]:
+    found: dict[str, dict[str, Any]] = {}
+    for category in FEATURE_CATEGORIES:
+        for path in ROOT.glob(f"content/compendium/*/{category}.jsonl"):
+            raw = path.read_bytes()
+            if raw.startswith(b"\x00GITCRYPT"):
+                continue
+            for line in raw.decode("utf-8").splitlines():
+                if line.strip():
+                    record = json.loads(line)
+                    found[record["id"]] = record
+    return found
+
+
+def _problems(row: dict[str, Any]) -> list[str]:
+    markup = _markup()
+    record = _records()[row["id"]]
+    features = markup["record_features"](record, markup["_class_levels"]())
+    return markup["feature_problems"](row, {"features": features})
+
+
+def _row(entry_id: str, *grants: dict[str, Any]) -> dict[str, Any]:
+    return {"id": entry_id, "effects": {"format": 1, "grants": list(grants), "coverage": "partial"}}
+
+
+def _note(grant_id: str, **extra: Any) -> dict[str, Any]:  # noqa: ANN401
+    return {"id": grant_id, "type": "note", "place": "senses", "text": "x", **extra}
+
+
+def test_no_overlay_row_repeats_a_coded_class_or_species_feature() -> None:
+    """docs/effects.md: ефект рядка класу, підкласу чи виду називає своє вміння, і воно ще не в коді."""
+    if not _records():
+        pytest.skip("немає корпусу")
+    problems: list[str] = []
+    for category in FEATURE_CATEGORIES:
+        for path in ROOT.glob(f"content/effects/*/{category}.jsonl"):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    row = json.loads(line)
+                    problems.extend(f"{row['id']}: {problem}" for problem in _problems(row))
+    assert problems == []
+
+
+def test_the_guard_refuses_coded_and_foreign_features() -> None:
+    if "phb-2014/class/barbarian" not in _records():
+        pytest.skip("немає корпусу")
+    # Чуття небезпеки лист уже пише; Безрозсудна атака — ні.
+    assert len(_problems(_row("phb-2014/class/barbarian", _note("danger-sense", level=2)))) == 1
+    assert _problems(_row("phb-2014/class/barbarian", _note("reckless-attack", level=2))) == []
+    # Уміння 11 рівня — ефект без level діяв би з 1-го.
+    assert "рівня" in _problems(_row("phb-2014/class/barbarian", _note("relentless-rage")))[0]
+    # Шал — уміння підкласу Берсерка, не класу: у рядку класу діяв би на всіх варварів.
+    assert "ключа вміння" in _problems(_row("phb-2014/class/barbarian", _note("frenzy", level=3)))[0]
+    assert len(_problems(_row("phb-2014/subclass/champion", _note("improved-critical", level=3)))) == 1
+    assert _problems(_row("phb-2014/subclass/champion", _note("survivor", level=18))) == []
+    # Вид: опір отруті й темний зір дворфа — з індексу механік, хоч би яке вміння назвали.
+    resist = {"id": "dwarven-resilience", "type": "defense", "mode": "resistance", "damage": ["poison"]}
+    advantage = {"id": "dwarven-resilience-adv", "type": "advantage", "on": "saving_throws", "against": "отрута"}
+    assert len(_problems(_row("phb-2014/species/dwarf", resist))) == 1
+    assert _problems(_row("phb-2014/species/dwarf", advantage)) == []
+    sense = {"id": "stonecunning", "type": "sense", "sense": "darkvision", "range": 60}
+    assert len(_problems(_row("phb-2014/species/dwarf", sense))) == 1
+
+
+def test_coded_feature_lists_name_real_features() -> None:
+    """Перелік закодованих умінь (scripts/effects_coded.py) не має описок: кожен ключ — уміння свого запису."""
+    if not _records():
+        pytest.skip("немає корпусу")
+    markup = _markup()
+    coded = runpy.run_path(str(ROOT / "scripts" / "effects_coded.py"))
+    levels = markup["_class_levels"]()
+    missing = []
+    for category, table in (
+        ("class", coded["CLASSES"]),
+        ("subclass", coded["SUBCLASSES"]),
+        ("species", coded["SPECIES"]),
+    ):
+        for slug, names in table.items():
+            ids = [entry_id for entry_id in _records() if entry_id.endswith(f"/{category}/{slug}")]
+            if not ids:
+                continue  # запису немає в корпусі (artificer — лише вміння TCoE)
+            keys = {f["key"] for entry_id in ids for f in markup["record_features"](_records()[entry_id], levels)}
+            missing += [f"{category}/{slug}: {name}" for name in names if coded["feature_key"](name) not in keys]
+    assert missing == []
