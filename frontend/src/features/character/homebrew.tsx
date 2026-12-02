@@ -16,6 +16,7 @@ import { LoadError } from "../../components/StatusNotes";
 import { setHomebrewShown, useHomebrewShown } from "../../homebrewPref";
 import type { HomebrewCreditInfo, HomebrewFeatOption, LevelUpSubclassOption } from "../wizard/types";
 
+import { OwnValueInput, pickValue, withOwnValues } from "./choiceInputs";
 import { RuleText } from "./panels";
 
 const HOMEBREW_SITE = "https://homebrew.voronin.app";
@@ -365,7 +366,7 @@ export function HomebrewFeatGroup({
             return (
               <div key={choice.id} className="effect-choice" role="group" aria-label={title}>
                 <span className="hint">{title}: </span>
-                {choice.options.map((option) => (
+                {(choice.custom ? withOwnValues(choice.options, picked) : choice.options).map((option) => (
                   <button
                     key={option}
                     type="button"
@@ -385,6 +386,13 @@ export function HomebrewFeatGroup({
                     {labelOf(option)}
                   </button>
                 ))}
+                {choice.custom ? (
+                  <OwnValueInput
+                    onAdd={(value) =>
+                      set(choice.id, picked.includes(value) ? picked : pickValue(picked, value, choice.count))
+                    }
+                  />
+                ) : null}
               </div>
             );
           })}

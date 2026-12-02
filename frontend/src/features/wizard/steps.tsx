@@ -40,6 +40,7 @@ import {
   schoolLabel,
 } from "../../labels";
 import { FeatPicker } from "../character/LevelUp";
+import { OwnValueInput, pickValue, withOwnValues } from "../character/choiceInputs";
 import { ClassChoices } from "../character/classChoices";
 import { HomebrewCredit, HomebrewMark, HomebrewToggle } from "../character/homebrew";
 import { ItemCatalogBrowser, ItemFacts, bodyFromEntry } from "../character/inventory";
@@ -870,9 +871,12 @@ export function speciesFacts(item: SpeciesView): Fact[] {
     const any = item.tools_any ? `${fixed ? " + " : ""}${item.tools_any} на вибір` : "";
     facts.push(["Інструменти", fixed + any]);
   }
-  if (item.languages.length || item.languages_any_standard) {
-    const fixed = item.languages.map((language) => LANGUAGE_LABELS[language] ?? termLabel(language)).join(", ");
-    const any = item.languages_any_standard ? `${fixed ? " + " : ""}${item.languages_any_standard} на вибір` : "";
+  if (item.languages.length || item.languages_custom?.length || languagePicks(item)) {
+    const fixed = [
+      ...item.languages.map((language) => LANGUAGE_LABELS[language] ?? termLabel(language)),
+      ...(item.languages_custom ?? []),
+    ].join(", ");
+    const any = languagePicks(item) ? `${fixed ? " + " : ""}${languagePicks(item)} на вибір` : "";
     facts.push([<Term k="language">Мови</Term>, fixed + any]);
   }
   if (item.resistances.length) {
@@ -1136,6 +1140,14 @@ export function ClassStep({ answers, options, busy, onSubmit }: StepProps<{ clas
 }
 
 /** Що дає передісторія — назва й значення. */
+/** Скільки мов обирає гравець: «на вибір» плюс мови з підказкою книги (`languages_custom_any`). */
+function languagePicks(item: {
+  languages_any_standard: number;
+  languages_custom_any?: { count: number; text_uk: string }[];
+}): number {
+  return item.languages_any_standard + (item.languages_custom_any ?? []).reduce((sum, pick) => sum + pick.count, 0);
+}
+
 /** Назва передісторії: з homebrew — українська автора, з книги — переклад назви. */
 function backgroundName(item: BackgroundView): string {
   return item.homebrew ? (item.name_uk ?? item.name_en) : termLabel(item.name_en);
@@ -1171,9 +1183,12 @@ export function backgroundFacts(item: BackgroundView): Fact[] {
     const fixed = item.tool_proficiencies.map((tool) => proficiencyValue("tool", tool)).join(", ");
     facts.push(["Інструменти", fixed + (item.tools_any ? `${fixed ? " + " : ""}${item.tools_any} на вибір` : "")]);
   }
-  if (item.languages?.length || item.languages_any_standard) {
-    const fixed = (item.languages ?? []).map((language) => proficiencyValue("language", language)).join(", ");
-    const any = item.languages_any_standard ? `${item.languages_any_standard} на вибір` : "";
+  if (item.languages?.length || item.languages_custom?.length || languagePicks(item)) {
+    const fixed = [
+      ...(item.languages ?? []).map((language) => proficiencyValue("language", language)),
+      ...(item.languages_custom ?? []),
+    ].join(", ");
+    const any = languagePicks(item) ? `${languagePicks(item)} на вибір` : "";
     facts.push([<Term k="language">Мови</Term>, [fixed, any].filter(Boolean).join(" + ")]);
   }
   if (item.feature_en) {
@@ -1672,7 +1687,10 @@ export function BackgroundStep({
                 Оберіть {choice.count > 1 ? choice.count : ""} ({choiceTitle(choice)})
               </h4>
               <div className="chip-row">
-                {(choice.options ?? []).map((value) => {
+                {(choice.custom
+                  ? withOwnValues(choice.options ?? [], effectChoices[choice.id] ?? [])
+                  : (choice.options ?? [])
+                ).map((value) => {
                   const chosen = effectChoices[choice.id] ?? [];
                   const active = chosen.includes(value);
                   return (
@@ -1696,6 +1714,18 @@ export function BackgroundStep({
                     </button>
                   );
                 })}
+                {choice.custom ? (
+                  <OwnValueInput
+                    onAdd={(value) =>
+                      setEffectChoices((current) => {
+                        const chosen = current[choice.id] ?? [];
+                        return chosen.includes(value)
+                          ? current
+                          : { ...current, [choice.id]: pickValue(chosen, value, choice.count) };
+                      })
+                    }
+                  />
+                ) : null}
               </div>
             </div>
           ))}
@@ -1885,6 +1915,7 @@ export function BackgroundStep({
           values={speciesLanguages}
           onChange={setSpeciesLanguages}
           limit={speciesSkillsOption.languages_any}
+          hints={speciesSkillsOption.language_hints}
         />
       ) : null}
 
@@ -2029,12 +2060,13 @@ export function BackgroundStep({
         />
       ) : null}
 
-      {background && background.languages_any_standard > 0 ? (
+      {background && languagePicks(background) > 0 ? (
         <LanguagePicker
-          title={`Мови передісторії (${backgroundLanguages.length} з ${background.languages_any_standard})`}
+          title={`Мови передісторії (${backgroundLanguages.length} з ${languagePicks(background)})`}
           values={backgroundLanguages}
           onChange={setBackgroundLanguages}
-          limit={background.languages_any_standard}
+          limit={languagePicks(background)}
+          hints={(background.languages_custom_any ?? []).map((pick) => `${pick.count} — ${pick.text_uk}`)}
         />
       ) : null}
 
@@ -2100,6 +2132,7 @@ function LanguagePicker({
   limit,
   placeholder = "напр. ельфійська",
   suggestions = LANGUAGE_LABELS,
+  hints,
 }: {
   title: string;
   values: string[];
@@ -2107,6 +2140,8 @@ function LanguagePicker({
   limit: number;
   placeholder?: string;
   suggestions?: Record<string, string>;
+  /** Підказки книги до мов на вибір («3 — мертві мови»); можна обрати зі списку або вписати свою. */
+  hints?: string[];
 }) {
   const [draft, setDraft] = useState("");
   const listId = useMemo(() => `list-${Math.random().toString(36).slice(2, 8)}`, []);
@@ -2119,6 +2154,7 @@ function LanguagePicker({
   return (
     <section className="wizard-block">
       <h3>{title}</h3>
+      {hints?.length ? <p className="hint">За книгою: {hints.join("; ")}. Можна вписати свою мову.</p> : null}
       <div className="inline-row">
         <input
           value={draft}

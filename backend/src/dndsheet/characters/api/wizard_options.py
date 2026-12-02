@@ -20,6 +20,7 @@ from dndsheet.characters.api.background_info import background_details, parse_eq
 from dndsheet.characters.api.features import class_details
 from dndsheet.characters.api.homebrew_options import background_payload, merge_species
 from dndsheet.characters.api.species_traits import species_details
+from dndsheet.characters.domain.pick_rules import language_picks
 from dndsheet.characters.domain.starting_equipment import rows as homebrew_equipment_rows
 from dndsheet.characters.domain.wizard import (
     POINT_BUY_BUDGET,
@@ -369,7 +370,9 @@ def _background_options(
             "key": species.key,
             "fixed": sorted(skill.value for skill in species.skill_proficiencies),
             "any": species.skill_any,
-            "languages_any": species.languages_any_standard,
+            "languages_any": language_picks(species),
+            # Мови з підказкою книги («рідна мова духа») — гравець вписує їх сам.
+            "language_hints": [text for _, text in species.languages_custom_any],
             "tools_any": species.tools_any,
         }
     return options

@@ -50,6 +50,9 @@ export interface SpeciesView {
   tools_any: number;
   languages: string[];
   languages_any_standard: number;
+  /** Свої мови виду з homebrew і мови на вибір із підказкою книги. */
+  languages_custom?: string[];
+  languages_custom_any?: { count: number; text_uk: string }[];
   darkvision: number;
   resistances: string[];
   ability_unresolved: boolean;
@@ -172,6 +175,9 @@ export interface BackgroundView {
   /** Передісторія з homebrew: українська назва, названі мови, вибір її ефектів, позначка й подяка. */
   name_uk?: string | null;
   languages?: string[];
+  /** Свої мови запису й мови на вибір із підказкою книги. */
+  languages_custom?: string[];
+  languages_custom_any?: { count: number; text_uk: string }[];
   choices?: BackgroundChoice[];
   homebrew?: { key: string; system: string | null } | null;
   homebrew_credit?: HomebrewCreditInfo | null;
@@ -184,6 +190,8 @@ export interface BackgroundChoice {
   category?: string | null;
   count: number;
   options: string[] | null;
+  /** Мова «будь-яка»: крім списку — свій текст («Інша мова…»). */
+  custom?: boolean;
 }
 
 export interface AbilitiesOptions {
@@ -211,6 +219,8 @@ export interface SpeciesSkillsOption {
   fixed: string[];
   any: number;
   languages_any: number;
+  /** Підказки книги до мов на вибір («рідна мова духа»). */
+  language_hints?: string[];
   tools_any: number;
 }
 
@@ -322,6 +332,8 @@ export interface EffectChoice {
   count: number;
   options: string[] | null;
   chosen: string[];
+  /** Мова «будь-яка»: крім списку — свій текст («Інша мова…»). */
+  custom?: boolean;
 }
 
 export interface HomebrewCreditInfo {
@@ -1010,6 +1022,8 @@ export interface HomebrewFeatChoice {
   kind: string;
   count: number;
   options: string[] | null;
+  /** Мова «будь-яка»: крім списку — свій текст («Інша мова…»). */
+  custom?: boolean;
 }
 
 export interface HomebrewFeatOption {

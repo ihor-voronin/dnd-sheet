@@ -171,7 +171,7 @@ def background_offer(
 
 def background_payload(snapshot: HomebrewSnapshot, item: CatalogItem | None) -> dict[str, Any]:
     """Передісторія з homebrew у формі книжкових (`wizard_options._background_options`) + вибір її ефектів."""
-    from dndsheet.characters.domain.services.effect_modifiers import choice_options  # noqa: PLC0415
+    from dndsheet.characters.domain.services.effect_modifiers import choice_free, choice_options  # noqa: PLC0415
     from dndsheet.compendium.domain.effects import Effects  # noqa: PLC0415
 
     assert snapshot.background is not None  # noqa: S101 — категорія background завжди має механіку
@@ -207,6 +207,7 @@ def background_payload(snapshot: HomebrewSnapshot, item: CatalogItem | None) -> 
                     "category": grant.get("category"),
                     "count": grant.get("choose", {}).get("count"),
                     "options": choice_options(grant),
+                    **({"custom": True} if choice_free(grant) else {}),
                 }
                 for grant in grants
                 if isinstance(grant.get("choose"), dict)
@@ -321,7 +322,7 @@ def subclass_option(snapshot: HomebrewSnapshot, item: CatalogItem, new_level: in
 
 def feat_option(entry: Any) -> dict[str, Any] | None:  # noqa: ANN401 — HomebrewEntry
     """Риса з бібліотеки гравця для кроку «Покращення»: назва, текст, подяка і що треба обрати (`choose`)."""
-    from dndsheet.characters.domain.services.effect_modifiers import choice_options  # noqa: PLC0415
+    from dndsheet.characters.domain.services.effect_modifiers import choice_free, choice_options  # noqa: PLC0415
     from dndsheet.compendium.domain.effects import Effects  # noqa: PLC0415
 
     try:
@@ -342,6 +343,7 @@ def feat_option(entry: Any) -> dict[str, Any] | None:  # noqa: ANN401 — Homebr
                 "kind": grant.kind,
                 "count": grant.get("choose", {}).get("count"),
                 "options": choice_options(grant),
+                **({"custom": True} if choice_free(grant) else {}),
             }
             for grant in grants
             if isinstance(grant.get("choose"), dict)

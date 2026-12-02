@@ -11,6 +11,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from dndsheet.characters.domain.ports import RulesSource
 from dndsheet.characters.domain.proficiencies import (
     Proficiencies,
@@ -92,7 +94,7 @@ def validate_pick(
             skills={skill.value for skill in species.skill_proficiencies},
             skill_any=species.skill_any,
             tool_any=species.tools_any,
-            language_any=species.languages_any_standard,
+            language_any=language_picks(species),
             label=species.name_en,
         )
         return
@@ -106,11 +108,17 @@ def validate_pick(
             skills={skill.value for skill in background.skill_proficiencies},
             skill_any=background.skill_any,
             tool_any=background.tools_any,
-            language_any=background.languages_any_standard,
+            language_any=language_picks(background),
             label=background.name_en,
         )
         return
     # FEAT, ITEM, MANUAL — без обмежень: їх дає не таблиця, а гра.
+
+
+def language_picks(origin: Any) -> int:  # noqa: ANN401 — SpeciesMechanics | BackgroundMechanics
+    """Скільки мов обирає гравець: «на вибір» плюс мови з підказкою книги (`languages_custom_any`)."""
+    custom = getattr(origin, "languages_custom_any", ())
+    return origin.languages_any_standard + sum(count for count, _ in custom)
 
 
 def validate_origin_pick(

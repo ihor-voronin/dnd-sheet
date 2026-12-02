@@ -76,6 +76,7 @@ RECORD: dict[str, Any] = {
         "tool_proficiencies": ["thieves' tools"],
         "tools_any": 0,
         "languages": ["thieves' cant"],
+        "languages_custom": [{"name_en": "Syndicate Signs", "name_uk": "знаки синдикату"}],
         "languages_any_standard": 0,
         "feature": "Criminal Contact",
         "starting_equipment": [
@@ -194,5 +195,5 @@ def test_picking_it_keeps_the_copy_and_its_choice_and_the_character_gets_everyth
     assert skills["culture"]["proficient"]  # Культура — лише з володінням, тут є
     assert "engineering" not in skills
     details = sheet["background_details"]
-    assert details["homebrew"] == KEY and "thieves' cant" in details["languages"]
+    assert details["homebrew"] == KEY and {"thieves' cant", "знаки синдикату"} <= set(details["languages"])
     assert details["description_uk"].startswith("Ви виросли") and details["money"] == {"gp": 15}
