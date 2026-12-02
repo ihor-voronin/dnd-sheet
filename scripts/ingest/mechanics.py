@@ -366,6 +366,55 @@ def languages_from_value(value: Any) -> tuple[list[str], int]:
     return languages, any_count
 
 
+#: Діалекти первісної (PHB, p. 123): ключів dnd для них немає — у записі виду вони стають своїми мовами.
+PRIMORDIAL_DIALECTS = {
+    "auran": ("Auran", "ауранська"),
+    "aquan": ("Aquan", "акванська"),
+    "ignan": ("Ignan", "ігнанська"),
+    "terran": ("Terran", "терранська"),
+}
+#: `other` у дзеркалі — мова самого виду («Common and Leonin»): назва за виглядом виду чи його батька.
+OWN_LANGUAGES = {
+    "bullywug": ("Bullywug", "буллівазька"),
+    "gith": ("Gith", "гітська"),
+    "githyanki": ("Gith", "гітська"),
+    "githzerai": ("Gith", "гітська"),
+    "grung": ("Grung", "грунгська"),
+    "kalashtar": ("Quori", "кворі"),
+    "leonin": ("Leonin", "леонінська"),
+    "loxodon": ("Loxodon", "локсодонська"),
+    "minotaur": ("Minotaur", "мінотаврська"),
+    "troglodyte": ("Troglodyte", "троглодитська"),
+    "vedalken": ("Vedalken", "ведалкенська"),
+}
+
+
+def split_languages(languages: list[str], *names: str | None) -> tuple[list[str], list[dict[str, str]]]:
+    """Ключі мов dnd окремо від своїх мов запису (`languages_custom`, compendium-format.json → homebrew.languages).
+
+    `choose` — вибір мови з переліку книги: його вже пораховано в `languages_any_standard`, тож рядок зникає.
+    `other` — мова самого виду (за `names`: назва виду, потім батька); невідомий вид — рядок зникає.
+    """
+    keys: list[str] = []
+    custom: list[dict[str, str]] = []
+
+    def add(pair: tuple[str, str]) -> None:
+        entry = {"name_en": pair[0], "name_uk": pair[1]}
+        if entry not in custom:
+            custom.append(entry)
+
+    for language in languages:
+        if language in PRIMORDIAL_DIALECTS:
+            add(PRIMORDIAL_DIALECTS[language])
+        elif language == "other":
+            own = next((OWN_LANGUAGES[n.casefold()] for n in names if n and n.casefold() in OWN_LANGUAGES), None)
+            if own:
+                add(own)
+        elif language != "choose" and language not in keys:
+            keys.append(language)
+    return keys, custom
+
+
 def training_from_value(value: Any) -> list[str]:
     """Володіння зброєю/бронею/інструментами → читабельні назви."""
     names: list[str] = []
@@ -749,7 +798,8 @@ def species_mechanics(
         "weapon_proficiencies": weapons,
         "tool_proficiencies": tools,
         "tools_any": tools_count,
-        "languages": languages,
+        "languages": split_languages(languages, name or plain(row.get("name") or ""), subrace_of)[0],
+        "languages_custom": split_languages(languages, name or plain(row.get("name") or ""), subrace_of)[1],
         "languages_any_standard": languages_any,
         "darkvision": darkvision,
         "resistances": resistances,
@@ -774,6 +824,7 @@ def _speed(value: Any) -> int:
 def background_mechanics(row: dict) -> dict[str, Any]:
     skills, skill_any = skills_from_value(row.get("skillProficiencies"))
     languages, languages_any = languages_from_value(row.get("languageProficiencies"))
+    languages, languages_custom = split_languages(languages, plain(row.get("name") or ""))
     equipment: list[dict[str, Any]] = []
     for group in row.get("startingEquipment") or []:
         if isinstance(group, dict):
@@ -793,6 +844,7 @@ def background_mechanics(row: dict) -> dict[str, Any]:
         "tool_proficiencies": named_proficiencies(row.get("toolProficiencies")),
         "tools_any": tools_any(row.get("toolProficiencies")),
         "languages": languages,
+        **({"languages_custom": languages_custom} if languages_custom else {}),
         "languages_any_standard": languages_any,
         "feat": plain(row.get("feats") or "") or None,
         "feature": _background_feature_name(row),
@@ -975,7 +1027,14 @@ def merge_standard(target: dict, extra: Mapping[str, Any]) -> None:
         target["ability_fixed"][ability] = target["ability_fixed"].get(ability, 0) + int(amount)
     if not target.get("ability_choice") and extra.get("ability_choice"):
         target["ability_choice"] = extra["ability_choice"]
-    for field in ("skill_proficiencies", "weapon_proficiencies", "tool_proficiencies", "languages", "resistances"):
+    for field in (
+        "skill_proficiencies",
+        "weapon_proficiencies",
+        "tool_proficiencies",
+        "languages",
+        "languages_custom",
+        "resistances",
+    ):
         current = list(target.get(field) or [])
         for item in extra.get(field) or []:
             if item not in current:
