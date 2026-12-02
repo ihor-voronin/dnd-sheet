@@ -24,7 +24,7 @@ ITEMS = json.loads(
 ITEMS = ITEMS.get("entries", ITEMS) if isinstance(ITEMS, dict) else ITEMS
 FEAT = next(item for item in ITEMS if item["category"] == "feat")
 KEY = f"hb:{FEAT['id']}@{FEAT['version']}"
-URL = "/api/v1/characters/hb-feat/level-up"
+URL = "/api/v1/characters/hb-feat/level-up?homebrew=1"  # галочка «Показати homebrew»
 
 
 class FakeLibrary:
@@ -116,3 +116,8 @@ def test_homebrew_down_says_so(client: TestClient) -> None:
     assert client.get(URL).json()["homebrew_feats"] == {"status": "unavailable", "options": []}
     response = client.post(URL, json={"class_key": "fighter", "feat_key": KEY, "version": _version(client)})
     assert response.status_code == 503
+
+
+def test_without_the_checkbox_the_library_is_not_asked(client: TestClient) -> None:
+    hidden = client.get(URL.split("?", maxsplit=1)[0]).json()["homebrew_feats"]
+    assert hidden == {"status": "hidden", "options": []}

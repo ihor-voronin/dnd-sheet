@@ -24,6 +24,7 @@ import {
 } from "../../api";
 import type { SheetMutation } from "../../api";
 import { ActiveGloss, GlossProvider, Term } from "../../components/Term";
+import { useHomebrewShown } from "../../homebrewPref";
 import {
   ABILITY_LABELS,
   abilityCodesUk,
@@ -40,7 +41,7 @@ import { SubclassBrief } from "../wizard/SubclassBrief";
 import type { FeatEntry } from "../wizard/types";
 import type { LevelUpPlan, LevelUpReport, LevelUpView } from "../wizard/types";
 
-import { HomebrewFeatGroup, HomebrewMark, HomebrewSubclassBrief } from "./homebrew";
+import { HomebrewFeatGroup, HomebrewMark, HomebrewSubclassBrief, HomebrewToggle } from "./homebrew";
 import { RuleText } from "./panels";
 import { SpellsPreparePanel } from "./spells";
 import { featLabel, featureLabel, itemLabel, spellLabel, termLabel, ukSubclass, withEnglish } from "./uk";
@@ -118,9 +119,11 @@ export function LevelUpWizard({
   // Рівень уже піднято, а клас готує закляття щодня: підготовка — тут же, не на листі.
   const [done, setDone] = useState<(SheetMutation & { report: LevelUpReport; classKey: string }) | null>(null);
 
+  const showHomebrew = useHomebrewShown();
   const levelUp = useQuery({
-    queryKey: ["level-up", characterId],
+    queryKey: ["level-up", characterId, showHomebrew],
     queryFn: () => fetchLevelUp(characterId),
+    placeholderData: (previous) => previous,
   });
   const sheet = useQuery({
     queryKey: ["character", characterId],
@@ -533,6 +536,7 @@ export function LevelUpWizard({
                     Цей рівень дає <Term k="subclass">підклас</Term> — спеціалізацію на всю гру, змінити її потім не
                     можна. Розгорніть варіант, щоб побачити, що він дасть зараз і на наступних рівнях.
                   </p>
+                  <HomebrewToggle status={plan.subclass.homebrew_status} />
                   <div className="levelup-grid">
                     {plan.subclass.options.map((option) => (
                       <button
@@ -644,6 +648,7 @@ export function LevelUpWizard({
                           setFeatAbility(view?.feat_abilities?.[id]?.[0] ?? null);
                         }}
                       />
+                      <HomebrewToggle status={view?.homebrew_feats?.status} />
                       {view?.homebrew_feats ? (
                         <HomebrewFeatGroup
                           status={view.homebrew_feats.status}

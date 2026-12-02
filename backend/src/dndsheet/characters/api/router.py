@@ -424,7 +424,7 @@ def _step_payload(request: Request, draft: Draft, step: WizardStep) -> dict[str,
             draft,
             _compendium(request),
             _step_cache(request, step),
-            species_offer(getattr(request.app.state, "homebrew", None), draft.homebrew_rules)
+            species_offer(_homebrew_shown(request), draft.homebrew_rules, hidden=_homebrew_hidden(request))
             if step is WizardStep.SPECIES
             else None,
         ),
@@ -872,6 +872,20 @@ def remove_custom_feature(
     return {"sheet": _sheet_payload(request, character), "version": character.version}
 
 
+def _homebrew_hidden(request: Request) -> bool:
+    """Гравець не просив homebrew (`?homebrew=1` — галочка «Показати homebrew»): списки лише з книг.
+
+    Рішення власника: homebrew-варіанти не засмічують кроки, доки гравець їх не попросить. Уже обране
+    (копії в чернетці) показується й так.
+    """
+    return getattr(request.app.state, "homebrew", None) is not None and request.query_params.get("homebrew") != "1"
+
+
+def _homebrew_shown(request: Request) -> Any:  # noqa: ANN401 — HomebrewLibrary | None
+    """Клієнт homebrew, лише коли гравець поставив галочку."""
+    return None if _homebrew_hidden(request) else getattr(request.app.state, "homebrew", None)
+
+
 def _homebrew_library(request: Request) -> tuple[str, Any]:
     """Бібліотека гравця на homebrew.voronin.app: `(стан, записи)`.
 
@@ -1162,14 +1176,16 @@ def level_up_preview(character_id: str, request: Request) -> dict:
         character, _ = _level_up_service(request).preview(character_id)
     except DomainError as exc:
         raise _http_error(exc) from exc
-    status, entries = _homebrew_library(request)
+    hidden = _homebrew_hidden(request)
+    status, entries = ("hidden", ()) if hidden else _homebrew_library(request)
     return level_up_payload(
         character,
         _level_up_service(request),
         _compendium(request),
         getattr(request.app.state, "feature_cache", {}),
-        getattr(request.app.state, "homebrew", None),
+        _homebrew_shown(request),
         feat_offer(status, entries),
+        homebrew_hidden=hidden,
     )
 
 

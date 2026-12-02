@@ -40,6 +40,8 @@ def level_up_payload(
     cache: dict[str, Any] | None = None,
     homebrew_library: Any = None,  # noqa: ANN401 — HomebrewLibrary | None
     homebrew_feats: dict[str, Any] | None = None,
+    *,
+    homebrew_hidden: bool = False,
 ) -> dict[str, Any]:
     """План наступного рівня для кожного класу."""
     plans = service.planner.plans(character)
@@ -69,6 +71,7 @@ def level_up_payload(
                     ),
                     plan,
                     homebrew_library,
+                    hidden=homebrew_hidden,
                 ),
                 "skill_options": _multiclass_skills(character, plan),
                 # Бард при мультикласі: один музичний інструмент (PHB, p. 164).
@@ -79,12 +82,21 @@ def level_up_payload(
     }
 
 
-def _with_homebrew_subclasses(payload: dict[str, Any], plan: LevelPlan, library: Any) -> dict[str, Any]:  # noqa: ANN401
-    """Підкласи з каталогу homebrew — після книжкових, з позначкою й подякою (рішення власника, хвиля 2)."""
+def _with_homebrew_subclasses(
+    payload: dict[str, Any],
+    plan: LevelPlan,
+    library: Any,  # noqa: ANN401 — HomebrewLibrary | None
+    *,
+    hidden: bool = False,
+) -> dict[str, Any]:
+    """Підкласи з каталогу homebrew — після книжкових, з позначкою й подякою (рішення власника, хвиля 2).
+
+    `hidden` — гравець не ставив галочку «Показати homebrew»: каталог не питаємо, стан `hidden`.
+    """
     subclass = payload.get("subclass")
     if not subclass or not plan.subclass_required:
         return payload
-    status, offer = subclass_offer(library, plan.class_key)
+    status, offer = ("hidden", []) if hidden else subclass_offer(library, plan.class_key)
     subclass["options"] = [
         *subclass["options"],
         *(subclass_option(snapshot, item, plan.new_level) for snapshot, item in offer),

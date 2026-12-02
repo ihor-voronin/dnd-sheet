@@ -92,7 +92,7 @@ def _draft(client: TestClient) -> str:
 
 
 def _species(client: TestClient, draft_id: str) -> dict[str, Any]:
-    response = client.get(f"{WIZARD}/{draft_id}/steps/species")
+    response = client.get(f"{WIZARD}/{draft_id}/steps/species?homebrew=1")
     assert response.status_code == 200, response.text
     return response.json()["options"]
 
@@ -120,7 +120,7 @@ def test_homebrew_species_come_after_the_books_and_are_marked(client: TestClient
 def test_picking_a_homebrew_species_stores_its_copy_and_counts_its_numbers(client: TestClient) -> None:
     draft_id = _draft(client)
     response = client.put(
-        f"{WIZARD}/{draft_id}/steps/species",
+        f"{WIZARD}/{draft_id}/steps/species?homebrew=1",
         json={"name": "Дарія", "species_key": MUSHROOM, "subspecies_key": ACID_CAP},
     )
     assert response.status_code == 200, response.text
@@ -137,7 +137,7 @@ def test_picking_a_homebrew_species_stores_its_copy_and_counts_its_numbers(clien
 def test_a_homebrew_subspecies_of_a_book_species(client: TestClient) -> None:
     draft_id = _draft(client)
     response = client.put(
-        f"{WIZARD}/{draft_id}/steps/species",
+        f"{WIZARD}/{draft_id}/steps/species?homebrew=1",
         json={"name": "Піп", "species_key": "halfling", "subspecies_key": DEEP_HALFLING},
     )
     assert response.status_code == 200, response.text
@@ -148,11 +148,11 @@ def test_a_withdrawn_entry_or_homebrew_down_is_said_plainly(client: TestClient) 
     draft_id = _draft(client)
     fake = client.app.state.homebrew  # type: ignore[attr-defined]
     fake.gone.add("hb-g7ybfk2m4q")
-    gone = client.put(f"{WIZARD}/{draft_id}/steps/species", json={"name": "Дарія", "species_key": MUSHROOM})
+    gone = client.put(f"{WIZARD}/{draft_id}/steps/species?homebrew=1", json={"name": "Дарія", "species_key": MUSHROOM})
     assert gone.status_code == 422 and "оберіть інший" in gone.json()["detail"]
     fake.gone.clear()
     fake.down = True
-    down = client.put(f"{WIZARD}/{draft_id}/steps/species", json={"name": "Дарія", "species_key": MUSHROOM})
+    down = client.put(f"{WIZARD}/{draft_id}/steps/species?homebrew=1", json={"name": "Дарія", "species_key": MUSHROOM})
     assert down.status_code == 503 and "homebrew.voronin.app" in down.json()["detail"]
     options = _species(client, draft_id)
     assert options["homebrew_status"] == "unavailable"
@@ -164,7 +164,9 @@ def test_without_homebrew_the_step_is_the_books_only(client: TestClient) -> None
     client.app.state.wizard.homebrew = None  # type: ignore[attr-defined]
     draft_id = _draft(client)
     assert _species(client, draft_id)["homebrew_status"] == "off"
-    refused = client.put(f"{WIZARD}/{draft_id}/steps/species", json={"name": "Дарія", "species_key": MUSHROOM})
+    refused = client.put(
+        f"{WIZARD}/{draft_id}/steps/species?homebrew=1", json={"name": "Дарія", "species_key": MUSHROOM}
+    )
     assert refused.status_code == 422 and "вимкнено" in refused.json()["detail"]
 
 
@@ -182,3 +184,13 @@ def test_open_material_traits_come_from_bold_paragraphs() -> None:
         ("Котячі кігті", "Природна зброя."),
     ]
     assert text_traits("Лише опис.") == ("Лише опис.", [])
+
+
+def test_without_the_checkbox_the_step_lists_books_and_what_the_draft_already_took(client: TestClient) -> None:
+    draft_id = _draft(client)
+    hidden = client.get(f"{WIZARD}/{draft_id}/steps/species").json()["options"]
+    assert hidden["homebrew_status"] == "hidden"
+    assert not any(item.get("homebrew") for item in hidden["species"])
+    client.put(f"{WIZARD}/{draft_id}/steps/species?homebrew=1", json={"name": "Дарія", "species_key": MUSHROOM})
+    again = client.get(f"{WIZARD}/{draft_id}/steps/species").json()["options"]
+    assert [item["key"] for item in again["species"] if item.get("homebrew")] == [MUSHROOM]

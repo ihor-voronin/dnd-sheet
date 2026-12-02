@@ -2283,3 +2283,18 @@ textarea:focus-visible {
   gap: 0.25rem;
   font-size: var(--t-xs);
 }
+
+/* Галочка «Показати homebrew» над списками майстра й підвищення рівня. */
+.homebrew-toggle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.25rem;
+  margin: 0.5rem 0;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.homebrew-toggle__hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+}

@@ -70,8 +70,11 @@ def system_note(game_system: str | None) -> str | None:
 def species_offer(
     library: HomebrewLibrary | None,
     own: Iterable[HomebrewSnapshot] = (),
+    *,
+    hidden: bool = False,
 ) -> tuple[str, list[tuple[HomebrewSnapshot, CatalogItem | None]]]:
-    """`(стан, [(копія, рядок каталогу)])`: стани `ok`, `off` (homebrew не налаштовано), `unavailable`.
+    """`(стан, [(копія, рядок каталогу)])`: стани `ok`, `off` (homebrew не налаштовано), `unavailable`,
+    `hidden` (гравець не ставив галочку «Показати homebrew» — каталог не питаємо).
 
     `own` — копії, уже обрані в чернетці: вони лишаються у списку, навіть якщо автор відтоді
     видав нову версію (рядок каталогу тоді — None).
@@ -79,6 +82,8 @@ def species_offer(
     found: dict[str, tuple[HomebrewSnapshot, CatalogItem | None]] = {
         snapshot.key: (snapshot, None) for snapshot in own
     }
+    if hidden:
+        return "hidden", list(found.values())
     if library is None:
         return "off", list(found.values())
     try:
