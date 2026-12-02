@@ -252,7 +252,24 @@ def build() -> dict[str, Any]:
                 },
             ],
         ),
-        "bonus": _grant("bonus", {"target": {"enum": bonus_targets}, "value": _ref("scaling")}, ["target", "value"]),
+        # Ціль або вибір гравця з переліку цілей («+2 до пасивної Уважності, Розслідування чи Проникливості»).
+        "bonus": _grant(
+            "bonus",
+            {"target": {"enum": bonus_targets}, "value": _ref("scaling")},
+            ["value"],
+            choose=True,
+            oneOf=[{"required": ["target"]}, {"required": ["choose"]}],
+            allOf=[
+                {
+                    "if": {"required": ["choose"]},
+                    "then": {
+                        "properties": {
+                            "choose": {"properties": {"from": {"type": "array", "items": {"enum": bonus_targets}}}}
+                        }
+                    },
+                }
+            ],
+        ),
         "advantage": _grant(
             "advantage",
             {"on": {"enum": advantage_on}, "against": _text(200), "disadvantage": {"type": "boolean"}},

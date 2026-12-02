@@ -142,6 +142,10 @@ def describe(grant: Any) -> str:  # noqa: ANN401, C901, PLR0911 — Grant; пе�
     if kind == "sense":
         return f"{SENSE.get(str(get('sense')), str(get('sense')))} {get('range')} фт"
     if kind == "bonus":
+        choose = get("choose")
+        if isinstance(choose, dict) and isinstance(choose.get("from"), list):  # ще не обрано
+            options = ", ".join(_target(str(option)) for option in choose["from"])
+            return f"{_signed(get('value'))} на вибір до: {options}"
         return f"{_signed(get('value'))} до {_target(str(get('target') or ''))}"
     if kind == "advantage":
         on = str(get("on") or "")

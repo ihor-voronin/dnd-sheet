@@ -137,6 +137,10 @@ def resolve_choice(grant: Grant, values: tuple[str, ...]) -> tuple[Grant, ...]:
         return (one(grant.id, {"keys": list(values)}),)
     if grant.kind == "defense":
         return (one(grant.id, {"damage": list(values)}),)
+    if grant.kind == "bonus":  # обрана ціль: «passive:perception»
+        return tuple(
+            one(grant.id if len(values) == 1 else f"{grant.id}:{value}", {"target": value}) for value in values
+        )
     key = "ability" if grant.kind == "ability" else "spell"
     return tuple(
         one(
