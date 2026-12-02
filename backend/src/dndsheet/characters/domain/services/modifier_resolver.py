@@ -59,7 +59,7 @@ class ModifierSet:
     """Усі зібрані модифікатори разом із запитами до них."""
 
     items: tuple[Modifier, ...] = ()
-    #: Ефекти записів з джерелами, діючі й ні (`effect_modifiers.ActiveGrant`): лист показує їх списком.
+    #: Ефекти записів з джерелами, чинні й ні (`effect_modifiers.ActiveGrant`): лист показує їх списком.
     granted: tuple = ()
 
     def __bool__(self) -> bool:

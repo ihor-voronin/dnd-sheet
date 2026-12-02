@@ -48,7 +48,7 @@ export const FEAT_NAMES: Record<string, string> = {
   "heavy glider": "Важкий планер",
   "infernal constitution": "Пекельна статура",
   "initiate of high sorcery": "Учень Вищого чародійства",
-  "inspiring leader": "Надихаючий лідер",
+  "inspiring leader": "Лідер-натхненник",
   "keen mind": "Гострий розум",
   "keenness of the stone giant": "Пильність кам’яного велетня",
   "knight of the crown": "Лицар Корони",
