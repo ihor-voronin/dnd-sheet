@@ -1761,7 +1761,7 @@ export function BackgroundStep({
                     {row.choices.length > 1 ? (
                       <span className="meta">
                         {" "}
-                        (вибір: {(row.choices_uk ?? row.choices.map((c) => itemLabel(c))).join(" / ")})
+                        (вибір: {row.choices.map((c, i) => row.choices_uk?.[i] || itemLabel(c)).join(" / ")})
                       </span>
                     ) : null}
                   </li>
@@ -2576,7 +2576,7 @@ export function EquipmentStep({
                   >
                     {row.choices.map((choice, position) => (
                       <option key={choice} value={choice}>
-                        {row.choices_uk?.[position] ?? itemLabel(choice)}
+                        {row.choices_uk?.[position] || itemLabel(choice)}
                       </option>
                     ))}
                   </select>

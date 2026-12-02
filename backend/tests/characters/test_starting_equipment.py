@@ -40,7 +40,10 @@ def test_fixed_items_become_rows_and_coins_go_to_money() -> None:
 def test_a_choice_has_any_number_of_options() -> None:
     choice = rows(ACOLYTE_A5E)[0][3]
     assert choice["choices"] == ["book", "prayer wheel", "dagger"]
-    assert choice["choices_uk"] == ["book", "молитовне колесо", "dagger"]  # «book» перекладе словник предметів
+    assert choice["choices_uk"] == ["", "молитовне колесо", ""]  # «book», «dagger» перекладе словник предметів
+    assert "text_uk" not in choice
+    plain = rows([{"a": [{"item": "amulet"}], "b": [{"item": "reliquary"}]}])[0][0]
+    assert "choices_uk" not in plain and "text_uk" not in plain
 
 
 def test_an_equipment_type_names_what_is_excluded() -> None:
