@@ -34,6 +34,8 @@ class Skill(StrEnum):
     INVESTIGATION = "investigation"
     NATURE = "nature"
     RELIGION = "religion"
+    CULTURE = "culture"
+    ENGINEERING = "engineering"
     ANIMAL_HANDLING = "animal_handling"
     INSIGHT = "insight"
     MEDICINE = "medicine"
@@ -56,6 +58,8 @@ SKILL_ABILITY: Mapping[Skill, Ability] = {
     Skill.INVESTIGATION: Ability.INT,
     Skill.NATURE: Ability.INT,
     Skill.RELIGION: Ability.INT,
+    Skill.CULTURE: Ability.INT,
+    Skill.ENGINEERING: Ability.INT,
     Skill.ANIMAL_HANDLING: Ability.WIS,
     Skill.INSIGHT: Ability.WIS,
     Skill.MEDICINE: Ability.WIS,
@@ -66,6 +70,13 @@ SKILL_ABILITY: Mapping[Skill, Ability] = {
     Skill.PERFORMANCE: Ability.CHA,
     Skill.PERSUASION: Ability.CHA,
 }
+
+#: Навички не з PHB (A5E): є в правилах і контракті, щоб їх давали записи homebrew, але лист
+#: показує їх лише з володінням, а «будь-яка навичка» книжкових правил їх не пропонує.
+OPTIONAL_SKILLS: frozenset[Skill] = frozenset({Skill.CULTURE, Skill.ENGINEERING})
+
+#: 18 навичок PHB — те, з чого обирають «будь-яку навичку».
+BOOK_SKILLS: tuple[Skill, ...] = tuple(skill for skill in Skill if skill not in OPTIONAL_SKILLS)
 
 MIN_ABILITY_SCORE = 1
 MAX_ABILITY_SCORE = 30

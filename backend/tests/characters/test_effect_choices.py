@@ -17,7 +17,7 @@ from dndsheet.characters.domain.services.effect_modifiers import (
     resolve_choice,
 )
 from dndsheet.compendium.domain.effects import Effects, Grant
-from dndsheet.shared.kernel import Ability, Skill
+from dndsheet.shared.kernel import BOOK_SKILLS, Ability
 from fastapi.testclient import TestClient
 from helpers import make_character
 
@@ -62,7 +62,7 @@ def test_without_a_choice_the_effect_waits_and_says_what_to_pick(rules) -> None:
     found = _grants(character)
     assert not found["asi"].active and found["asi"].reason == "оберіть, до чого"
     assert found["asi"].choice == {"key": f"{FEAT}#asi", "count": 1, "options": ["str", "dex"], "chosen": []}
-    assert found["skills"].choice["options"] == [skill.value for skill in Skill]
+    assert found["skills"].choice["options"] == [skill.value for skill in BOOK_SKILLS]
     assert found["fixed"].active and found["fixed"].choice is None
 
 
@@ -96,7 +96,7 @@ def test_options_and_resolution_for_every_kind() -> None:
     assert choice_options(grant("proficiency", category="save", choose={"count": 1, "from": "any"})) == [
         ability.value for ability in Ability
     ]
-    assert choice_options(grant("proficiency", category="language", choose={"count": 1, "from": "any"})) is None
+    assert choice_options(grant("proficiency", category="tool", choose={"count": 1, "from": "any"})) is None
     assert choice_options(grant("spell", choose={"count": 1, "from": [{"name_en": "Light"}, "Mending"]})) == [
         "Light",
         "Mending",

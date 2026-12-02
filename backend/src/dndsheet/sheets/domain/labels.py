@@ -33,6 +33,8 @@ DEMO_SKILLS: dict[Skill, tuple[str, str]] = {
     Skill.INVESTIGATION: ("Розслідування", "Investigation"),
     Skill.NATURE: ("Природа", "Nature"),
     Skill.RELIGION: ("Релігія", "Religion"),
+    Skill.CULTURE: ("Культура", "Culture"),
+    Skill.ENGINEERING: ("Інженерія", "Engineering"),
     Skill.ANIMAL_HANDLING: ("Поводження з тваринами", "Animal Handling"),
     Skill.INSIGHT: ("Проникливість", "Insight"),
     Skill.MEDICINE: ("Медицина", "Medicine"),
@@ -149,6 +151,7 @@ LANGUAGE_LABELS: dict[str, tuple[str, str]] = {
     "primordial": ("первісна", "Primordial"),
     "giant": ("велетнів", "Giant"),
     "deep speech": ("глибока мова", "Deep Speech"),
+    "thieves' cant": ("злодійський жаргон", "Thieves' Cant"),
 }
 
 ALIGNMENT_LABELS: dict[str, tuple[str, str]] = {

@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend" / "src"))
 
 from dndsheet.shared.kernel import Ability, Skill  # noqa: E402
-from dndsheet.shared.rules import ALL_TOOLS, ARMOR_TRAININGS, LANGUAGES, WEAPONS  # noqa: E402
+from dndsheet.shared.rules import ALL_TOOLS, ARMOR_TRAININGS, LANGUAGES, SECRET_LANGUAGES, WEAPONS  # noqa: E402
 
 TARGET = ROOT / "contract" / "effects.schema.json"
 
@@ -132,7 +132,7 @@ def build() -> dict[str, Any]:
         "armor": list(ARMOR_TRAININGS),
         "weapon": ["simple", "martial", *WEAPONS],
         "tool": list(ALL_TOOLS),
-        "language": list(LANGUAGES),
+        "language": [*LANGUAGES, *SECRET_LANGUAGES],
     }
     grants = {
         "ability": _grant(

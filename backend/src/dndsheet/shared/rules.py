@@ -1081,6 +1081,9 @@ LANGUAGES = (
     "undercommon",
 )
 
+#: Таємні мови: їх дає джерело явно (Crime Syndicate Member, Rogue), «будь-яка мова» їх не пропонує.
+SECRET_LANGUAGES = ("thieves' cant",)
+
 #: Проста й воєнна зброя (PHB, p. 149) — Weapon Master обирає чотири.
 WEAPONS = (
     "club",
