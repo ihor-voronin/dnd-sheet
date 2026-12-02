@@ -65,3 +65,63 @@ def test_code_uses_canonical_terms() -> None:
 def test_translations_use_canonical_terms() -> None:
     problems = _problems(_content_files(), _rules("avoid"))
     assert not problems, "застарілі терміни в перекладах:\n" + "\n".join(problems[:20])
+
+
+_LETTERS = "А-Яа-яІіЇїЄєҐґ’'ʼ"
+#: Російський за будовою активний дієприкметник: голосний + «юч» + відмінкове
+#: закінчення — «палаючий», «сяюча», «діючі», «обпалюючого», «гниючому»
+#: (docs/translation-rules.md, «Translation style», п. 4). Справжні прикметники
+#: на «-учий/-ючий» після приголосного («сліпучий», «палючий», «летючий»,
+#: «колючий») і дієприслівники на «-ючи» («відповідаючи») сюди не потрапляють.
+PARTICIPLE = re.compile(
+    rf"(?<![{_LETTERS}])[{_LETTERS}]*[аяуюіїиеєоАЯУЮІЇИЕЄО]юч"
+    rf"(?:ий|а|е|і|ого|ої|ому|ій|им|их|ими|у|ою|ім)(?![{_LETTERS}])"
+)
+#: Слова, які збігаються з шаблоном, але є законними (у нижньому регістрі).
+#: Додавати лише справжні винятки — словникові прикметники чи власні назви.
+PARTICIPLE_ALLOWED: frozenset[str] = frozenset()
+_PARTICIPLE_SUFFIXES = {".ts", ".tsx", ".py", ".jinja", ".html", ".json", ".yml", ".yaml"}
+
+
+def _participle_files() -> list[Path]:
+    """Усе, що показує сайт українською: шари перекладу, ефекти, глосарій, код."""
+    roots = [ROOT / "frontend" / "src", ROOT / "backend" / "src"]
+    code = sorted(
+        path
+        for root in roots
+        if root.is_dir()
+        for path in root.rglob("*")
+        if path.suffix in _PARTICIPLE_SUFFIXES and "__pycache__" not in path.parts
+    )
+    return [*_content_files(), GLOSSARY, *code]
+
+
+def test_no_russian_style_active_participles() -> None:
+    problems = [
+        f"{path.relative_to(ROOT)}: «{match.group(0)}»"
+        for path in _participle_files()
+        for match in PARTICIPLE.finditer(path.read_text(encoding="utf-8"))
+        if match.group(0).lower() not in PARTICIPLE_ALLOWED
+    ]
+    assert not problems, "дієприкметники на «-аючий/-уючий» (прикметник, «що …» або іменник):\n" + "\n".join(
+        problems[:30]
+    )
+
+
+@pytest.mark.parametrize(
+    ("word", "caught"),
+    [
+        ("Палаюча сфера", True),
+        ("сяючого", True),
+        ("обпалюючий", True),
+        ("гниючому", True),
+        ("Неіснуюче", True),
+        ("відповідаючи", False),
+        ("сліпуча кара", False),
+        ("палючі долоні", False),
+        ("ключі", False),
+        ("летючий", False),
+    ],
+)
+def test_participle_pattern(word: str, caught: bool) -> None:
+    assert bool(PARTICIPLE.search(word)) is caught

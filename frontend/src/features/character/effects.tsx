@@ -1,6 +1,6 @@
 /**
  * «Від предметів і рис»: що дають книжкові предмети й риси (шар ефектів) і копії homebrew — з джерелом,
- * недіюче сірим із причиною (docs/effects.md). Числа вже враховано на листі; тут — звідки вони.
+ * нечинне сірим із причиною (docs/effects.md). Числа вже враховано на листі; тут — звідки вони.
  */
 import { useState } from "react";
 
@@ -10,7 +10,7 @@ import type { EffectChoice, HomebrewSpeciesPart, SheetEffect, SheetViewPayload }
 import { OwnValueInput, pickValue, withOwnValues } from "./choiceInputs";
 import { HomebrewCredit, HomebrewTag } from "./homebrew";
 
-/** «Від предметів і рис»: що дає кожне джерело; недіюче — сірим із причиною (docs/effects.md). */
+/** «Від предметів і рис»: що дає кожне джерело; нечинне — сірим із причиною (docs/effects.md). */
 export function EffectsCard({
   effects,
   busy,
