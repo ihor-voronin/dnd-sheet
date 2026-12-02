@@ -78,6 +78,12 @@ GRANTS = [
     },
     {"id": "lucky", "type": "feature", "name": "Щастя", "text": "Перекинути к20.", "uses": 3, "per": "long"},
     {"id": "ranged-ac", "type": "note", "place": "armor_class", "text": "+2 КЗ проти дальніх атак"},
+    {
+        "id": "haunted",
+        "type": "bonus",
+        "value": 2,
+        "choose": {"count": 1, "from": ["passive:perception", "passive:investigation", "passive:insight"]},
+    },
 ]
 
 
@@ -125,6 +131,15 @@ def test_item_fields_and_charges(schema: dict[str, Any]) -> None:
         {"id": "a", "type": "proficiency", "category": "weapon", "keys": ["heavy"]},
         {"id": "a", "type": "defense", "mode": "resistance", "conditions": ["poisoned"]},
         {"id": "a", "type": "bonus", "target": "skill:flying", "value": 1},
+        {"id": "a", "type": "bonus", "value": 1},  # ні target, ні choose
+        {
+            "id": "a",
+            "type": "bonus",
+            "target": "initiative",
+            "value": 1,
+            "choose": {"count": 1, "from": ["initiative"]},
+        },
+        {"id": "a", "type": "bonus", "value": 1, "choose": {"count": 1, "from": "any"}},  # лише список цілей
         {"id": "a", "type": "spell", "spell": {"name_en": "Shield"}, "uses": 1},  # uses без per
         {"id": "a", "type": "spell", "spell": {"name_en": "Shield"}, "uses": 1, "per": "long", "cost": {"charges": 1}},
         {

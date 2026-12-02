@@ -80,6 +80,12 @@ export function EffectsCard({
 
 /** Підпис варіанта: характеристика, навичка, мова, тип урону — українською; решта як є. */
 function optionLabel(value: string): string {
+  const [head, key] = value.split(":");
+  // Ціль бонусу на вибір («passive:perception» → «пасивна Спостережливість»).
+  if (key && head === "passive") return `пасивна ${SKILL_LABELS[key] ?? key}`;
+  if (key && head === "skill") return SKILL_LABELS[key] ?? key;
+  if (key && head === "saving_throws") return `рятівні кидки ${ABILITY_LABELS[key] ?? key}`;
+  if (key && head === "ability_checks") return `перевірки ${ABILITY_LABELS[key] ?? key}`;
   return ABILITY_LABELS[value] ?? SKILL_LABELS[value] ?? LANGUAGE_LABELS[value] ?? damageTypeLabel(value);
 }
 
