@@ -102,6 +102,12 @@ the JWKS when it sees an unknown `kid` (at most once a minute).
 - [x] Records added with «+ Додати з homebrew» are kept as whole copies too: their `data.effects`,
       `item_base` and `magic_bonus` apply (armor becomes armor with its bonus, charges, skill bonuses,
       a feat's grants and choices), labelled homebrew with the credit. The copy goes with its row.
+- [ ] Homebrew backgrounds in the wizard (wave 3, agreed with homebrew 2026-12-02). Contract part is in:
+      skills `culture` and `engineering` (Intelligence; on the sheet only when proficient), the secret language
+      `thieves' cant`, and `homebrew.background_mechanics.starting_equipment` in `compendium-format.json` —
+      groups `_` (given) or `a`, `b`, `c`… (pick one), entries `item` / `equipment_type` (+ `except`) /
+      `special` (+ `text_uk`) / `money`, read by `characters/domain/starting_equipment.py` into the rows the
+      equipment step shows. Next: the background step offers homebrew's public catalog (`kind=background`).
 - [x] «A newer version exists» hints: `GET /api/v1/characters/{id}/homebrew/updates` asks
       `/api/v1/versions/latest` for every copy (features, spells, items, species, subclass, feat) and the
       sheet lists those with a newer library version. Copies never change by themselves.
