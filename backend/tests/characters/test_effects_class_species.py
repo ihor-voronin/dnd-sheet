@@ -205,3 +205,17 @@ def test_natural_recovery_belongs_to_the_circle_of_the_land() -> None:
 
     assert "druid:natural-recovery" in keys("phb-2014/subclass/circle-of-the-land")
     assert "druid:natural-recovery" not in keys("phb-2014/subclass/circle-of-the-moon")
+
+
+def test_a_subrace_from_another_book_drops_the_parent_row() -> None:
+    """Тифлінг MTF замінює «Пекельну спадщину» PHB: рядок виду з PHB не діє, лише підраси (і навпаки — PHB+PHB діють обидва)."""
+    from dndsheet.characters.domain.services.effect_modifiers import _species_keys
+
+    books = {"tiefling": "PHB", "asmodeus tiefling": "MTF", "hill dwarf": "PHB", "dwarf": "PHB"}
+
+    def character(species: str, subspecies: str) -> Any:  # noqa: ANN401
+        rules = SimpleNamespace(species_mechanics=lambda key: SimpleNamespace(source_id=books[key], subrace_of=None))
+        return SimpleNamespace(rules=rules, species_key=species, subspecies_key=subspecies)
+
+    assert _species_keys(character("tiefling", "asmodeus tiefling")) == ("asmodeus tiefling",)
+    assert _species_keys(character("dwarf", "hill dwarf")) == ("dwarf", "hill dwarf")
