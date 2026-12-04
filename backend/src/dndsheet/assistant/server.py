@@ -44,6 +44,9 @@ The site computes every number (AC, HP, attack bonuses, slots); never compute or
 - Things the player's table has but the books don't (homebrew, a DM's boon, an item's power) go
   in as custom entries: manage_custom_features for features, manage_spells with `custom: true`
   for spells. Write their text as the player gives it; the site adds no numbers from them.
+- Campaign counters (Drakkenheim contamination, faction influence, Theros piety, DMG honor,
+  downtime days, torch minutes) are trackers: manage_trackers lists ready presets by system and
+  adds, changes or removes them; after a session move them with `delta`.
 - Every character has a portrait the site draws (no uploads): set_avatar lists suggestions for
   its species, class and gender and sets one; the species step also takes an optional gender.
 - delete_character is permanent. Use it only when the player explicitly asks to delete a
@@ -125,7 +128,7 @@ def build_server(
     async def changed(method: str, path: str, body: dict[str, Any]) -> dict[str, Any]:
         result = await api(method, path, body=body)
         shaped = {"sheet": summary(result["sheet"]), "version": result.get("version")}
-        for extra in ("rest", "level_up", "feature_id"):
+        for extra in ("rest", "level_up", "feature_id", "tracker_ids"):
             if extra in result:
                 shaped[extra] = result[extra]
         return shaped
@@ -378,6 +381,77 @@ def build_server(
                 "PATCH", f"{base}/{segment(feature_id)}", {"fields": feature or {}, "version": version}
             )
         return await changed("DELETE", f"{base}/{segment(feature_id)}", {"version": version})
+
+    @tool(title="Manage trackers", annotations=DESTRUCTIVE)
+    async def manage_trackers(
+        character_id: CharacterId,
+        action: Literal["list", "add", "update", "remove"],
+        version: Annotated[int | None, Field(description="The sheet's `version` (add/update/remove)")] = None,
+        preset: Annotated[
+            str | None,
+            Field(description="add: a preset key from action list (e.g. drakkenheim-contamination, dmg-honor)"),
+        ] = None,
+        tracker: Annotated[
+            dict[str, Any] | None,
+            Field(
+                description=(
+                    'add (own tracker): {"name", "kind": "counter"|"pips"|"track"|"score", "min"?, "max"? '
+                    '(null = unbounded; pips, track and score need both), "start"?, '
+                    '"levels"?: [{"at", "label", "text"?, "mark"?: "threshold"|"final"}], '
+                    '"recharge"?: "never"|"short"|"long", "recharge_to"?: "start"|"min"|"max", "recharge_by"?, '
+                    '"group"?, "unit"?, "description"?, "print"?: "value"|"blank"}; '
+                    "update: only the fields to change"
+                )
+            ),
+        ] = None,
+        tracker_id: Annotated[
+            str | None, Field(description="The tracker's `id` from the sheet (update/remove)")
+        ] = None,
+        value: Annotated[int | None, Field(description="update: set the value (must be within bounds)")] = None,
+        delta: Annotated[int | None, Field(description="update: move the value by ±n, clamped to bounds")] = None,
+    ) -> dict[str, Any]:
+        """Campaign trackers that the rules don't have: contamination levels, faction influence, piety,
+        honor, downtime days, torch minutes, or the player's own. `list` gives the presets grouped by
+        system and the character's trackers; a preset may add several (five Drakkenheim factions).
+        Trackers never change other numbers of the sheet; level texts are the table's own notes."""
+        base = f"{_API}/{segment(character_id)}/trackers"
+        if action == "list":
+            catalog = await api("GET", f"{_API}/tracker-presets")
+            sheet = await api("GET", f"{_API}/{segment(character_id)}")
+            return {
+                "presets": [
+                    {
+                        "key": item["key"],
+                        "system": item["system"],
+                        "name": item["name"],
+                        "description": item["description"],
+                    }
+                    for item in catalog["presets"]
+                ],
+                "trackers": summary(sheet["sheet"])["trackers"],
+                "version": sheet["sheet"]["character"]["version"],
+            }
+        if version is None:
+            raise ToolError("вкажіть version з останнього читання листа")
+        if action == "add":
+            body: dict[str, Any] = {"version": version}
+            if preset:
+                body["preset"] = preset
+            if tracker:
+                body["tracker"] = tracker
+            return await changed("POST", base, body)
+        if not tracker_id:
+            raise ToolError("вкажіть tracker_id трекера")
+        if action == "update":
+            body = {"version": version}
+            if tracker:
+                body["fields"] = tracker
+            if value is not None:
+                body["value"] = value
+            if delta is not None:
+                body["delta"] = delta
+            return await changed("PATCH", f"{base}/{segment(tracker_id)}", body)
+        return await changed("DELETE", f"{base}/{segment(tracker_id)}", {"version": version})
 
     @tool(title="Rest", annotations=CHANGES)
     async def rest(character_id: CharacterId, kind: Literal["short", "long"]) -> dict[str, Any]:

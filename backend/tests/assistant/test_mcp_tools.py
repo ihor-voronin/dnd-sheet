@@ -116,7 +116,8 @@ def test_tools_are_annotated(site: TestClient) -> None:
     assert tools["update_character"]["annotations"]["idempotentHint"] is True
     assert tools["manage_custom_features"]["annotations"]["destructiveHint"] is True
     assert tools["set_avatar"]["annotations"]["idempotentHint"] is True
-    assert len(tools) == 22
+    assert tools["manage_trackers"]["annotations"]["destructiveHint"] is True
+    assert len(tools) == 23
 
 
 def test_sheet_summary_is_short_and_has_numbers(site: TestClient, fighter: str) -> None:
@@ -317,6 +318,55 @@ def test_custom_features_through_tools(site: TestClient, fighter: str) -> None:
         feature_id=feature_id,
     )
     assert removed["sheet"]["custom_features"] == []
+
+
+def test_trackers_from_a_preset_and_own(site: TestClient, fighter: str) -> None:
+    listed = tool(site, "manage_trackers", character_id=fighter, action="list")
+    systems = {item["system"] for item in listed["presets"]}
+    assert "Dungeons of Drakkenheim (Ghostfire Gaming)" in systems and listed["trackers"] == []
+
+    added = tool(
+        site,
+        "manage_trackers",
+        character_id=fighter,
+        version=listed["version"],
+        action="add",
+        preset="drakkenheim-contamination",
+    )
+    (tracker_id,) = added["tracker_ids"]
+    moved = tool(
+        site,
+        "manage_trackers",
+        character_id=fighter,
+        version=added["version"],
+        action="update",
+        tracker_id=tracker_id,
+        delta=2,
+    )
+    (row,) = moved["sheet"]["trackers"]
+    assert (row["name"], row["value"], row["max"], row["level"]) == ("Забруднення", 2, 6, "Рівень 2")
+
+    own = tool(
+        site,
+        "manage_trackers",
+        character_id=fighter,
+        version=moved["version"],
+        action="add",
+        tracker={"name": "Довіра графа", "kind": "counter", "min": -5, "max": 5},
+    )
+    assert [item["name"] for item in own["sheet"]["trackers"]] == ["Забруднення", "Довіра графа"]
+    assert "version" in tool_error(site, "manage_trackers", character_id=fighter, action="add", preset="counter")
+
+    for item in own["sheet"]["trackers"]:
+        own = tool(
+            site,
+            "manage_trackers",
+            character_id=fighter,
+            version=own["version"],
+            action="remove",
+            tracker_id=item["id"],
+        )
+    assert own["sheet"]["trackers"] == []
 
 
 def test_custom_spell_through_tools(site: TestClient, fighter: str) -> None:

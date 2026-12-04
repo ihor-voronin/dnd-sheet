@@ -67,6 +67,8 @@ from dndsheet.characters.application.sheet import SheetService
 from dndsheet.characters.application.wizard import WizardService
 from dndsheet.characters.domain.homebrew_rules import HomebrewSnapshot, is_homebrew_key
 from dndsheet.characters.domain.services.derived_stats import DerivedStatsCalculator
+from dndsheet.characters.domain.tracker_presets import PRESETS
+from dndsheet.characters.domain.trackers import KINDS as TRACKER_KINDS
 from dndsheet.characters.domain.wizard import Draft, WizardStep
 from dndsheet.characters.infrastructure.compendium_rules import CompendiumRulesSource
 from dndsheet.compendium.application.service import CompendiumService
@@ -632,6 +634,12 @@ def _roster_entry(character, compendium: CompendiumService) -> dict:  # noqa: AN
     return brief
 
 
+@router.get("/tracker-presets")
+def tracker_presets() -> dict:
+    """Готові трекери за системами (Загальні, DMG, Theros, Drakkenheim): додаються через `POST …/trackers`."""
+    return {"presets": [item.to_json() for item in PRESETS], "kinds": list(TRACKER_KINDS)}
+
+
 @router.get("")
 def saved_characters(request: Request) -> dict:
     store = request.app.state.characters
@@ -865,6 +873,78 @@ def remove_custom_feature(
     version = _pop_version(body)
     try:
         character = _sheet_service(request).remove_custom_feature(character_id, feature_id, expected_version=version)
+    except DomainError as exc:
+        raise _http_error(exc) from exc
+    return {"sheet": _sheet_payload(request, character), "version": character.version}
+
+
+@router.post("/{character_id}/trackers")
+def add_trackers(
+    character_id: str,
+    request: Request,
+    payload: dict[str, Any] = Body(default_factory=dict),
+) -> dict:
+    """Додати трекер: `{"preset": "drakkenheim-contamination"}` або `{"tracker": {"name", "kind", ...}}`."""
+    body = dict(payload or {})
+    version = _pop_version(body)
+    preset = body.pop("preset", None)
+    tracker = body.pop("tracker", None)
+    if preset is not None and not isinstance(preset, str):
+        raise HTTPException(status_code=422, detail="preset має бути рядком")
+    if tracker is not None and not isinstance(tracker, dict):
+        raise HTTPException(status_code=422, detail="tracker має бути обʼєктом")
+    try:
+        character, added = _sheet_service(request).add_trackers(
+            character_id, preset=preset, tracker=tracker, expected_version=version
+        )
+    except DomainError as exc:
+        raise _http_error(exc) from exc
+    return {
+        "sheet": _sheet_payload(request, character),
+        "version": character.version,
+        "tracker_ids": [item.id for item in added],
+    }
+
+
+@router.patch("/{character_id}/trackers/{tracker_id}")
+def update_tracker(
+    character_id: str,
+    tracker_id: str,
+    request: Request,
+    payload: dict[str, Any] = Body(default_factory=dict),
+) -> dict:
+    """Змінити трекер: `{"fields": {...}}` (визначення), `{"value": n}` або `{"delta": ±n}`, і `version`."""
+    body = dict(payload or {})
+    version = _pop_version(body)
+    fields = body.pop("fields", None)
+    if fields is not None and not isinstance(fields, dict):
+        raise HTTPException(status_code=422, detail="fields має бути обʼєктом")
+    try:
+        character = _sheet_service(request).update_tracker(
+            character_id,
+            tracker_id,
+            fields=fields,
+            value=body.pop("value", None),
+            delta=body.pop("delta", None),
+            expected_version=version,
+        )
+    except DomainError as exc:
+        raise _http_error(exc) from exc
+    return {"sheet": _sheet_payload(request, character), "version": character.version}
+
+
+@router.delete("/{character_id}/trackers/{tracker_id}")
+def remove_tracker(
+    character_id: str,
+    tracker_id: str,
+    request: Request,
+    payload: dict[str, Any] = Body(default_factory=dict),
+) -> dict:
+    """Прибрати трекер разом з його значенням."""
+    body = dict(payload or {})
+    version = _pop_version(body)
+    try:
+        character = _sheet_service(request).remove_tracker(character_id, tracker_id, expected_version=version)
     except DomainError as exc:
         raise _http_error(exc) from exc
     return {"sheet": _sheet_payload(request, character), "version": character.version}

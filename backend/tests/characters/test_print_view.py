@@ -80,3 +80,31 @@ def test_the_pdf_names_each_rows_book() -> None:
     assert groups[1]["items"][0]["meta"] == "риса · Книга гравця"
     rows = _inventory(sheet, lambda name, entry=None: {"title": name, "en": ""})["items"]
     assert [row["notes"] for row in rows] == ["Книга гравця · 50 футів", ""]
+
+
+def test_trackers_print_what_survives_the_session() -> None:
+    """Забруднення друкується поточним значенням, разові клітинки — порожні; групи й п'ятий — на с. 3."""
+    from dndsheet.characters.api.print_view import _trackers
+
+    def row(name: str, **extra: object) -> dict:
+        return {"name": name, "kind": "counter", "value": 0, "min": 0, "max": None, "prints_value": True, **extra}
+
+    contamination = row(
+        "Забруднення",
+        kind="track",
+        value=2,
+        max=6,
+        level={"at": 2, "label": "Рівень 2", "text": ""},
+        next_level={"at": 3, "label": "Рівень 3", "text": "Мутація."},
+        levels=[{"at": 3, "label": "Рівень 3", "text": "Мутація."}],
+    )
+    uses = row("Дар", kind="pips", value=1, max=3, prints_value=False, recharge="long")
+    honor = row("Честь", kind="score", value=14, min=1, max=30, modifier=2)
+    trackers = [contamination, uses, honor, row("Дні"), row("Факел", unit="хв"), row("Вплив", group="Фракції")]
+    view = _trackers(trackers)
+    first, second, third = view["main"][:3]
+    assert (first["marks"], first["meta"]) == ("●●○○○○", "Рівень 2 · далі 3")
+    assert (second["marks"], second["meta"]) == ("☐☐☐", "тривалий відпочинок")
+    assert third["big"] == "14 (+2)"
+    assert [item["title"] for item in view["more"]] == ["Факел", "Вплив"]
+    assert view["notes"][0]["blocks"][0]["lead"] == "Рівень 3 (3)."

@@ -468,6 +468,51 @@ export interface SheetFeature {
 }
 
 /** Власне вміння: немає в книгах (дар майстра, сила предмета), текст дав гравець. */
+export type TrackerKind = "counter" | "pips" | "track" | "score";
+
+export interface TrackerLevel {
+  at: number;
+  label: string;
+  text: string;
+  mark: "threshold" | "final" | null;
+}
+
+/** Визначення трекера: те, що надсилає форма (без id і значення). */
+export interface TrackerDefinition {
+  name: string;
+  kind: TrackerKind;
+  /** null — без межі. */
+  min: number | null;
+  max: number | null;
+  start: number;
+  levels: TrackerLevel[];
+  recharge: "never" | "short" | "long";
+  recharge_to: "start" | "min" | "max";
+  recharge_by: number | null;
+  group: string | null;
+  unit: string | null;
+  description: string;
+  print: "value" | "blank" | null;
+}
+
+export interface SheetTracker extends TrackerDefinition {
+  id: string;
+  value: number;
+  preset: string | null;
+  level: TrackerLevel | null;
+  next_level: TrackerLevel | null;
+  modifier: number | null;
+  prints_value: boolean;
+}
+
+export interface TrackerPreset {
+  key: string;
+  system: string;
+  name: string;
+  description: string;
+  trackers: Partial<TrackerDefinition>[];
+}
+
 export interface SheetCustomFeature {
   id: string;
   name: string;
@@ -515,6 +560,8 @@ export interface RestReport {
   exhaustion_after: number;
   /** Заряди предметів, що відновилися: «Wand of Magic Missiles: +5 (1d6+1: 5)». */
   items_recharged?: string[];
+  /** Трекери, що повернулися: «Факел: 20 → 60». */
+  trackers_reset?: string[];
 }
 
 /** Заряди предмета з його ефектів. */
@@ -804,6 +851,8 @@ export interface SheetViewPayload {
   features: SheetFeature[];
   /** Власні вміння гравця — окремо від книжкових. */
   custom_features?: SheetCustomFeature[];
+  /** Трекери кампанії (Забруднення, вплив у фракціях, дні простою); старий сервер — без поля. */
+  trackers?: SheetTracker[];
   /** Вибрані риси з текстом: показуємо разом з уміннями. */
   feat_details?: {
     key: string;

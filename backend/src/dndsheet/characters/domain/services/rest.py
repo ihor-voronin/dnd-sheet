@@ -48,6 +48,8 @@ class RestReport:
     exhaustion_after: int
     #: Заряди предметів, що відновилися: «Wand of Magic Missiles: +5 (1d6+1)».
     items_recharged: tuple[str, ...] = ()
+    #: Трекери, що повернулися: «Факел: 20 → 60».
+    trackers_reset: tuple[str, ...] = ()
 
 
 class RestService:
@@ -88,6 +90,7 @@ class RestService:
         character.set_state(state.cleared_slots().restored_hit_dice(restored).healed_state().reset_features())
         # Світанок і сутінки — на тривалому відпочинку (рішення власника 10).
         recharged = self._recharge(character, {"short", "long", "dawn", "dusk"})
+        trackers = character.recharge_trackers("long")
         after = character.state
         return RestReport(
             kind="long",
@@ -102,6 +105,7 @@ class RestService:
             exhaustion_before=exhaustion_before,
             exhaustion_after=after.exhaustion,
             items_recharged=recharged,
+            trackers_reset=trackers,
         )
 
     def short_rest(self, character: Character) -> RestReport:
@@ -117,6 +121,7 @@ class RestService:
         reset_names = tuple(resource.name_en for resource in resources if resource.recharge == SHORT and resource.used)
         character.set_state(character.state.with_pact_used(0).reset_features(ready))
         recharged = self._recharge(character, {"short"})
+        trackers = character.recharge_trackers("short")
         after = character.state
         return RestReport(
             kind="short",
@@ -131,6 +136,7 @@ class RestService:
             exhaustion_before=exhaustion,
             exhaustion_after=exhaustion,
             items_recharged=recharged,
+            trackers_reset=trackers,
         )
 
     def _recharge(self, character: Character, rests: set[str]) -> tuple[str, ...]:

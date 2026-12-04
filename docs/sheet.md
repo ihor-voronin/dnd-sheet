@@ -149,6 +149,33 @@ text in the player's words and, optionally, where it comes from (`origin`: "да
   `origin`, `level`, `text`, `uses`, `recharge`, `used`, `resource_key`); PDF/print show a
   «Власні вміння» group, Markdown a "custom · origin · level · uses" line with the text.
 
+### Trackers
+
+Numbers the campaign has but PHB doesn't — Drakkenheim contamination, faction influence, Theros
+piety, DMG honor and sanity, renown, downtime days, torch minutes — are **trackers** («+ Трекер»
+in the «Стан» card). Options and the reasoning behind them:
+[`analysis/2026-12-04-trackers.md`](analysis/2026-12-04-trackers.md).
+
+* A tracker is its definition and its value together (`Character.trackers`,
+  `domain/trackers.py`), up to 30 per character. Kinds: `counter` (a number with ±, bounds
+  optional — influence may go negative, currency has no top), `pips` (up to 20 boxes), `track`
+  (levels with the table's own text, `mark` `threshold` or `final`) and `score` (1..30 with a
+  modifier, like an ability). The value stays within the bounds; `delta` clamps, `value` must
+  fit.
+* `recharge` `never` / `short` / `long` with `recharge_to` (`start`, `min`, `max`) and an
+  optional `recharge_by` step («a long rest: −1»); the rest report lists them in
+  `trackers_reset`. Contamination and influence are `never`: only the player moves them.
+* Ready presets by system (`domain/tracker_presets.py`, `GET /api/v1/characters/tracker-presets`):
+  general (counter, uses per rest, a track, light, rations), DMG (honor, sanity, renown,
+  downtime), Theros (piety), Dungeons of Drakkenheim (contamination, five faction influences,
+  delerium). A preset copies its shape; level texts are left for the table to write from its
+  own book.
+* Trackers change no other number of the sheet (as conditions don't): levels are notes.
+* PDF/print: up to four ungrouped trackers on the main page («трекери» frame), the rest and the
+  groups on the «Спорядження й нотатки» page; what survives the session (`recharge: never`) is
+  printed with its value (●●○○), what a rest resets as empty boxes for a pencil (`print`
+  overrides it). Descriptions and level texts go to the detailed sheets.
+
 ## Actions in combat
 
 The Actions tab gathers everything that can be done on a turn into one model:
@@ -210,6 +237,10 @@ on another device".
 | `POST` | `/api/v1/characters/{id}/custom-features` | `{"feature": {"name", "text", "origin"?, "level"?, "uses"?, "recharge"?}}` — add a custom feature; the response has its `feature_id` |
 | `PATCH` | `/api/v1/characters/{id}/custom-features/{feature_id}` | `{"fields": {...}}` — change it; `null` clears `origin`, `level`, `uses` |
 | `DELETE` | `/api/v1/characters/{id}/custom-features/{feature_id}` | remove it (and its counter) |
+| `GET` | `/api/v1/characters/tracker-presets` | ready trackers grouped by system, and the kinds |
+| `POST` | `/api/v1/characters/{id}/trackers` | `{"preset": "drakkenheim-contamination"}` or `{"tracker": {"name", "kind", "min"?, "max"?, "start"?, "levels"?, "recharge"?, …}}` — the response has `tracker_ids` |
+| `PATCH` | `/api/v1/characters/{id}/trackers/{tracker_id}` | `{"fields": {...}}` (definition; the value is kept within new bounds), `{"value": n}` or `{"delta": ±n}` |
+| `DELETE` | `/api/v1/characters/{id}/trackers/{tracker_id}` | remove it with its value |
 | `GET` | `/api/v1/characters/{id}` | the full sheet |
 | `GET` | `/api/v1/characters/{id}/version` | the version number (live sync) |
 | `GET` | `/api/v1/characters/{id}/export/pdf`, `/print` | printing (see [`export.md`](export.md)) |

@@ -20,6 +20,12 @@
     {%- endif -%}
   {%- endfor -%}
 {%- endmacro -%}
+{%- macro tracker(t) -%}
+<div class="res">
+  <span>{{ t.title }}{% if t.unit %}, {{ t.unit }}{% endif %}{% if t.meta %}<span class="meta"> · {{ t.meta }}</span>{% endif %}</span>
+  <span class="count">{% if t.marks %}<span class="mark">{{ t.marks }}</span>{% else %}{{ t.big }}{% endif %}</span>
+</div>
+{%- endmacro -%}
 {%- macro lines(n) -%}<div class="ruled">{% for i in range(n) %}<div></div>{% endfor %}</div>{%- endmacro -%}
 <html lang="uk">
 <head>
@@ -419,6 +425,14 @@
       </div>
       {% endif %}
 
+      {% if v.trackers.main %}
+      <div class="frame"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+        <span class="tag">трекери</span>
+        {% for t in v.trackers.main %}{{ tracker(t) }}{% endfor %}
+        {% if v.trackers.more %}<div class="legend">Ще трекери — на сторінці «Спорядження й нотатки».</div>{% endif %}
+      </div>
+      {% endif %}
+
       <div class="frame grow"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
         <span class="tag">уміння й особливості</span>
         <div class="toc">
@@ -519,6 +533,15 @@
   </div>
 
   <div class="two">
+    {% if v.trackers.more %}
+    <div class="frame"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+      <span class="tag">трекери</span>
+      {% for t in v.trackers.more %}
+      {% if t.group and (loop.first or loop.previtem.group != t.group) %}<div class="lbl">{{ t.group }}</div>{% endif %}
+      {{ tracker(t) }}
+      {% endfor %}
+    </div>
+    {% endif %}
     {% if v.background %}
     <div class="frame"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
       <span class="tag">передісторія</span>
@@ -577,6 +600,12 @@
       {% if v.background.description %}
       <div class="entry long"><h4>Опис</h4>{{ blocks(v.background.description) }}</div>
       {% endif %}
+    {% endif %}
+    {% if v.trackers.notes %}
+      <div class="group-title">Трекери</div>
+      {% for f in v.trackers.notes %}
+      <div class="entry"><h4>{{ f.title }}{% if f.meta %} <span class="meta">· {{ f.meta }}</span>{% endif %}</h4>{{ blocks(f.blocks) }}</div>
+      {% endfor %}
     {% endif %}
   </div>
 </section>

@@ -261,6 +261,8 @@ def computed_sheet(
         "features": features(character),
         # Власні вміння окремим списком: у них `id` (змінити, прибрати) і текст гравця.
         "custom_features": custom_features(character),
+        # Трекери кампанії (Забруднення, вплив, дні простою): визначення, значення й поточний рівень.
+        "trackers": trackers(character),
         "attacks_per_action": 1 + sum(1 for row in feature_rows(character) if row.name_en.startswith("Extra Attack")),
         "feature_resources": [
             {
@@ -460,6 +462,24 @@ def features(character: Character) -> list[dict[str, Any]]:
             "source_id": row.source_id,
         }
         for row in feature_rows(character)
+    ]
+
+
+def trackers(character: Character) -> list[dict[str, Any]]:
+    """Трекери з тим, що лист показує: поточний і наступний рівень, модифікатор, що друкувати."""
+
+    def level(item: Any) -> dict[str, Any] | None:  # noqa: ANN401 — TrackerLevel | None
+        return item.to_json() if item is not None else None
+
+    return [
+        {
+            **tracker.to_json(),
+            "level": level(tracker.level),
+            "next_level": level(tracker.next_level),
+            "modifier": tracker.modifier,
+            "prints_value": tracker.prints_value,
+        }
+        for tracker in character.trackers
     ]
 
 

@@ -3098,3 +3098,145 @@ body.board {
   font-weight: 700;
   letter-spacing: 0.04em;
 }
+
+/* --- трекери кампанії (картка «Стан») -------------------------------- */
+
+.trackers {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.trackers__title,
+.trackers__group-name {
+  margin: 4px 0 0;
+  color: var(--sheet-text);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.trackers__group-name {
+  font-size: 10px;
+  opacity: 0.8;
+}
+
+.trackers__group {
+  display: grid;
+  gap: 4px;
+}
+
+.trackers__open {
+  justify-self: start;
+}
+
+.tracker {
+  border-bottom: 1px dotted var(--field-line);
+  padding-bottom: 4px;
+}
+
+.tracker__line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tracker__name {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tracker__name:disabled {
+  cursor: default;
+}
+
+.tracker__unit {
+  color: var(--sheet-text);
+}
+
+.tracker__level {
+  margin-left: 6px;
+  color: var(--sheet-text);
+  font-size: 12px;
+  font-style: italic;
+}
+
+.tracker--final .tracker__level {
+  color: var(--danger, #9b1c1c);
+  font-weight: 700;
+}
+
+.tracker__control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tracker__mod,
+.tracker__count {
+  color: var(--sheet-text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tracker__more {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+  justify-items: start;
+}
+
+.tracker-add__system {
+  margin-bottom: 8px;
+}
+
+.tracker-add__list {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tracker-add__list li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.tracker-form__levels {
+  display: grid;
+  gap: 6px;
+}
+
+.tracker-form__level {
+  display: grid;
+  grid-template-columns: 64px 1fr auto auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.tracker-form__text {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 780px) {
+  .tracker-add__list li {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (pointer: coarse) {
+  .tracker__name {
+    min-height: 44px;
+  }
+}
