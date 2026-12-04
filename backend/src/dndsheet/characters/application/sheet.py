@@ -26,6 +26,8 @@ from dndsheet.characters.domain.services.feature_resources import resources_for
 from dndsheet.characters.domain.services.rest import RestReport, RestService
 from dndsheet.characters.domain.spells import CUSTOM_META, KnownSpell
 from dndsheet.characters.domain.state import DeathSaves
+from dndsheet.characters.domain.tracker_presets import preset as tracker_preset
+from dndsheet.characters.domain.trackers import DEFINITION_FIELDS, Tracker, tracker_from_json
 from dndsheet.compendium.domain.entry import CompendiumEntry
 from dndsheet.compendium.domain.homebrew import HomebrewCredit
 from dndsheet.shared.errors import ConflictError, NotFoundError, ValidationError
@@ -461,6 +463,94 @@ class SheetService:
     ) -> Character:
         character = self._load_versioned(character_id, expected_version)
         character.remove_custom_feature(feature_id)
+        self.characters.save(character)
+        return character
+
+    # ------------------------------------------------------------------
+    # трекери
+    # ------------------------------------------------------------------
+
+    def add_trackers(
+        self,
+        character_id: str,
+        *,
+        preset: str | None = None,
+        tracker: Mapping[str, Any] | None = None,
+        expected_version: int | None = None,
+    ) -> tuple[Character, tuple[Tracker, ...]]:
+        """Додати трекер: готовий шаблон (`preset`, може дати кілька) або власне визначення (`tracker`)."""
+        if (preset is None) == (tracker is None):
+            raise ValidationError("потрібен або preset, або tracker")
+        character = self._load_versioned(character_id, expected_version)
+        taken = {item.id for item in character.trackers}
+
+        def new_id() -> str:
+            tracker_id = secrets.token_hex(4)
+            while tracker_id in taken:  # pragma: no cover — збіг майже неможливий
+                tracker_id = secrets.token_hex(4)
+            taken.add(tracker_id)
+            return tracker_id
+
+        if preset is not None:
+            template = tracker_preset(preset)
+            added = tuple(
+                tracker_from_json(new_id(), {**definition, "preset": template.key}) for definition in template.trackers
+            )
+        else:
+            if not isinstance(tracker, Mapping):
+                raise ValidationError("tracker має бути обʼєктом")
+            body = {key: value for key, value in tracker.items() if key not in ("id", "preset")}
+            added = (tracker_from_json(new_id(), body),)
+        character.add_trackers(added)
+        self.characters.save(character)
+        return character, added
+
+    def update_tracker(
+        self,
+        character_id: str,
+        tracker_id: str,
+        *,
+        fields: Mapping[str, Any] | None = None,
+        value: int | None = None,
+        delta: int | None = None,
+        expected_version: int | None = None,
+    ) -> Character:
+        """Змінити визначення (`fields`, лише надіслані поля), поставити `value` або зсунути на `delta`."""
+        if fields is None and value is None and delta is None:
+            raise ValidationError("потрібні fields, value або delta")
+        if value is not None and delta is not None:
+            raise ValidationError("або value, або delta")
+        character = self._load_versioned(character_id, expected_version)
+        current = character.tracker(tracker_id)
+        updated = current
+        if fields is not None:
+            if not isinstance(fields, Mapping):
+                raise ValidationError("fields має бути обʼєктом")
+            unknown = set(fields) - set(DEFINITION_FIELDS)
+            if unknown:
+                raise ValidationError(f"невідомі поля трекера: {', '.join(sorted(unknown))}")
+            merged = {**current.to_json(), **fields}
+            merged.pop("value")
+            # Нові межі: значення лишається, наскільки воно в них поміщається.
+            fresh = tracker_from_json(current.id, merged)
+            updated = replace(fresh, value=fresh.clamp(current.value))
+        if value is not None:
+            updated = updated.with_value(value)
+        if delta is not None:
+            updated = updated.moved(delta)
+        character.replace_tracker(updated)
+        self.characters.save(character)
+        return character
+
+    def remove_tracker(
+        self,
+        character_id: str,
+        tracker_id: str,
+        *,
+        expected_version: int | None = None,
+    ) -> Character:
+        character = self._load_versioned(character_id, expected_version)
+        character.remove_tracker(tracker_id)
         self.characters.save(character)
         return character
 

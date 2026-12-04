@@ -160,6 +160,28 @@ def summary(sheet: dict[str, Any]) -> dict[str, Any]:
             }
             for item in sheet.get("custom_features") or []
         ],
+        # Трекери кампанії: значення, межі й поточний рівень (тексти рівнів — коротко).
+        "trackers": [
+            {
+                "id": item.get("id"),
+                "name": item.get("name"),
+                "kind": item.get("kind"),
+                "value": item.get("value"),
+                "min": item.get("min"),
+                "max": item.get("max"),
+                **({"unit": item["unit"]} if item.get("unit") else {}),
+                **({"group": item["group"]} if item.get("group") else {}),
+                **({"modifier": item["modifier"]} if item.get("modifier") is not None else {}),
+                **(
+                    {"level": item["level"]["label"], "level_text": compact(item["level"].get("text") or "")}
+                    if item.get("level")
+                    else {}
+                ),
+                **({"next_level_at": item["next_level"]["at"]} if item.get("next_level") else {}),
+                **({"recharge": item["recharge"]} if item.get("recharge") != "never" else {}),
+            }
+            for item in sheet.get("trackers") or []
+        ],
         "feature_uses": [
             {
                 "key": item.get("key"),

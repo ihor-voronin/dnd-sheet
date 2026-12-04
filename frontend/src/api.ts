@@ -11,6 +11,9 @@ import type {
   RestReport,
   SheetViewPayload,
   StepView,
+  TrackerDefinition,
+  TrackerKind,
+  TrackerPreset,
 } from "./features/wizard/types";
 import { withHomebrew } from "./homebrewPref";
 
@@ -424,6 +427,42 @@ export function updateCustomSpell(
 }
 
 // --- власні вміння ----------------------------------------------------------
+
+// --- трекери кампанії ------------------------------------------------------
+
+export function fetchTrackerPresets(): Promise<{ presets: TrackerPreset[]; kinds: TrackerKind[] }> {
+  return getJson("/api/v1/characters/tracker-presets");
+}
+
+export function addTrackers(
+  id: string,
+  body: { preset: string } | { tracker: Partial<TrackerDefinition> },
+  version: number,
+): Promise<SheetMutation & { tracker_ids: string[] }> {
+  return request(`/api/v1/characters/${id}/trackers`, {
+    method: "POST",
+    body: JSON.stringify({ ...body, version }),
+  });
+}
+
+export function updateTracker(
+  id: string,
+  trackerId: string,
+  change: { fields?: Partial<TrackerDefinition>; value?: number; delta?: number },
+  version: number,
+): Promise<SheetMutation> {
+  return request<SheetMutation>(`/api/v1/characters/${id}/trackers/${encodeURIComponent(trackerId)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ ...change, version }),
+  });
+}
+
+export function removeTracker(id: string, trackerId: string, version: number): Promise<SheetMutation> {
+  return request<SheetMutation>(`/api/v1/characters/${id}/trackers/${encodeURIComponent(trackerId)}`, {
+    method: "DELETE",
+    body: JSON.stringify({ version }),
+  });
+}
 
 export interface CustomFeatureBody {
   name: string;

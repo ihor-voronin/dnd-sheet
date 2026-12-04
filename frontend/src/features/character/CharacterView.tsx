@@ -20,6 +20,7 @@ import {
   addCharacterSpell,
   addCustomFeature,
   addHomebrew,
+  addTrackers,
   deleteCharacter,
   exportUrl,
   fetchCharacter,
@@ -33,6 +34,7 @@ import {
   removeCharacterItem,
   removeCharacterSpell,
   removeCustomFeature,
+  removeTracker,
   restCharacter,
   setCharacterClassChoice,
   setCharacterEffectChoice,
@@ -43,6 +45,7 @@ import {
   updateCharacterItem,
   updateCustomFeature,
   updateCustomSpell,
+  updateTracker,
 } from "../../api";
 import type { CustomFeatureBody, CustomSpellFields, ItemBody, SpellBody } from "../../api";
 import { PortraitImage } from "../../components/Portrait";
@@ -56,7 +59,7 @@ import {
   subclassLabel,
 } from "../../labels";
 import { inTelegram, openTelegramFile } from "../../telegram";
-import type { RestReport, SheetViewPayload } from "../wizard/types";
+import type { RestReport, SheetViewPayload, TrackerDefinition } from "../wizard/types";
 
 import { SharePanel } from "./SharePanel";
 import { ActionPanel } from "./actions";
@@ -74,6 +77,7 @@ import type { NoteStatus } from "./notes";
 import { CastingBlock, FeatsList, FeatureResources, FeaturesList, ProficienciesList, SpellsKnownList } from "./panels";
 import { AbilityHex, HexStat, PassiveList, ProficiencyGroups, SavePills, SkillTable } from "./sheetParts";
 import { AddSpellForm, EditCustomSpellForm, SpellsPreparePanel } from "./spells";
+import { TrackersBlock } from "./trackers";
 import { speciesLabel, termLabel, ukSubclass, withEnglish } from "./uk";
 
 // Вибір портрета — окремий шматок: тисяча плиток і фільтри потрібні лише тим, хто його відкрив.
@@ -161,6 +165,9 @@ function describeRest(report: RestReport): string {
   }
   if (report.items_recharged?.length) {
     parts.push(`заряди: ${report.items_recharged.join(", ")}`);
+  }
+  if (report.trackers_reset?.length) {
+    parts.push(`трекери: ${report.trackers_reset.join(", ")}`);
   }
   if (!parts.length) parts.push("стан уже був повний");
   return `${report.kind === "long" ? "Тривалий" : "Короткий"} відпочинок · ${parts.join(" · ")}`;
@@ -353,6 +360,25 @@ export function CharacterView({
 
   async function removeFeature(feature: { id: string }): Promise<boolean> {
     const result = await run(removeCustomFeature(id, feature.id, versionRef.current));
+    return result !== null;
+  }
+
+  // Трекери: ± і клітинки — через загальну обробку помилок; форми показують відмову сервера самі.
+  const setTracker = (trackerId: string, value: number) =>
+    void run(updateTracker(id, trackerId, { value }, versionRef.current));
+
+  async function addTracker(body: { preset: string } | { tracker: Partial<TrackerDefinition> }): Promise<boolean> {
+    await applySpellChange(addTrackers(id, body, versionRef.current));
+    return true;
+  }
+
+  async function editTracker(trackerId: string, fields: Partial<TrackerDefinition>): Promise<boolean> {
+    await applySpellChange(updateTracker(id, trackerId, { fields }, versionRef.current));
+    return true;
+  }
+
+  async function dropTracker(trackerId: string): Promise<boolean> {
+    const result = await run(removeTracker(id, trackerId, versionRef.current));
     return result !== null;
   }
 
@@ -1160,6 +1186,15 @@ export function CharacterView({
                   />
                 </span>
               </div>
+              <TrackersBlock
+                trackers={sheet.trackers ?? []}
+                busy={busy}
+                readOnly={readOnly}
+                onSet={setTracker}
+                onAdd={addTracker}
+                onUpdate={editTracker}
+                onRemove={dropTracker}
+              />
             </section>
 
             {/* Кістки хітів не є ключовим блоком (хіти — так), тому згорнуті:

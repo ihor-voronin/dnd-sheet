@@ -37,6 +37,7 @@ from dndsheet.characters.domain.proficiencies import (
 from dndsheet.characters.domain.services import effect_modifiers
 from dndsheet.characters.domain.spells import OTHER_CLASS, KnownSpell
 from dndsheet.characters.domain.state import SheetState
+from dndsheet.characters.domain.trackers import MAX_TRACKERS, Tracker
 from dndsheet.characters.domain.vitals import HitPointState
 from dndsheet.shared.errors import NotFoundError, ValidationError
 from dndsheet.shared.events import (
@@ -114,6 +115,8 @@ class Character:
     feats: tuple[str, ...] = ()
     #: Власні вміння (дар майстра, сила предмета): текст гравця, без чисел.
     custom_features: tuple[CustomFeature, ...] = ()
+    #: Трекери кампанії (Забруднення, вплив у фракціях, дні простою): визначення разом зі значенням.
+    trackers: tuple[Tracker, ...] = ()
     #: Експертиза (PHB: плут 1/6, бард 3/10): навички або злодійські
     #: інструменти з подвоєним бонусом майстерності. Значення — ключі навичок
     #: (`stealth`) або `thieves' tools`.
@@ -167,6 +170,8 @@ class Character:
         self._validate_spells()
         self._validate_spell_choices()
         self._validate_custom_features(self.custom_features)
+        self.trackers = tuple(self.trackers)
+        self._validate_trackers(self.trackers)
         self._validate_hit_points()
         self._validate_asi()
 
@@ -1075,6 +1080,61 @@ class Character:
         ids = [feature.id for feature in features]
         if len(set(ids)) != len(ids):
             raise ValidationError("id власних умінь повторюються")
+
+    # ------------------------------------------------------------------
+    # трекери
+    # ------------------------------------------------------------------
+
+    def add_trackers(self, trackers: Iterable[Tracker]) -> None:
+        updated = self.trackers + tuple(trackers)
+        self._validate_trackers(updated)
+        self.trackers = updated
+        self.bump_version()
+
+    def replace_tracker(self, tracker: Tracker) -> None:
+        """Замінити трекер з тим самим `id` (нове визначення чи значення)."""
+        index = self._tracker_index(tracker.id)
+        if self.trackers[index] == tracker:
+            return
+        self.trackers = self.trackers[:index] + (tracker,) + self.trackers[index + 1 :]
+        self.bump_version()
+
+    def remove_tracker(self, tracker_id: str) -> None:
+        index = self._tracker_index(tracker_id)
+        self.trackers = self.trackers[:index] + self.trackers[index + 1 :]
+        self.bump_version()
+
+    def tracker(self, tracker_id: str) -> Tracker:
+        return self.trackers[self._tracker_index(tracker_id)]
+
+    def recharge_trackers(self, rest: str) -> tuple[str, ...]:
+        """Відпочинок повертає трекери, що відновлюються на ньому: «Факел: 20 → 60»."""
+        report: list[str] = []
+        updated: list[Tracker] = []
+        for tracker in self.trackers:
+            after = tracker.recharged() if tracker.recharges_on(rest) else tracker
+            if after.value != tracker.value:
+                report.append(f"{tracker.name}: {tracker.value} → {after.value}")
+            updated.append(after)
+        if report:
+            self.trackers = tuple(updated)
+            self.bump_version()
+        return tuple(report)
+
+    def _tracker_index(self, tracker_id: str) -> int:
+        wanted = (tracker_id or "").strip()
+        for index, tracker in enumerate(self.trackers):
+            if tracker.id == wanted:
+                return index
+        raise NotFoundError(f"немає трекера {tracker_id!r}")
+
+    @staticmethod
+    def _validate_trackers(trackers: tuple[Tracker, ...]) -> None:
+        if len(trackers) > MAX_TRACKERS:
+            raise ValidationError(f"трекерів не може бути більше за {MAX_TRACKERS}")
+        ids = [tracker.id for tracker in trackers]
+        if len(set(ids)) != len(ids):
+            raise ValidationError("id трекерів повторюються")
 
     def add_feat(self, feat_key: str) -> None:
         key = feat_key.strip().casefold()

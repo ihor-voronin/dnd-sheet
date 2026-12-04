@@ -34,6 +34,7 @@ from dndsheet.characters.domain.proficiencies import (
 )
 from dndsheet.characters.domain.spells import CUSTOM_META, KnownSpell
 from dndsheet.characters.domain.state import DeathSaves, SheetState
+from dndsheet.characters.domain.trackers import Tracker, tracker_from_json
 from dndsheet.characters.domain.vitals import HitPointState
 from dndsheet.characters.domain.wizard import AbilityMethod, Draft
 from dndsheet.compendium.domain.homebrew import HomebrewCredit
@@ -316,6 +317,17 @@ def _credit(record: Mapping[str, Any]) -> HomebrewCredit | None:
         return None
 
 
+def trackers_from_record(records: list[Mapping[str, Any]] | None) -> tuple[Tracker, ...]:
+    """Трекери кампанії; старий запис без них — порожньо."""
+    trackers: list[Tracker] = []
+    for record in records or ():
+        try:
+            trackers.append(tracker_from_json(str(record["id"]), record))
+        except (KeyError, TypeError) as exc:
+            raise ValidationError(f"неприпустимий трекер у записі: {record!r}") from exc
+    return tuple(trackers)
+
+
 def custom_features_from_record(records: list[Mapping[str, Any]] | None) -> tuple[CustomFeature, ...]:
     features: list[CustomFeature] = []
     for record in records or ():
@@ -396,6 +408,7 @@ def character_to_record(character: Character) -> dict[str, Any]:
         "spell_choices": list(character.spell_choices),
         "feats": list(character.feats),
         "custom_features": custom_features_to_record(character.custom_features),
+        "trackers": [tracker.to_json() for tracker in character.trackers],
         "expertise": list(character.expertise),
         "feat_abilities": {key: ability.value for key, ability in character.feat_abilities.items()},
         "class_choices": {key: list(values) for key, values in character.class_choices.items()},
@@ -452,6 +465,7 @@ def character_from_record(record: Mapping[str, Any], rules: RulesSource) -> Char
         spell_choices=tuple(str(item) for item in record.get("spell_choices") or ()),
         feats=tuple(str(item) for item in record.get("feats") or ()),
         custom_features=custom_features_from_record(record.get("custom_features")),
+        trackers=trackers_from_record(record.get("trackers")),
         expertise=tuple(str(item) for item in record.get("expertise") or ()),
         class_choices={
             str(key): tuple(str(value) for value in values)

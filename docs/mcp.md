@@ -34,6 +34,7 @@ an app's access at once.
 | `manage_inventory` | add, change, remove items |
 | `manage_spells` | learn or forget a spell, set the day's prepared spells; add and edit a custom spell (`custom: true`, class `"other"` for one outside any class) |
 | `manage_custom_features` | add, change, remove a custom feature — a DM's boon, an item's ability, a house rule; with `uses` it gets a counter rests restore |
+| `manage_trackers` | campaign trackers: `list` gives ready presets by system (general, DMG, Theros, Drakkenheim) and the character's trackers; `add` a preset or the player's own tracker, `update` its definition, `value` or `delta` (±n, kept within bounds), `remove` it |
 | `rest`, `spend_hit_dice` | short and long rests, hit dice |
 | `level_up_options`, `level_up` | what the next level gives, and taking it |
 | `set_class_choice`, `set_expertise` | fighting style, invocations, metamagic…; expertise |
@@ -66,6 +67,13 @@ from an idea, level-up advice, applying a session recap to the sheet.
 
 Up to 50 characters per player, as on the site. Step-by-step instructions in Ukrainian are on
 the site itself: [dnd.voronin.app/#/mcp](https://dnd.voronin.app/#/mcp).
+
+Trackers are the campaign's own numbers: Drakkenheim contamination, faction influence, Theros
+piety, DMG honor and sanity, downtime days, torch minutes, or anything the table invents. A
+tracker holds its value within its bounds, shows the reached level of a track with the table's
+own text and, if it says so, goes back on a rest. It never changes other numbers of the sheet.
+After a session the assistant moves them with `manage_trackers` `delta` («Забруднення +1»); the
+sheet summary lists them under `trackers` with the reached level.
 
 ## Security in short
 

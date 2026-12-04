@@ -479,6 +479,7 @@ def build_print_view(
         "spellcasting": _spellcasting(sheet, display_name, compendium),
         "inventory": _inventory(sheet, item_name),
         "notes": _notes(sheet["state"].get("notes") or {}),
+        "trackers": _trackers(sheet.get("trackers") or []),
     }
     return view
 
@@ -651,6 +652,77 @@ def credit_lines(row: Mapping[str, Any]) -> list[str]:
 def credit_blocks(row: Mapping[str, Any]) -> list[dict[str, Any]]:
     """Ті самі рядки абзацами під текстом запису: ліцензія вимагає подяки там, де надруковано текст."""
     return [{"kind": "p", "text": text, "muted": True} for text in credit_lines(row)]
+
+
+#: Скільки трекерів поміщається на головну сторінку; решта й групи — на сторінку «Спорядження й нотатки».
+MAIN_TRACKERS = 4
+_RECHARGE = {"short": "короткий відпочинок", "long": "тривалий відпочинок"}
+
+
+def _trackers(trackers: list[Mapping[str, Any]]) -> dict[str, Any]:
+    """Трекери для паперу: що переживає сесію — поточне значення, що скидає відпочинок — клітинки для олівця.
+
+    `main` — до чотирьох без групи на головній сторінці; `more` — решта (групи разом); `notes` — описи й
+    тексти рівнів на додаткових аркушах.
+    """
+    rows = [_tracker_row(tracker) for tracker in trackers]
+    single = [row for row in rows if not row["group"]]
+    main = single[:MAIN_TRACKERS]
+    more = [row for row in rows if row not in main]
+    notes = [
+        {
+            "title": tracker.get("name") or "",
+            "meta": _tracker_meta(tracker),
+            "blocks": rule_blocks(tracker.get("description"))
+            + [
+                {"kind": "p", "lead": f"{level['label']} ({level['at']}).", "text": level["text"]}
+                for level in tracker.get("levels") or []
+                if level.get("text")
+            ],
+        }
+        for tracker in trackers
+        if tracker.get("description") or any(level.get("text") for level in tracker.get("levels") or [])
+    ]
+    return {"main": main, "more": more, "notes": notes}
+
+
+def _tracker_row(tracker: Mapping[str, Any]) -> dict[str, Any]:
+    low, high, value = tracker.get("min"), tracker.get("max"), int(tracker.get("value") or 0)
+    span = high - low if low is not None and high is not None else None
+    marks, big = "", ""
+    if tracker.get("prints_value"):
+        if tracker.get("kind") in ("pips", "track") and span is not None and span <= 20:
+            marks = "●" * (value - low) + "○" * (high - value)
+        elif tracker.get("kind") == "score":
+            big = f"{value} ({signed(tracker.get('modifier') or 0)})"
+        else:
+            big = f"{value}" + (f" / {high}" if high is not None else "")
+    elif span is not None and span <= 20:
+        marks = "☐" * span
+    else:
+        big = "____" + (f" / {high}" if high is not None else "")
+    unit = tracker.get("unit")
+    return {
+        "title": tracker.get("name") or "",
+        "unit": unit or "",
+        "group": tracker.get("group") or "",
+        "meta": _tracker_meta(tracker, with_level=bool(tracker.get("prints_value"))),
+        "marks": marks,
+        "big": big,
+    }
+
+
+def _tracker_meta(tracker: Mapping[str, Any], *, with_level: bool = False) -> str:
+    """«Рівень 3 · далі 4» для доріжки, «тривалий відпочинок» для того, що повертається."""
+    parts: list[str] = []
+    level, following = tracker.get("level"), tracker.get("next_level")
+    if with_level and level:
+        parts.append(str(level["label"]))
+    if with_level and following:
+        parts.append(f"далі {following['at']}")
+    if tracker.get("recharge") in _RECHARGE:
+        parts.append(_RECHARGE[tracker["recharge"]])
+    return " · ".join(parts)
 
 
 def _custom_feature_meta(feature: Mapping[str, Any]) -> str:
