@@ -197,6 +197,8 @@
   .kv > :nth-last-child(-n+2) { border-bottom: 0; }
   .kv dt { font-family: var(--caps); font-weight: 700; font-size: 6.8pt; letter-spacing: 0.04em; text-transform: lowercase; }
   .kv dd { margin: 0; }
+  .kv-notes { margin-top: 1mm; padding-top: 0.8mm; border-top: 0.4pt solid #000; font-size: 7.2pt; line-height: 1.2; }
+  .kv-notes p { margin: 0 0 0.7mm; }
 
   .res { display: flex; justify-content: space-between; align-items: baseline; gap: 2mm; padding: 0.55mm 0; border-bottom: 0.3pt dotted #000; }
   .res:last-child { border-bottom: 0; }
@@ -352,6 +354,7 @@
           {% for label, value in v.proficiencies %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
           {% for label, value in v.senses %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
         </dl>
+        {% if v.effect_notes %}<div class="kv-notes">{% for n in v.effect_notes %}<p>{{ n }}</p>{% endfor %}</div>{% endif %}
       </div>
     </div>
 
@@ -604,7 +607,7 @@
     {% if v.trackers.notes %}
       <div class="group-title">Трекери</div>
       {% for f in v.trackers.notes %}
-      <div class="entry"><h4>{{ f.title }}{% if f.meta %} <span class="meta">· {{ f.meta }}</span>{% endif %}</h4>{{ blocks(f.blocks) }}</div>
+      <div class="entry{{ ' long' if f.blocks|length > 3 }}"><h4>{{ f.title }}{% if f.meta %} <span class="meta">· {{ f.meta }}</span>{% endif %}</h4>{{ blocks(f.blocks) }}</div>
       {% endfor %}
     {% endif %}
   </div>

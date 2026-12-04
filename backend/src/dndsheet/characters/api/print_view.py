@@ -449,6 +449,7 @@ def build_print_view(
         ],
         "combat": _combat(sheet),
         "senses": _senses(sheet),
+        "effect_notes": _effect_notes(sheet),
         "attacks": [
             {
                 **item_name(attack["name_en"]),
@@ -539,17 +540,29 @@ def _senses(sheet: Mapping[str, Any]) -> list[tuple[str, str]]:
             rows.append((label, ", ".join(DAMAGE_TYPES.get(value, value) for value in sheet[key])))
     if sheet.get("condition_immunities"):
         rows.append(("Імунітет до станів", ", ".join(CONDITION.get(v, v) for v in sheet["condition_immunities"])))
+    return rows
+
+
+#: Ефекти, які головна сторінка вже показує в іншому місці: дії й уміння — у змісті вмінь, закляття — на
+#: сторінці заклять, володіння — у списку володінь, примітки й перевага — серед приміток.
+_SHOWN_ELSEWHERE = frozenset({"note", "advantage", "action", "feature", "spell", "spell_list", "proficiency"})
+
+
+def _effect_notes(sheet: Mapping[str, Any]) -> list[str]:
+    """Примітки під «володіння й мови» — рядками на всю ширину колонки, а не другою колонкою таблиці.
+
+    Вузька колонка з довгим підписом («Від підкласу «The Hexblade»») робила кожну примітку на кілька
+    рядків і виштовхувала рамку на окрему сторінку. Нечинні ефекти не друкуємо (docs/effects.md).
+    """
+    notes: list[str] = []
     for note in sheet.get("resistance_notes", []) + sheet.get("roll_notes", []):
         text = note.get("text") if isinstance(note, Mapping) else str(note)
         if text:
-            rows.append(("Примітка", text))
-    # Що дають предмети й риси — з джерелом (docs/effects.md); нечинне не друкуємо.
+            notes.append(str(text))
     for effect in sheet.get("effects", []):
-        # Примітки й перевага вже в примітках вище.
-        if effect.get("active") and effect.get("kind") not in ("note", "advantage"):
-            line = effect["source"]["line"]
-            rows.append((line[:1].upper() + line[1:], effect["text"]))
-    return rows
+        if effect.get("active") and effect.get("kind") not in _SHOWN_ELSEWHERE:
+            notes.append(f"{effect['text']} — {effect['source']['line']}")
+    return notes
 
 
 def _proficiencies(
@@ -668,7 +681,10 @@ def _trackers(trackers: list[Mapping[str, Any]]) -> dict[str, Any]:
     rows = [_tracker_row(tracker) for tracker in trackers]
     single = [row for row in rows if not row["group"]]
     main = single[:MAIN_TRACKERS]
-    more = [row for row in rows if row not in main]
+    # На третій сторінці — спершу ті, що без групи, далі групи цілком: інакше трекер без групи після
+    # «Припасів» читався б як їхня частина.
+    groups = list(dict.fromkeys(row["group"] for row in rows if row["group"]))
+    more = single[MAIN_TRACKERS:] + [row for group in groups for row in rows if row["group"] == group]
     notes = [
         {
             "title": tracker.get("name") or "",

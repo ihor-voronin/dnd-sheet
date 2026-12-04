@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 from dndsheet.characters.api.effects_text import describe, effect_rows
-from dndsheet.characters.api.print_view import _senses
+from dndsheet.characters.api.print_view import _effect_notes, _senses
 from dndsheet.characters.domain.homebrew_rules import HomebrewSnapshot
 from dndsheet.characters.domain.inventory import Inventory, InventoryItem
 from dndsheet.characters.domain.proficiencies import GrantSource, SourceKind
@@ -251,9 +251,14 @@ def test_print_rows_carry_active_effects_only() -> None:
         "effects": [
             {"active": True, "text": "КЗ +1", "source": {"line": "від предмета «Плащ»"}},
             {"active": False, "text": "КЗ +2", "source": {"line": "від предмета «Браслети»"}},
-        ]
+            {"active": True, "kind": "action", "text": "Прокляття хексблейда", "source": {"line": "від підкласу"}},
+            {"active": True, "kind": "proficiency", "text": "Володіння: жаргон", "source": {"line": "від класу"}},
+        ],
+        "roll_notes": [{"text": "Перевага: рятівні кидки — від виду «Half-Elf»"}],
     }
-    assert _senses(sheet) == [("Від предмета «Плащ»", "КЗ +1")]
+    # Примітки — рядками на всю ширину; дії й володіння вже є в змісті вмінь і списку володінь.
+    assert _senses(sheet) == []
+    assert _effect_notes(sheet) == ["Перевага: рятівні кидки — від виду «Half-Elf»", "КЗ +1 — від предмета «Плащ»"]
 
 
 def test_a_modifier_set_keeps_its_effects_when_added_to() -> None:
