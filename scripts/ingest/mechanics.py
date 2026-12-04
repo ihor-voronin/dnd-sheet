@@ -301,8 +301,34 @@ def abilities_from_value(value: Any) -> tuple[dict[str, int], dict[str, Any] | N
     return fixed, choose
 
 
-def skills_from_value(value: Any) -> tuple[list[str], int]:
-    """`skillProficiencies` → (конкретні навички, скільком будь-яким)."""
+def skill_choices_from_value(value: Any) -> list[dict[str, Any]]:
+    """`[{"choose": {"from": ["arcana", …], "count": 2}}]` → `[{"count": 2, "from": ["arcana", …]}]`.
+
+    Вибір з переліку книги («дві з Arcana, Investigation, Religion, Survival») — як `skill_choices` класу;
+    без `count` — одна навичка (Cloistered Scholar: «History + one of Arcana, Nature, Religion»).
+    """
+    choices: list[dict[str, Any]] = []
+    if not isinstance(value, list):
+        return choices
+    for block in value:
+        raw = block.get("choose") if isinstance(block, dict) else None
+        if not isinstance(raw, dict):
+            continue
+        options = [
+            _SKILL_KEYS[str(item).casefold()] for item in raw.get("from") or [] if str(item).casefold() in _SKILL_KEYS
+        ]
+        count = raw.get("count") if isinstance(raw.get("count"), int) else 1
+        if options and count > 0:
+            choices.append({"count": count, "from": options})
+    return choices
+
+
+def skills_from_value(value: Any, *, lists: bool = False) -> tuple[list[str], int]:
+    """`skillProficiencies` → (конкретні навички, скільком будь-яким).
+
+    `lists=True` (передісторії): вибір з переліку не рахується «будь-якою» — його дає `skill_choices_from_value`.
+    Види поки рахують перелік як «будь-яку» навичку.
+    """
     skills: list[str] = []
     any_count = 0
     if not isinstance(value, list):
@@ -310,7 +336,8 @@ def skills_from_value(value: Any) -> tuple[list[str], int]:
     for block in value:
         if not isinstance(block, dict):
             continue
-        any_count += choice_count(block)
+        if not (lists and isinstance(block.get("choose"), dict)):
+            any_count += choice_count(block)
         for key, enabled in block.items():
             if not enabled:
                 continue
@@ -347,8 +374,12 @@ def tools_any(value: Any) -> int:
     return total
 
 
-def languages_from_value(value: Any) -> tuple[list[str], int]:
-    """`[{"common": true, "dwarvish": true, "anyStandard": 1}]`."""
+def languages_from_value(value: Any, *, lists: bool = False) -> tuple[list[str], int]:
+    """`[{"common": true, "dwarvish": true, "anyStandard": 1}]`.
+
+    `lists=True` (передісторії): «будь-які» і вибір з переліку рахуються окремо — перелік дає
+    `language_choices_from_value`. Без нього (види) `choose` рахується як одна мова на вибір, як і раніше.
+    """
     languages: list[str] = []
     any_count = 0
     if not isinstance(value, list):
@@ -356,14 +387,88 @@ def languages_from_value(value: Any) -> tuple[list[str], int]:
     for block in value:
         if not isinstance(block, dict):
             continue
-        any_count += choice_count(block)
+        if lists:
+            any_count += sum(
+                amount for key, amount in block.items() if key.startswith("any") and isinstance(amount, int)
+            )
+        else:
+            any_count += choice_count(block)
         for key, enabled in block.items():
-            if not enabled or key.startswith("any"):
+            if not enabled or key.startswith("any") or key == "choose":
                 continue
             name = plain(key.split("|")[0]).casefold()
             if name and name not in languages:
                 languages.append(name)
     return languages, any_count
+
+
+#: Українські назви мов для підказки вибору з переліку (як `LANGUAGE_LABELS` у sheets/domain/labels.py).
+LANGUAGE_UK = {
+    "common": "спільна",
+    "elvish": "ельфійська",
+    "dwarvish": "дворфська",
+    "infernal": "пекельна",
+    "celestial": "небесна",
+    "draconic": "драконяча",
+    "gnomish": "гномівська",
+    "goblin": "гоблінська",
+    "halfling": "напівросликів",
+    "orc": "ороча",
+    "abyssal": "безодні",
+    "sylvan": "лісова",
+    "undercommon": "підземна",
+    "primordial": "первісна",
+    "giant": "велетнів",
+    "deep speech": "глибока мова",
+}
+
+
+#: Екзотичні мови PHB (p. 123).
+EXOTIC_LANGUAGES = {
+    "abyssal",
+    "celestial",
+    "deep speech",
+    "draconic",
+    "infernal",
+    "primordial",
+    "sylvan",
+    "undercommon",
+}
+
+#: `other` у переліку мов гільдій Равніки (GGR) — мова народу гільдії.
+GUILD_LANGUAGE = {
+    "boros legionnaire": "мінотаврська",
+    "golgari agent": "краульська",
+    "izzet engineer": "ведалкенська",
+    "selesnya initiate": "локсодонська",
+}
+
+
+def language_choices_from_value(value: Any, name: str = "") -> list[dict[str, Any]]:
+    """`{"choose": {"from": ["abyssal", …]}}` → `[{"count": 1, "text_uk": "одна з: безодні, …"}]` (`languages_custom_any`).
+
+    Гравець вписує мову сам; підказка називає переліком книги (Haunted One: «одна з екзотичних: …»).
+    """
+    picks: list[dict[str, Any]] = []
+    if not isinstance(value, list):
+        return picks
+    for block in value:
+        raw = block.get("choose") if isinstance(block, dict) else None
+        if not isinstance(raw, dict):
+            continue
+        names = [
+            GUILD_LANGUAGE.get(name.casefold(), "інша")
+            if plain(str(item)).casefold() == "other"
+            else LANGUAGE_UK.get(plain(str(item)).casefold(), plain(str(item)))
+            for item in raw.get("from") or []
+        ]
+        count = raw.get("count") if isinstance(raw.get("count"), int) else 1
+        keys = {plain(str(item)).casefold() for item in raw.get("from") or []}
+        if names and count > 0:
+            # Підказка — до 60 символів (MAX_LANGUAGE_TEXT): увесь перелік екзотичних PHB — одним словом.
+            text = "екзотична мова" if keys == EXOTIC_LANGUAGES else f"з: {', '.join(names)}"
+            picks.append({"count": count, "text_uk": f"{'одна' if count == 1 else count} {text}"})
+    return picks
 
 
 #: Діалекти первісної (PHB, p. 123): ключів dnd для них немає — у записі виду вони стають своїми мовами.
@@ -822,8 +927,10 @@ def _speed(value: Any) -> int:
 
 
 def background_mechanics(row: dict) -> dict[str, Any]:
-    skills, skill_any = skills_from_value(row.get("skillProficiencies"))
-    languages, languages_any = languages_from_value(row.get("languageProficiencies"))
+    skills, skill_any = skills_from_value(row.get("skillProficiencies"), lists=True)
+    skill_choices = skill_choices_from_value(row.get("skillProficiencies"))
+    languages, languages_any = languages_from_value(row.get("languageProficiencies"), lists=True)
+    languages_custom_any = language_choices_from_value(row.get("languageProficiencies"), plain(row.get("name") or ""))
     languages, languages_custom = split_languages(languages, plain(row.get("name") or ""))
     equipment: list[dict[str, Any]] = []
     for group in row.get("startingEquipment") or []:
@@ -841,11 +948,13 @@ def background_mechanics(row: dict) -> dict[str, Any]:
         "basic_rules": bool(row.get("basicRules")),
         "skill_proficiencies": skills,
         "skill_any": skill_any,
+        **({"skill_choices": skill_choices} if skill_choices else {}),
         "tool_proficiencies": named_proficiencies(row.get("toolProficiencies")),
         "tools_any": tools_any(row.get("toolProficiencies")),
         "languages": languages,
         **({"languages_custom": languages_custom} if languages_custom else {}),
         "languages_any_standard": languages_any,
+        **({"languages_custom_any": languages_custom_any} if languages_custom_any else {}),
         "feat": plain(row.get("feats") or "") or None,
         "feature": _background_feature_name(row),
         "starting_equipment": equipment,
@@ -1080,6 +1189,10 @@ def build_origin_index() -> dict:
         "duplicates": extra.get("duplicates", 0),
     }
     payload["order"] = extra["species"]
+    for part in ("species", "subspecies"):
+        for record in payload[part].values():
+            if not record.get("languages_custom"):
+                record.pop("languages_custom", None)
     return payload
 
 

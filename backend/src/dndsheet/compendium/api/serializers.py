@@ -173,6 +173,10 @@ def background_mechanics_full(item: BackgroundMechanics) -> dict[str, Any]:
         "source_id": item.source_id,
         "skill_proficiencies": sorted(skill.value for skill in item.skill_proficiencies),
         "skill_any": item.skill_any,
+        # Навички з переліку книги («дві з …»): у візарді — вибір лише з них.
+        "skill_choices": [
+            {"count": choice.count, "from": [skill.value for skill in choice.options]} for choice in item.skill_choices
+        ],
         "tool_proficiencies": list(item.tool_proficiencies),
         "tools_any": item.tools_any,
         "languages_any_standard": item.languages_any_standard,

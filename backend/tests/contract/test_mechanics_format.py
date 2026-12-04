@@ -146,8 +146,11 @@ def test_backgrounds_have_required_fields(spec: dict, origins: dict) -> None:
         missing = [field for field in required if field not in entry]
         if missing:
             problems.append(f"{key}: немає {missing}")
-        if not entry["skill_proficiencies"] and not entry["skill_any"]:
+        if not entry["skill_proficiencies"] and not entry["skill_any"] and not entry.get("skill_choices"):
             problems.append(f"{key}: без володінь навичками")
+        for choice in entry.get("skill_choices") or []:
+            if not (isinstance(choice.get("count"), int) and 0 < choice["count"] <= len(choice.get("from") or [])):
+                problems.append(f"{key}: вибір навичок {choice!r}")
     assert not problems, "\n".join(problems[:10])
 
 

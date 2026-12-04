@@ -25,7 +25,7 @@ POST /wizard ──► draft (revision 0)
 | 1 | `species` | the name isn't empty; the species exists and isn't a subrace; the subrace belongs to the species; the bonus choice is exactly `count` different abilities; the cantrip choice is exactly `count` from the class list |
 | 2 | `class` | the class exists; the subclass is required if `subclass_level == 1` (cleric, sorcerer, warlock) and forbidden earlier; the subclass key is in the compendium; the option shows domain/patron spells |
 | 3 | `abilities` | the array = the multiset 15,14,13,12,10,8; point buy ≤ 27 points and 8..15; rolls 3..18, each used once; manual 3..20; with the species bonus ≤ 20 |
-| 4 | `background` | the background exists; every proficiency passes its source's rules; exactly `skill_limit` class skills; exactly `skill_any` species skills |
+| 4 | `background` | the background exists; every proficiency passes its source's rules; exactly `skill_limit` class skills; exactly `skill_any` species skills; for a book background, exactly `skill_any` + `skill_choices` skills, the latter only from the book's list (Haunted One: two of Arcana, Investigation, Religion, Survival) |
 | 5 | `equipment` | the inventory is valid (one armor, one shield, weight ≥ 0, money ≥ 0) |
 | 6 | `spells` | the class casts; cantrips ≤ limit; known ≤ limit; spell level ≤ the level-1 maximum; prepared ≤ limit; the list is extended by the patron's expanded list, domain spells show as "always prepared" |
 

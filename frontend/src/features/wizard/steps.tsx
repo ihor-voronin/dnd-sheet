@@ -1172,12 +1172,16 @@ function choiceValueLabel(choice: BackgroundChoice, value: string): string {
 
 export function backgroundFacts(item: BackgroundView): Fact[] {
   const facts: Fact[] = [];
-  if (item.skill_proficiencies.length || item.skill_any) {
-    const fixed = item.skill_proficiencies.map(skillLabel).join(", ");
-    facts.push([
-      <Term k="skill">Навички</Term>,
-      fixed + (item.skill_any ? `${fixed ? " + " : ""}${item.skill_any} на вибір` : ""),
-    ]);
+  const listed = (item.skill_choices ?? []).map(
+    (choice) => `${choice.count} з: ${choice.from.map(skillLabel).join(", ")}`,
+  );
+  if (item.skill_proficiencies.length || item.skill_any || listed.length) {
+    const parts = [
+      item.skill_proficiencies.map(skillLabel).join(", "),
+      item.skill_any ? `${item.skill_any} на вибір` : "",
+      ...listed,
+    ].filter(Boolean);
+    facts.push([<Term k="skill">Навички</Term>, parts.join(" + ")]);
   }
   if (item.tool_proficiencies.length || item.tools_any) {
     const fixed = item.tool_proficiencies.map((tool) => proficiencyValue("tool", tool)).join(", ");
@@ -1609,8 +1613,24 @@ export function BackgroundStep({
   const [bgQuery, setBgQuery] = useState("");
   const bgCardRef = useRef<HTMLElement | null>(null);
   const [bgGridOpen, setBgGridOpen] = useState(!initial.background_key);
+  // Книжкова передісторія з вибором навичок: будь-які (`skill_any`) або з переліку книги (Haunted One: 2 з 4).
+  const bookBackground = background && !background.custom && !background.homebrew ? background : undefined;
+  const backgroundSkillLimit = bookBackground
+    ? bookBackground.skill_any + (bookBackground.skill_choices ?? []).reduce((sum, choice) => sum + choice.count, 0)
+    : 0;
+  const backgroundSkillOptions: string[] = bookBackground?.skill_any
+    ? ALL_SKILLS
+    : Array.from(new Set((bookBackground?.skill_choices ?? []).flatMap((choice) => choice.from)));
+  // Ті самі навички, що й у власної передісторії (стан спільний): лишаємо лише дозволені цією передісторією.
+  const backgroundSkills = background?.custom
+    ? customSkills
+    : customSkills.filter((skill) => backgroundSkillOptions.includes(skill)).slice(0, backgroundSkillLimit);
+  const backgroundSkillsReady = backgroundSkillLimit === 0 || backgroundSkills.length === backgroundSkillLimit;
   // Навички, які вже є з інших джерел: їх не варто брати вдруге (PHB, p. 125).
-  const ownedFromBackground = new Set(background?.custom ? customSkills : (background?.skill_proficiencies ?? []));
+  const ownedFromBackground = new Set([
+    ...(background?.custom ? [] : (background?.skill_proficiencies ?? [])),
+    ...backgroundSkills,
+  ]);
   const ownedFromSpecies = new Set(options.species_skills?.fixed ?? []);
   const classSkillsOption = options.class_skills;
   const speciesSkillsOption = options.species_skills;
@@ -1639,7 +1659,7 @@ export function BackgroundStep({
     }
   }
   if (background) {
-    for (const skill of background.custom ? customSkills : []) {
+    for (const skill of backgroundSkills) {
       picked.push({ kind: "skill", value: skill, source: { kind: "background", key: background.key } });
     }
     for (const tool of customTools) {
@@ -1930,6 +1950,38 @@ export function BackgroundStep({
         />
       ) : null}
 
+      {backgroundSkillLimit > 0 ? (
+        <section className="wizard-block">
+          <h3>
+            Навички передісторії — {backgroundSkills.length} з {backgroundSkillLimit}
+          </h3>
+          {bookBackground?.skill_choices?.length && !bookBackground.skill_any ? (
+            <p className="hint">Передісторія дає вибір лише з цього переліку.</p>
+          ) : null}
+          <div className="chip-row">
+            {backgroundSkillOptions.map((skill) => {
+              const owned =
+                (bookBackground?.skill_proficiencies ?? []).includes(skill) ||
+                ownedFromSpecies.has(skill) ||
+                speciesSkills.includes(skill) ||
+                classSkills.includes(skill);
+              return (
+                <button
+                  key={skill}
+                  type="button"
+                  disabled={owned && !backgroundSkills.includes(skill)}
+                  className={`chip ${backgroundSkills.includes(skill) ? "chip--active" : ""}`}
+                  onClick={() => setCustomSkills(toggle(backgroundSkills, skill, backgroundSkillLimit))}
+                >
+                  {skillLabel(skill)} <span className="chip__sub">({ABILITY_SHORT[SKILL_ABILITY[skill]] ?? ""})</span>
+                  {owned ? <span className="chip__sub"> · уже є</span> : null}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+
       {background && !background.custom && background.tools_any > 0 ? (
         <LanguagePicker
           title={`Інструменти передісторії (${customTools.length} з ${background.tools_any})`}
@@ -2080,6 +2132,11 @@ export function BackgroundStep({
           Оберіть навички від виду: потрібно {speciesSkillsOption?.any}, обрано {speciesSkills.length}.
         </p>
       ) : null}
+      {!backgroundSkillsReady ? (
+        <p className="hint hint--warn">
+          Оберіть навички передісторії: потрібно {backgroundSkillLimit}, обрано {backgroundSkills.length}.
+        </p>
+      ) : null}
 
       {background?.custom && !customName.trim() ? (
         <p className="hint hint--warn">Для власної передісторії потрібна назва.</p>
@@ -2093,6 +2150,7 @@ export function BackgroundStep({
           !backgroundKey ||
           !classSkillsReady ||
           !speciesSkillsReady ||
+          !backgroundSkillsReady ||
           Boolean(background?.custom && !customName.trim())
         }
         onClick={() =>
