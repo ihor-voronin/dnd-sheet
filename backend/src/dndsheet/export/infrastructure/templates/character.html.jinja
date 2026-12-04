@@ -20,8 +20,8 @@
     {%- endif -%}
   {%- endfor -%}
 {%- endmacro -%}
-{%- macro tracker(t) -%}
-<div class="res">
+{%- macro tracker(t, one_line=false) -%}
+<div class="res{{ ' one' if one_line }}">
   <span>{{ t.title }}{% if t.unit %}, {{ t.unit }}{% endif %}{% if t.meta %}<span class="meta"> · {{ t.meta }}</span>{% endif %}</span>
   <span class="count">{% if t.marks %}<span class="mark">{{ t.marks }}</span>{% else %}{{ t.big }}{% endif %}</span>
 </div>
@@ -206,7 +206,10 @@
   .res .count { font-family: var(--serif); font-weight: 700; white-space: nowrap; }
 
   .toc { columns: 2; column-gap: 4mm; }
-  .toc div { break-inside: avoid; padding: 0.3mm 0; }
+  /* Один рядок на вміння: висоту змісту рахує print_fit.py, тож довга назва обрізається, а не переноситься. */
+  .toc div { break-inside: avoid; padding: 0.3mm 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .toc .more, .kv-notes .more { font-style: italic; }
+  .res.one > span:first-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .toc .lv { font-size: 6.4pt; font-style: italic; }
 
   .ruled div { height: 5.4mm; border-bottom: 0.4pt solid #000; }
@@ -354,7 +357,7 @@
           {% for label, value in v.proficiencies %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
           {% for label, value in v.senses %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
         </dl>
-        {% if v.effect_notes %}<div class="kv-notes">{% for n in v.effect_notes %}<p>{{ n }}</p>{% endfor %}</div>{% endif %}
+        {% if v.effect_notes or v.effect_notes_more %}<div class="kv-notes">{% for n in v.effect_notes %}<p>{{ n }}</p>{% endfor %}{% if v.effect_notes_more %}<p class="more">…і ще {{ v.effect_notes_more }} приміт{{ 'ка' if v.effect_notes_more == 1 else 'ки' if v.effect_notes_more < 5 else 'ок' }}{% if detailed %} — на додаткових аркушах{% endif %}</p>{% endif %}</div>{% endif %}
       </div>
     </div>
 
@@ -431,7 +434,7 @@
       {% if v.trackers.main %}
       <div class="frame"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
         <span class="tag">трекери</span>
-        {% for t in v.trackers.main %}{{ tracker(t) }}{% endfor %}
+        {% for t in v.trackers.main %}{{ tracker(t, one_line=true) }}{% endfor %}
         {% if v.trackers.more %}<div class="legend">Ще трекери — на сторінці «Спорядження й нотатки».</div>{% endif %}
       </div>
       {% endif %}
@@ -439,9 +442,8 @@
       <div class="frame grow"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
         <span class="tag">уміння й особливості</span>
         <div class="toc">
-          {% for g in v.features %}{% for f in g['items'] %}<div><b>{{ f.title }}</b> <span class="lv">{{ f.meta }}</span></div>{% endfor %}{% endfor %}
-          {% for f in v.species_traits %}<div><b>{{ f.title }}</b> <span class="lv">вид</span></div>{% endfor %}
-          {% if v.background and v.background.feature %}<div><b>{{ v.background.feature.title }}</b> <span class="lv">передісторія</span></div>{% endif %}
+          {% for f in v.toc %}<div><b>{{ f.title }}</b> <span class="lv">{{ f.meta }}</span></div>{% endfor %}
+          {% if v.toc_more %}<div class="more">…і ще {{ v.toc_more }}{% if detailed %} — на додаткових аркушах{% endif %}</div>{% endif %}
         </div>
         {% if detailed %}<div class="legend">Що дає кожне вміння — на додаткових аркушах наприкінці.</div>{% endif %}
       </div>
@@ -603,6 +605,10 @@
       {% if v.background.description %}
       <div class="entry long"><h4>Опис</h4>{{ blocks(v.background.description) }}</div>
       {% endif %}
+    {% endif %}
+    {% if v.effect_notes_more %}
+      <div class="group-title">Примітки</div>
+      <div class="entry">{% for n in v.effect_notes_all %}<p>{{ n }}</p>{% endfor %}</div>
     {% endif %}
     {% if v.trackers.notes %}
       <div class="group-title">Трекери</div>
