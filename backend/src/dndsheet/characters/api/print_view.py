@@ -15,6 +15,7 @@ import re
 from typing import Any, Callable, Iterable, Mapping
 
 from dndsheet.characters.api import uk_text
+from dndsheet.characters.api.print_fit import fit_main_page
 from dndsheet.characters.api.species_traits import species_details
 from dndsheet.compendium.application.service import CompendiumService
 from dndsheet.compendium.domain.entry import Category
@@ -482,6 +483,7 @@ def build_print_view(
         "notes": _notes(sheet["state"].get("notes") or {}),
         "trackers": _trackers(sheet.get("trackers") or []),
     }
+    fit_main_page(view)
     return view
 
 
