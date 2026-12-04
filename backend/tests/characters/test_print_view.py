@@ -100,11 +100,21 @@ def test_trackers_print_what_survives_the_session() -> None:
     )
     uses = row("Дар", kind="pips", value=1, max=3, prints_value=False, recharge="long")
     honor = row("Честь", kind="score", value=14, min=1, max=30, modifier=2)
-    trackers = [contamination, uses, honor, row("Дні"), row("Факел", unit="хв"), row("Вплив", group="Фракції")]
+    trackers = [
+        contamination,
+        uses,
+        row("Пайки", group="Припаси"),
+        honor,
+        row("Дні"),
+        row("Факел", unit="хв"),
+        row("Вплив", group="Фракції"),
+        row("Вода", group="Припаси"),
+    ]
     view = _trackers(trackers)
     first, second, third = view["main"][:3]
     assert (first["marks"], first["meta"]) == ("●●○○○○", "Рівень 2 · далі 3")
     assert (second["marks"], second["meta"]) == ("☐☐☐", "тривалий відпочинок")
     assert third["big"] == "14 (+2)"
-    assert [item["title"] for item in view["more"]] == ["Факел", "Вплив"]
+    # Без групи — спершу, далі кожна група цілком.
+    assert [item["title"] for item in view["more"]] == ["Факел", "Пайки", "Вода", "Вплив"]
     assert view["notes"][0]["blocks"][0]["lead"] == "Рівень 3 (3)."
