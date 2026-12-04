@@ -250,8 +250,8 @@ def build_server(
                     'abilities: {"method": "standard_array"|"point_buy"|"manual", "scores": {"str": 15, ...}}; '
                     'background: {"background_key", "alignment", "picks": [{"kind": "skill"|"tool"|"language", '
                     '"value", "source": {"kind": "class"|"species"|"background", "key"}}] (every free choice of '
-                    'class, species and background; {"kind": "manual", "key": "manually-added"} for extras the '
-                    "table allows), "
+                    "class, species and background — background skill_choices only from their list; "
+                    '{"kind": "manual", "key": "manually-added"} for extras the table allows), '
                     '"custom_background"? (with background_key "custom": {"name", "description"?, '
                     '"feature_name"?, "feature_text"?})}; '
                     'equipment: {"items": [{"name_en", "entry_id"?, "quantity"?, "equipped"?, "hex_weapon"?, ...}] '

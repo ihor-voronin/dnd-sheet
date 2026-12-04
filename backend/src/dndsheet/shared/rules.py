@@ -677,6 +677,8 @@ class BackgroundMechanics:
     languages_any_standard: int = 0
     feature_en: str | None = None
     variants: tuple[str, ...] = ()
+    #: Навички з переліку книги («дві з Arcana, Investigation, Religion, Survival»), як у класу.
+    skill_choices: tuple[SkillChoice, ...] = ()
     #: Названі мови (у книг PHB їх немає; дають передісторії homebrew: Crime Syndicate — thieves' cant).
     languages: tuple[str, ...] = ()
     #: Свої мови й мови на вибір із підказкою — як у виду.
@@ -687,6 +689,11 @@ class BackgroundMechanics:
         if not self.key.strip():
             raise ValidationError("передісторія без ключа")
 
+    @property
+    def skill_picks(self) -> int:
+        """Скільки навичок гравець обирає сам: будь-які плюс з переліку книги."""
+        return self.skill_any + sum(choice.count for choice in self.skill_choices)
+
     @classmethod
     def from_index(cls, key: str, record: Mapping[str, Any]) -> "BackgroundMechanics":
         return cls(
@@ -695,6 +702,13 @@ class BackgroundMechanics:
             source_id=str(record.get("source_id") or ""),
             skill_proficiencies=frozenset(_skill(name) for name in record.get("skill_proficiencies") or ()),
             skill_any=int(record.get("skill_any") or 0),
+            skill_choices=tuple(
+                SkillChoice(
+                    count=int(choice.get("count") or 1),
+                    options=tuple(_skill(name) for name in choice.get("from") or ()),
+                )
+                for choice in record.get("skill_choices") or ()
+            ),
             tool_proficiencies=tuple(str(item) for item in record.get("tool_proficiencies") or ()),
             tools_any=int(record.get("tools_any") or 0),
             languages_any_standard=int(record.get("languages_any_standard") or 0),

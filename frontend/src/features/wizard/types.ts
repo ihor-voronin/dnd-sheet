@@ -151,6 +151,8 @@ export interface BackgroundView {
   skill_proficiencies: string[];
   tool_proficiencies: string[];
   skill_any: number;
+  /** Навички з переліку книги («дві з …»): обираються лише з них. */
+  skill_choices?: { count: number; from: string[] }[];
   tools_any: number;
   languages_any_standard: number;
   feature_en: string | null;

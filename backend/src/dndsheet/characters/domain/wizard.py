@@ -740,6 +740,28 @@ class Draft:
                 raise ValidationError(
                     f"{effective.name_en!r} дає {effective.skill_any} навичок на вибір — обрано {used}"
                 )
+        background = self.background
+        # Книжкова передісторія з вибором навичок (Haunted One: дві з чотирьох) — вибір обовʼязковий, як у виду.
+        # Власна передісторія й homebrew мають свої форми вибору.
+        if (
+            background is not None
+            and background.key != CUSTOM_BACKGROUND_KEY
+            and not background.key.startswith("hb:")
+            and background.skill_picks
+        ):
+            source = GrantSource.of(SourceKind.BACKGROUND, background.key)
+            fixed = {skill.value for skill in background.skill_proficiencies}
+            used = sum(
+                1
+                for item in accepted.items
+                if item.kind is ProficiencyKind.SKILL
+                and item.source == source
+                and item.value.strip().casefold().replace(" ", "_") not in fixed
+            )
+            if used != background.skill_picks:
+                raise ValidationError(
+                    f"{background.name_en!r} дає {background.skill_picks} навичок на вибір — обрано {used}"
+                )
 
     def _validate_equipment(self) -> None:
         """Інвентар перевіряє себе сам: одна броня, один щит, вага, гроші."""

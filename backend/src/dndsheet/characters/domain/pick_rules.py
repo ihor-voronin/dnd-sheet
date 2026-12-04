@@ -110,6 +110,9 @@ def validate_pick(
             tool_any=background.tools_any,
             language_any=language_picks(background),
             label=background.name_en,
+            choices=tuple(
+                (choice.count, {skill.value for skill in choice.options}) for choice in background.skill_choices
+            ),
         )
         return
     # FEAT, ITEM, MANUAL — без обмежень: їх дає не таблиця, а гра.
@@ -130,14 +133,19 @@ def validate_origin_pick(
     tool_any: int,
     language_any: int,
     label: str,
+    choices: tuple[tuple[int, set[str]], ...] = (),
 ) -> None:
-    """Вибір у межах виду або передісторії: навички, інструменти, мови."""
+    """Вибір у межах виду або передісторії: навички (будь-які, з переліку книги), інструменти, мови."""
     value = pick.value.strip().casefold()
     if pick.kind is ProficiencyKind.SKILL:
-        if skill_any == 0 and value not in skills:
+        listed = set().union(*(options for _, options in choices)) if choices else set()
+        if skill_any == 0 and value not in skills and value not in listed:
+            if listed:
+                names = ", ".join(sorted(listed))
+                raise ValidationError(f"{label!r}: навичку обирають з переліку — {names}")
             raise ValidationError(f"{label!r} не дає навички {value!r}")
         used = count_picks(existing, ProficiencyKind.SKILL, pick.source)
-        if used + 1 > len(skills) + skill_any:
+        if used + 1 > len(skills) + skill_any + sum(count for count, _ in choices):
             raise ValidationError(f"{label!r}: вичерпано вибір навичок")
         return
     if pick.kind is ProficiencyKind.TOOL:

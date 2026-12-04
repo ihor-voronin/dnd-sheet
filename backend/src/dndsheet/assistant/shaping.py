@@ -397,7 +397,14 @@ def _background_options(options: dict[str, Any], answers: dict[str, Any]) -> dic
     shaped: dict[str, Any] = {
         "backgrounds": [
             _named(
-                item, "skill_proficiencies", "skill_any", "tool_proficiencies", "tools_any", "languages_any_standard"
+                item,
+                "skill_proficiencies",
+                "skill_any",
+                "skill_choices",
+                "tool_proficiencies",
+                "tools_any",
+                "languages_any_standard",
+                "languages_custom_any",
             )
             for item in backgrounds
         ]
