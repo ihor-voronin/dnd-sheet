@@ -31,7 +31,28 @@ from dndsheet.characters.domain.trackers import DEFINITION_FIELDS, Tracker, trac
 from dndsheet.compendium.domain.entry import CompendiumEntry
 from dndsheet.compendium.domain.homebrew import HomebrewCredit
 from dndsheet.shared.errors import ConflictError, NotFoundError, ValidationError
-from dndsheet.shared.kernel import Ability
+from dndsheet.shared.kernel import COIN_IN_GP, Ability, Money
+
+#: Поля, які приймає `SheetService.update` (PATCH листа й MCP update_character).
+PATCH_FIELDS = frozenset(
+    {
+        "hp",
+        "death_saves",
+        "inspiration",
+        "exhaustion",
+        "slots",
+        "pact_used",
+        "hit_dice",
+        "feature_used",
+        "overrides",
+        "notes",
+        "gender",
+        "avatar",
+        "equip",
+        "money",
+        "money_delta",
+    }
+)
 
 
 @dataclass(slots=True)
@@ -69,6 +90,15 @@ class SheetService:
         *,
         expected_version: int | None = None,
     ) -> Character:
+        # Невідоме поле — помилка, а не тиха відмова: інакше клієнт вважатиме,
+        # що зміну записано (так гроші «зникали» через MCP).
+        unknown = sorted(str(key) for key in patch if key not in PATCH_FIELDS)
+        if unknown:
+            raise ValidationError(
+                f"невідомі поля зміни листа: {', '.join(unknown)}; можна: {', '.join(sorted(PATCH_FIELDS))}"
+            )
+        if "money" in patch and "money_delta" in patch:
+            raise ValidationError("money і money_delta — це окремі запити")
         character = self.load(character_id)
         if expected_version is not None and expected_version != character.version:
             raise ConflictError(f"лист змінено (версія {character.version}, надіслано {expected_version})")
@@ -168,6 +198,13 @@ class SheetService:
             if not name:
                 raise ValidationError("equip.name обовʼязковий")
             character.equip_item(name, bool(equip.get("equipped")))
+
+        # Гаманець: `money` задає названі номінали (решта лишається),
+        # `money_delta` додає або віднімає — витратити більше, ніж є, не можна.
+        if "money" in patch:
+            character.set_money(_wallet(patch["money"], character.inventory.money, delta=False))
+        if "money_delta" in patch:
+            character.set_money(_wallet(patch["money_delta"], character.inventory.money, delta=True))
 
         character.set_state(state)
         if new_current is not None or temporary is not None:
@@ -745,6 +782,27 @@ def _optional_identity(value: Any, field: str) -> str | None:
     if not isinstance(value, str):
         raise ValidationError(f"{field} має бути рядком або null")
     return value.strip() or None
+
+
+def _wallet(values: Any, current: Money, *, delta: bool) -> Money:
+    field = "money_delta" if delta else "money"
+    if not isinstance(values, Mapping):
+        raise ValidationError(f'{field} має бути обʼєктом «номінал: кількість», напр. {{"gp": 10}}')
+    unknown = sorted(str(coin) for coin in values if coin not in COIN_IN_GP)
+    if unknown:
+        raise ValidationError(f"невідомі номінали: {', '.join(unknown)}; можна: {', '.join(COIN_IN_GP)}")
+    coins = current.to_dict()
+    for coin, raw in values.items():
+        amount = _int(raw, f"{field}.{coin}")
+        if not delta:
+            if amount < 0:
+                raise ValidationError(f"{coin}: кількість не може бути відʼємною")
+            coins[coin] = amount
+            continue
+        if coins[coin] + amount < 0:
+            raise ValidationError(f"не вистачає {coin}: є {coins[coin]}, треба {-amount}")
+        coins[coin] += amount
+    return Money(**coins)
 
 
 def _int(value: Any, what: str) -> int:

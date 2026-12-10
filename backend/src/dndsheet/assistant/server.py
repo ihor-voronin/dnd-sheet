@@ -164,14 +164,17 @@ def build_server(
                     "Any of: hp {current?, temporary?} or {damage: n} or {heal: n}; "
                     'slots {"1": used, ...}; pact_used n; feature_used {key: used}; '
                     "death_saves {successes, failures}; exhaustion 0-6; inspiration bool; "
-                    "notes {section: text}; equip {index: bool}; gender female/male/null; "
-                    "avatar: a portrait id (see set_avatar)"
+                    'notes {section: text}; equip {"name": item name, "equipped": bool}; '
+                    "gender female/male/null; avatar: a portrait id (see set_avatar); "
+                    'money {"gp": 42, "sp": 7} sets the named coins (pp/gp/ep/sp/cp, the others kept); '
+                    'money_delta {"gp": -10} adds or spends coins (never below zero). '
+                    "Any other key is rejected."
                 )
             ),
         ],
     ) -> dict[str, Any]:
         """Change the play state of a sheet: hit points, spent slots and feature uses, death saves,
-        exhaustion, inspiration, notes, equipped items. Returns the recomputed sheet."""
+        exhaustion, inspiration, notes, equipped items, money. Returns the recomputed sheet."""
         return await changed("PATCH", f"{_API}/{segment(character_id)}", {**changes, "version": version})
 
     @tool(title="Choose a portrait", annotations=IDEMPOTENT)

@@ -302,6 +302,8 @@ export function CharacterView({
     run(updateCharacterItem(id, index, fields, versionRef.current)).then((result) => result !== null);
   const removeItem = (index: number) =>
     run(removeCharacterItem(id, index, versionRef.current)).then((result) => result !== null);
+  const setMoney = (money: Record<string, number>) =>
+    run(patchCharacter(id, { money, version: versionRef.current })).then((result) => result !== null);
 
   // Закляття: помилки не ковтаємо — форма показує текст відмови сервера
   // («можна 5», «клас не готує»), а не загальне «не вдалося».
@@ -665,6 +667,7 @@ export function CharacterView({
             onAdd={addItem}
             onUpdate={updateItem}
             onRemove={removeItem}
+            onMoney={readOnly ? undefined : setMoney}
             bonds={sheet.weapon_bonds}
             attunementLimit={sheet.attunement_limit}
           />

@@ -155,6 +155,35 @@ def test_play_state_rest_and_conflicts(site: TestClient, fighter: str) -> None:
     assert bad_die
 
 
+def test_money_through_update_character(site: TestClient, fighter: str) -> None:
+    version = tool(site, "get_character", character_id=fighter)["version"]
+    paid = tool(
+        site,
+        "update_character",
+        character_id=fighter,
+        version=version,
+        changes={"money": {"gp": 42, "sp": 7, "cp": 6}},
+    )
+    assert paid["sheet"]["money"]["gp"] == 42
+    assert paid["sheet"]["money"]["sp"] == 7
+    assert paid["version"] > version
+
+    spent = tool(
+        site,
+        "update_character",
+        character_id=fighter,
+        version=paid["version"],
+        changes={"money_delta": {"gp": -10}},
+    )
+    assert spent["sheet"]["money"]["gp"] == 32
+
+    # Невідоме поле — помилка, а не мовчазне «записано».
+    unknown = tool_error(
+        site, "update_character", character_id=fighter, version=spent["version"], changes={"cash": {"gp": 1}}
+    )
+    assert "невідомі поля зміни листа" in unknown
+
+
 def test_inventory_add_update_remove(site: TestClient, fighter: str) -> None:
     version = tool(site, "get_character", character_id=fighter)["version"]
     added = tool(

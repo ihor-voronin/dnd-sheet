@@ -2311,3 +2311,15 @@ input[type="radio"] {
   color: var(--graphite);
   font-size: var(--t-sm);
 }
+
+.money-row__edit {
+  margin-left: auto;
+}
+
+.money-row--edit {
+  align-items: flex-end;
+}
+
+.money-row__coin input {
+  width: 6.5em;
+}

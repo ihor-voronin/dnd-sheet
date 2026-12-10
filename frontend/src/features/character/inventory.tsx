@@ -641,6 +641,83 @@ export function ItemCatalogBrowser({
   );
 }
 
+/** Номінали в порядку листа PHB. Платина й електрум рідкісні — показуємо їх, лише коли вони є. */
+const COINS: [string, string][] = [
+  ["pp", "платина"],
+  ["gp", "золото"],
+  ["ep", "електрум"],
+  ["sp", "срібло"],
+  ["cp", "мідь"],
+];
+const EVERYDAY_COINS = new Set(["gp", "sp", "cp"]);
+
+export function MoneyRow({
+  money,
+  disabled = false,
+  onSave,
+}: {
+  money: Record<string, number>;
+  disabled?: boolean;
+  onSave?: (money: Record<string, number>) => Promise<boolean>;
+}) {
+  const [draft, setDraft] = useState<Record<string, string> | null>(null);
+
+  if (draft === null) {
+    return (
+      <div className="money-row">
+        {COINS.filter(([coin]) => EVERYDAY_COINS.has(coin) || (money[coin] ?? 0) > 0).map(([coin, label]) => (
+          <span key={coin} className="resource">
+            {label}: {money[coin] ?? 0}
+          </span>
+        ))}
+        {onSave ? (
+          <button
+            type="button"
+            className="button money-row__edit"
+            disabled={disabled}
+            onClick={() => setDraft(Object.fromEntries(COINS.map(([coin]) => [coin, String(money[coin] ?? 0)])))}
+          >
+            Змінити гроші
+          </button>
+        ) : null}
+      </div>
+    );
+  }
+
+  const values = Object.fromEntries(COINS.map(([coin]) => [coin, Number(draft[coin])]));
+  const valid = COINS.every(([coin]) => draft[coin] !== "" && Number.isInteger(values[coin]) && values[coin] >= 0);
+
+  async function save() {
+    if (!valid || !onSave) return;
+    if (await onSave(values)) setDraft(null);
+  }
+
+  return (
+    <div className="money-row money-row--edit">
+      {COINS.map(([coin, label]) => (
+        <label key={coin} className="field money-row__coin">
+          <span>{label}</span>
+          <input
+            type="number"
+            min={0}
+            step={1}
+            inputMode="numeric"
+            value={draft[coin]}
+            aria-label={label}
+            onChange={(event) => setDraft({ ...draft, [coin]: event.target.value })}
+          />
+        </label>
+      ))}
+      <button type="button" className="button button--primary" disabled={disabled || !valid} onClick={save}>
+        Зберегти
+      </button>
+      <button type="button" className="button" onClick={() => setDraft(null)}>
+        Скасувати
+      </button>
+    </div>
+  );
+}
+
 export function InventoryPanel({
   items,
   money,
@@ -649,9 +726,12 @@ export function InventoryPanel({
   onAdd,
   onUpdate,
   onRemove,
+  onMoney,
   bonds = { pact: false, hex: false },
   attunementLimit = MAX_ATTUNED,
 }: {
+  /** Записати гаманець; без нього (лист лише для читання) гроші не змінюються. */
+  onMoney?: (money: Record<string, number>) => Promise<boolean>;
   bonds?: WeaponBonds;
   /** Артифіцер 10/14/18 настроюється на 4/5/6 предметів (TCoE). */
   attunementLimit?: number;
@@ -813,13 +893,7 @@ export function InventoryPanel({
         </span>
       </h3>
 
-      <div className="money-row">
-        {Object.entries({ gp: "золото", sp: "срібло", cp: "мідь" }).map(([coin, label]) => (
-          <span key={coin} className="resource">
-            {label}: {money[coin] ?? 0}
-          </span>
-        ))}
-      </div>
+      <MoneyRow money={money} disabled={disabled} onSave={onMoney} />
 
       <ItemCatalogBrowser onAdd={addFromCatalog} onCustom={() => openAdd()} disabled={disabled} />
       {form ? (
