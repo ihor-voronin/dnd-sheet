@@ -143,4 +143,33 @@ describe("inventory", () => {
     }
     expect(rows().length).toBeGreaterThan(0);
   });
+
+  it("edits the purse and sends all five coins", async () => {
+    const { user } = await openInventory();
+    await user.click(screen.getByRole("button", { name: "Змінити гроші" }));
+    const gold = screen.getByLabelText("золото");
+    await user.clear(gold);
+    await user.type(gold, "-3");
+    expect(screen.getByRole("button", { name: "Зберегти" })).toBeDisabled();
+    await user.clear(gold);
+    await user.type(gold, "42");
+    await user.clear(screen.getByLabelText("срібло"));
+    await user.type(screen.getByLabelText("срібло"), "7");
+    await user.click(screen.getByRole("button", { name: "Зберегти" }));
+    await waitFor(() =>
+      expect(
+        requests.some(
+          (item) =>
+            item.method === "PATCH" &&
+            item.url === `/api/v1/characters/${ids["fighter-1"]}` &&
+            (item.body as { money?: Record<string, number> }).money?.gp === 42,
+        ),
+      ).toBe(true),
+    );
+    const body = requests.find((item) => item.method === "PATCH" && "money" in (item.body as object))!.body as {
+      money: Record<string, number>;
+    };
+    expect(Object.keys(body.money).sort()).toEqual(["cp", "ep", "gp", "pp", "sp"]);
+    expect(body.money.sp).toBe(7);
+  });
 });

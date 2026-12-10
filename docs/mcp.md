@@ -29,7 +29,7 @@ an app's access at once.
 | --- | --- |
 | `list_characters` | your characters and an unfinished creation draft |
 | `get_character` | the sheet: a summary (numbers, state, items, spells) or everything |
-| `update_character` | hit points, damage and healing, spent slots and feature uses, death saves, exhaustion, inspiration, notes, equipped items; also `gender` and `avatar` |
+| `update_character` | hit points, damage and healing, spent slots and feature uses, death saves, exhaustion, inspiration, notes, equipped items, money (`money` sets coins, `money_delta` adds or spends); also `gender` and `avatar`; an unknown key is an error, never a silent no-op |
 | `start_character` → `get_creation_step` / `set_creation_step` → `finish_character` | the site's creation wizard, step by step, with only the options the rules allow |
 | `manage_inventory` | add, change, remove items |
 | `manage_spells` | learn or forget a spell, set the day's prepared spells; add and edit a custom spell (`custom: true`, class `"other"` for one outside any class) |

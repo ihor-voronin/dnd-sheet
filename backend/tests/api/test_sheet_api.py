@@ -744,3 +744,44 @@ def test_species_source_and_spellbook_on_sheet(client: TestClient) -> None:
     wizard = _create_simple(client, "human", "wizard", ["arcana", "history"])
     sheet = client.get(f"/api/v1/characters/{wizard}").json()["sheet"]
     assert sheet["spellcasting"]["spellbook"] == {"count": 0, "from_levels": 6}
+
+
+def test_money_is_set_and_spent(client: TestClient) -> None:
+    character_id = _create_fighter(client)
+    before = client.get(f"/api/v1/characters/{character_id}").json()["sheet"]
+    start = before["inventory"]["money"]
+
+    sheet = _patch(client, character_id, {"money": {"gp": 42, "sp": 7, "cp": 6}})["sheet"]
+    # Названі номінали замінено, решта (pp, ep) лишилась як була.
+    assert sheet["inventory"]["money"] == {**start, "gp": 42, "sp": 7, "cp": 6}
+    assert sheet["character"]["version"] > before["character"]["version"]
+
+    sheet = _patch(client, character_id, {"money_delta": {"gp": -10, "cp": 4}})["sheet"]
+    assert sheet["inventory"]["money"]["gp"] == 32
+    assert sheet["inventory"]["money"]["cp"] == 10
+
+    again = client.get(f"/api/v1/characters/{character_id}").json()["sheet"]
+    assert again["inventory"]["money"]["gp"] == 32
+
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ({"money_delta": {"gp": -1000}}, "не вистачає gp"),
+        ({"money": {"gp": -1}}, "відʼємною"),
+        ({"money": {"gold": 5}}, "невідомі номінали"),
+        ({"money": {"gp": 1.5}}, "ціле число"),
+        ({"money": 5}, "обʼєктом"),
+        ({"money": {"gp": 1}, "money_delta": {"gp": 1}}, "окремі запити"),
+        ({"cash": {"gp": 1}}, "невідомі поля зміни листа: cash"),
+    ],
+)
+def test_bad_money_and_unknown_fields_are_rejected(client: TestClient, body: dict, message: str) -> None:
+    character_id = _create_fighter(client)
+    before = client.get(f"/api/v1/characters/{character_id}").json()["sheet"]
+    response = client.patch(f"/api/v1/characters/{character_id}", json=body)
+    assert response.status_code == 422, response.text
+    assert message in response.text
+    after = client.get(f"/api/v1/characters/{character_id}").json()["sheet"]
+    assert after["character"]["version"] == before["character"]["version"]
+    assert after["inventory"]["money"] == before["inventory"]["money"]

@@ -269,12 +269,22 @@ the wizard shows the limit with a way back to the list instead of a server error
  "feature_used": {"fighter:second-wind": 1},
  "overrides": {"armor_class": 19, "skill:stealth": null},
  "equip": {"name": "chain mail", "equipped": true},
- "notes": {"appearance": "шрам на щоці"}}
+ "notes": {"appearance": "шрам на щоці"},
+ "money": {"gp": 42, "sp": 7, "cp": 6}}
 ```
 
 Damage and healing are `{"hp": {"damage": 7}}` or `{"hp": {"heal": 7}}`. `version` is
 optional, but if it's sent and stale — `409`: two tabs can't silently overwrite each
 other. A rules violation is a `422` with the reason.
+
+Money: `money` sets the named coins (`pp`, `gp`, `ep`, `sp`, `cp`; the others stay as
+they were), `money_delta` adds or spends (`{"money_delta": {"gp": -10}}`), and spending
+more than the purse holds is a `422` ("не вистачає gp"). The two are separate requests.
+The Inventory tab edits the purse with "Змінити гроші" (all five coins; platinum and
+electrum are shown only when there are some).
+
+An unknown field is a `422` that names it and lists the accepted ones — a client never
+gets a "saved" reply for a change the server didn't make.
 
 The response always contains **the full sheet** — the client doesn't assemble it from
 pieces.
@@ -336,7 +346,7 @@ buttons, quick ±1/±5/±10) and hit dice (roll or enter a roll, "beads" of the 
 | File | What it holds |
 |---|---|
 | `tests/characters/test_sheet_state.py` | state validation, overrides, rests, hit dice, attacks, 0 HP ≠ "not set" |
-| `tests/api/test_sheet_api.py` | PATCH/rest/hit-dice over HTTP, damage and temporary HP, healing not above max, inventory (add/change/remove, own damage), class resources and rests (`rest` report, subclass resources, resets), background from the compendium, 409, attacks from the compendium |
+| `tests/api/test_sheet_api.py` | PATCH/rest/hit-dice over HTTP, money (set, spend, not below zero), unknown fields rejected, damage and temporary HP, healing not above max, inventory (add/change/remove, own damage), class resources and rests (`rest` report, subclass resources, resets), background from the compendium, 409, attacks from the compendium |
 | `tests/api/test_characters_api.py` | short spell data on the sheet (time, range, damage, save), class feature text, the Second Wind counter |
 | `tests/api/test_spell_meta.py` | components, description without the level line, higher levels, damage and save from the text |
 | `tests/api/test_export_api.py` | exporting a player's sheet with its state |
