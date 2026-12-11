@@ -11,11 +11,12 @@ import re
 from typing import Any
 
 from dndsheet.characters.api import uk_text
+from dndsheet.characters.api.features import strip_level_mark
 from dndsheet.characters.domain import derived_choices
 from dndsheet.characters.domain.character import Character
 from dndsheet.characters.domain.proficiencies import ProficiencyKind
 from dndsheet.compendium.application.service import CompendiumService
-from dndsheet.shared.errors import ValidationError
+from dndsheet.shared.errors import DomainError, ValidationError
 from dndsheet.shared.kernel import OPTIONAL_SKILLS, Skill
 from dndsheet.shared.rules import (
     ALL_TOOLS,
@@ -25,6 +26,7 @@ from dndsheet.shared.rules import (
     WEAPONS,
     DerivedChoice,
 )
+from dndsheet.shared.translations import spell_body
 from dndsheet.sheets.domain.labels import DEMO_SKILLS, LANGUAGE_LABELS
 
 #: Класи, з яких риси беруть закляття (назви — як у глосарії).
@@ -118,6 +120,62 @@ def missing_prerequisite(prerequisite: str | None, character: Character, class_k
     return None
 
 
+#: Драконячий предок чародія (PHB, p. 102): колір і тип урону.
+DRAGON_ANCESTORS_UK = {
+    "Black (acid)": "Чорний (кислота)",
+    "Blue (lightning)": "Синій (блискавка)",
+    "Brass (fire)": "Латунний (вогонь)",
+    "Bronze (lightning)": "Бронзовий (блискавка)",
+    "Copper (acid)": "Мідний (кислота)",
+    "Gold (fire)": "Золотий (вогонь)",
+    "Green (poison)": "Зелений (отрута)",
+    "Red (fire)": "Червоний (вогонь)",
+    "Silver (cold)": "Срібний (холод)",
+    "White (cold)": "Білий (холод)",
+}
+
+
+def _subclass_option_texts(
+    group_key: str, compendium: CompendiumService, character: Character | None
+) -> dict[str, dict[str, str]]:
+    """Описи варіантів вибору підкласу — розділи його ж тексту («## Colossus Slayer»).
+
+    Корпус має один розділ на назву: «Bear» — це тотемний дух 3 рівня, а тексти
+    аспекту (6) і налаштування (14) у ньому відсутні. Тому варіант, що вже був у
+    ранішій групі того самого підкласу, опису не отримує — краще без тексту, ніж чужий.
+    """
+    kind, owner, _ = derived_choices.split_key(group_key)
+    if kind != "sub" or character is None:
+        return {}
+    subclass_id = next(
+        (
+            entry.subclass_key
+            for entry in character.classes
+            if entry.subclass_key and entry.subclass_key.rsplit("/", 1)[-1] == owner
+        ),
+        None,
+    )
+    try:
+        text = compendium.entry(subclass_id).text_en or "" if subclass_id else ""
+    except DomainError:
+        return {}
+    sections: list[tuple[str, str]] = []
+    for part in re.split(r"(?m)^##\s+", text)[1:]:
+        heading, _, body = part.partition("\n")
+        sections.append((heading.strip().casefold(), strip_level_mark(body.split("\n# ", 1)[0])))
+    earlier: set[str] = set()
+    for key, choice in character.derived_choice_groups.items():
+        if key == group_key:
+            break
+        if derived_choices.split_key(key)[:2] == (kind, owner):
+            earlier.update(name.casefold() for name in choice.options)
+    found: dict[str, dict[str, str]] = {}
+    for heading, body in sections:
+        if body and heading not in found and heading not in earlier:
+            found[heading] = {"text_en": body, "text_uk": uk_text.text_uk("subclasses", body) or ""}
+    return found
+
+
 def _plain(name_en: str, name_uk: str | None = None, locked: str | None = None) -> dict[str, Any]:
     return {"name_en": name_en, "name_uk": name_uk, "text_en": "", "prerequisite": None, "locked": locked}
 
@@ -160,8 +218,18 @@ def _derived_options(
     if choice.kind == "weapon":
         rows.extend(_plain(name, None, lock(ProficiencyKind.WEAPON, name, name)) for name in WEAPONS)
     if choice.kind == "fixed":
+        texts = _subclass_option_texts(group_key, compendium, character)
         rows.extend(
-            _plain(name, CLASS_UK.get(name) or uk_text.name_uk("subclasses", name) or uk_text.name_uk("classes", name))
+            {
+                **_plain(
+                    name,
+                    CLASS_UK.get(name)
+                    or DRAGON_ANCESTORS_UK.get(name)
+                    or uk_text.name_uk("subclasses", name)
+                    or uk_text.name_uk("classes", name),
+                ),
+                **texts.get(name.casefold(), {}),
+            }
             for name in choice.options
         )
     if choice.kind == "optional":
@@ -237,6 +305,8 @@ def _spell_options(
             "name_en": entry.name_en,
             "name_uk": uk_text.name_uk("spells", entry.name_en),
             "text_en": entry.text_en or "",
+            # Опис закляття українською — той самий, що у вкладці «Закляття».
+            "text_uk": uk_text.text_uk("spells", spell_body(entry.text_en or "")),
             "prerequisite": None,
             "locked": "уже обрано в іншій групі" if entry.name_en.casefold() in elsewhere else None,
             "school": entry.spell_school,

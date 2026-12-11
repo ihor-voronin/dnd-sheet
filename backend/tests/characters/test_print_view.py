@@ -158,3 +158,45 @@ def test_class_choices_print_with_texts() -> None:
     assert line["title"] == "Умілий (Skilled): Навички"
     assert line["blocks"] == [{"kind": "p", "text": "Атлетика (Athletics), Вогняна куля (Fireball)"}]
     assert class_choice_items({**skills, "chosen": []}) == []
+
+
+def test_attack_rows_list_cantrips_spells_and_feature_actions() -> None:
+    """«Атаки й заговори» на друці — як вкладка «Дії»: зброя, заговори, дії вмінь, закляття з уроном."""
+    from dndsheet.characters.api.print_view import attack_rows
+
+    dagger = {"name_en": "Кинджал", "base_name_en": "Dagger", "attack_bonus": 4, "damage": "1d4+2 piercing"}
+    dagger |= {"range": "20/60 feet", "notes": "Finesse, light"}
+    sheet = {
+        "attacks": [dagger, dict(dagger)],
+        "spellcasting": {"classes": [{"key": "warlock", "attack_bonus": 5, "save_dc": 13, "prepares": False}]},
+        "spells": [
+            {"name_en": "Eldritch Blast", "name_uk": "Містичний розряд", "level": 0, "class_key": "warlock"}
+            | {"attack_roll": True, "damage": {"dice": "1d10+3", "type": "force"}, "range": "120 feet"}
+            | {"casting_time": "1 action", "note": "Болісний розряд (Agonizing Blast): +3 до урону кожного променя"},
+            {"name_en": "Hex", "name_uk": "Прокляття", "level": 1, "class_key": "warlock", "prepared": False}
+            | {"damage": {"dice": "1d6", "type": "necrotic"}, "range": "90 feet", "casting_time": "1 bonus action"},
+            {"name_en": "Shield", "level": 1, "class_key": "warlock", "casting_time": "1 reaction", "range": "Self"},
+            {"name_en": "Fireball", "level": 3, "class_key": "wizard", "save": "dex", "damage": {"dice": "8d6"}},
+        ],
+        "effect_actions": [
+            {"kind": "action", "name": "Прокляття хексблейда", "activation": "bonus", "range": "30 фт"}
+            | {"attack_bonus": None, "save": None, "damage": None},
+            {"kind": "feature", "name": "Не дія", "activation": "other"},
+        ],
+    }
+    rows = attack_rows(sheet, lambda name: {"title": name, "en": ""})
+    titles = [row["title"] for row in rows]
+    assert titles == ["Кинджал ×2", "Містичний розряд", "Прокляття хексблейда", "Прокляття"]
+    assert rows[0]["en"] == "Dagger"
+    blast = rows[1]
+    assert (blast["bonus"], blast["damage"], blast["range"]) == ("+5", "1d10+3 силове поле", "120 фт")
+    assert blast["notes"].startswith("заговір; Болісний розряд")
+    assert rows[2] == {"title": "Прокляття хексблейда", "en": "", "bonus": "—", "damage": "—"} | {
+        "range": "30 фт",
+        "notes": "бонусна дія",
+    }
+    assert rows[3]["notes"] == "закляття 1 рівня; 1 бонусна дія"
+    # Закляття класу, що готує, без підготовки — не на аркуші; рятунок — «КС».
+    sheet["spellcasting"]["classes"].append({"key": "wizard", "save_dc": 15, "prepares": True})
+    sheet["spells"][3]["prepared"] = True
+    assert attack_rows(sheet, lambda name: {"title": name, "en": ""})[-1]["bonus"] == "КС 15"

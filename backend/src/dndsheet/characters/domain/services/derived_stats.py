@@ -546,7 +546,7 @@ class DerivedStatsCalculator:
         notes: list[str] = []
         charisma = modifiers[Ability.CHA]
         labels = {
-            "agonizing blast": f"Болісний розряд (Agonizing Blast): {charisma:+d} до урону кожного променя",
+            "agonizing blast": f"Болісний розряд (Agonizing Blast): {charisma:+d} до урону кожного променя (уже в уроні)",
             "eldritch spear": "Містичний спис (Eldritch Spear): дальність 300 фт",
             "repelling blast": "Відштовхувальний розряд (Repelling Blast): відштовхує на 10 фт",
             "grasp of hadar": "Хватка Хадара (Grasp of Hadar): притягує на 10 фт раз на хід",
