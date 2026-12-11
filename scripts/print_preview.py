@@ -2,6 +2,7 @@
 
     python scripts/print_preview.py            # HTML у logs/print-preview/*.html
     python scripts/print_preview.py --pdf      # ще й PDF (потрібен WeasyPrint, напр. у Docker)
+    python scripts/print_preview.py --layout=2024   # макет «2024» (файли *-2024.html / .pdf)
 
 Персонажі — еталонні (`golden`) у тимчасовому каталозі даних: `var/` не чіпається.
 """
@@ -27,7 +28,7 @@ from dndsheet.characters.api.router import _print_view  # noqa: E402
 from dndsheet.export.domain.renderer import RenderOptions  # noqa: E402
 
 
-def main(pdf: bool) -> None:
+def main(pdf: bool, layout: str = "classic") -> None:
     app = create_app()
     # Без HTTP-клієнта: у робочому образі Docker немає httpx, а тут він і не потрібен.
     request = SimpleNamespace(app=app)
@@ -42,14 +43,16 @@ def main(pdf: bool) -> None:
     for key, character in cases:
         case = SimpleNamespace(key=key)
         view = _print_view(request, character)
-        html = renderer.character_html(view, RenderOptions())
-        (out / f"{case.key}.html").write_text(html, encoding="utf-8")
-        print("html:", out / f"{case.key}.html")
+        stem = case.key if layout == "classic" else f"{case.key}-{layout}"
+        html = renderer.character_html(view, RenderOptions(), layout=layout)
+        (out / f"{stem}.html").write_text(html, encoding="utf-8")
+        print("html:", out / f"{stem}.html")
         if pdf:
-            result = renderer.render_character(view, RenderOptions())
-            (out / f"{case.key}.pdf").write_bytes(result.content)
-            print("pdf: ", out / f"{case.key}.pdf")
+            result = renderer.render_character(view, RenderOptions(), layout=layout)
+            (out / f"{stem}.pdf").write_bytes(result.content)
+            print("pdf: ", out / f"{stem}.pdf")
 
 
 if __name__ == "__main__":
-    main("--pdf" in sys.argv)
+    layouts = [arg.split("=", 1)[1] for arg in sys.argv if arg.startswith("--layout=")]
+    main("--pdf" in sys.argv, layouts[0] if layouts else "classic")

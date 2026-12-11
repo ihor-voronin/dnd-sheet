@@ -52,6 +52,177 @@ def fit_main_page(view: dict[str, Any]) -> None:
     _fit_notes(view)
 
 
+#: Макет «2024» (мм): висота аркуша без полів, проміжок між рамками, рамка без вмісту (заголовок із
+#: рискою й поля) і запас на неточність підрахунку. Висоти рядків — з розкладки WeasyPrint.
+PAGE_2024 = 278.5
+GAP_2024 = 2.2
+FRAME_2024 = 8.6
+SAFETY_2024 = 4.0
+LINE_2024 = 3.7  # рядок основного тексту (8.4pt)
+SMALL_2024 = 3.2  # рядок дрібного тексту (7.2pt): нотатки атак
+#: Знаків у рядку: поле шапки (~45 мм), колонки таблиці атак (назва / урон / нотатки), колонка змісту
+#: вмінь (~54 мм, жирний), рядок на всю ширину рамки володінь.
+FIELD_CHARS_2024 = 30
+ATTACK_NAME_CHARS, ATTACK_DAMAGE_CHARS, ATTACK_NOTE_CHARS = 30, 15, 36
+TOC_CHARS_2024 = 36
+TOC_LINE_2024 = 4.4  # рядок змісту вмінь
+NOTE_CHARS_2024 = 150
+#: Скільки рядків приміток ефектів друкувати на головній (решта — на сторінці 4).
+EFFECT_LINES_2024 = 5
+#: Висота сторінки «персонаж» з запасом: вища — рамки йдуть одна за одною й переносяться.
+PAGE2_2024 = 272.0
+_P2_KEYS = frozenset({"backstory", "allies", "enemies", "appearance", "notes"})
+
+
+def fit_2024_page(view: dict[str, Any]) -> None:
+    """Головна сторінка макета «2024»: усі трекери, атаки, ресурси й зміст умінь — у третій колонці.
+
+    Трекери тут не переходять на іншу сторінку (сторінки «Спорядження й нотатки» в макеті немає), тож
+    скорочуються зміст умінь і примітки ефектів: що не влізло — рядком «…і ще N», тексти — на сторінці 4.
+    WeasyPrint не стискає рядок сітки під залишок сторінки, тож висоту третьої колонки рахуємо тут:
+    аркуш мінус шапка, смуга показників і рамка володінь; довгі назви й примітки — рядками за знаками.
+    """
+    trackers = [*view["trackers"]["main"], *view["trackers"]["more"]]
+    view["trackers_2024"] = trackers
+    column = PAGE_2024 - _top_2024(view) - _bottom_2024(view) - 2 * GAP_2024 - SAFETY_2024
+    used = _conditions_2024(trackers) + _attacks_2024(view) + _resources_2024(view)
+    entries = toc_entries(view)
+    # Дві колонки; рядок у колонці про запас: вміння не розривається між колонками.
+    per_column = int((column - used) // TOC_LINE_2024) - 1
+    lines = [_lines(f"{entry['title']} {entry.get('meta') or ''}", TOC_CHARS_2024) for entry in entries]
+    if sum(lines) <= 2 * per_column:
+        view["toc_2024"], view["toc_2024_more"] = entries, 0
+    else:
+        budget, visible = 2 * per_column, 0
+        while visible < len(entries) and budget >= lines[visible]:
+            budget -= lines[visible]
+            visible += 1
+        view["toc_2024"], view["toc_2024_more"] = entries[:visible], len(entries) - visible
+    if not view["toc_2024_more"]:
+        # Зміст умінь уліз, а колонка ще має місце: рамка володінь під нею бере більше приміток ефектів.
+        toc = TOC_LINE_2024 * (math.ceil(sum(lines) / 2) + 1)
+        _more_effect_notes(view, column - used - toc)
+    view["p2_flow"] = _page2_height(view) > PAGE2_2024
+
+
+def _more_effect_notes(view: dict[str, Any], slack: float) -> None:
+    """Примітки ефектів, що не влізли в EFFECT_LINES_2024 рядків, — у рамку володінь, поки є місце (мм)."""
+    rest = view["effect_notes_2024_more"]
+    while rest:
+        need = _note_height(rest[0]) - (4.1 if len(rest) == 1 else 0)  # і рядка «…і ще N» більше не треба
+        if need > slack:
+            break
+        slack -= need
+        view["effect_notes_2024"].append(rest.pop(0))
+
+
+def _conditions_2024(trackers: list[dict[str, Any]]) -> float:
+    """Рамка «стан і лічильники»: трекери в рядок із переносом і рядок «Стани» (мм, з проміжком)."""
+    chars = sum(len(f"{row['title']} {row.get('unit') or ''}") + 14 for row in trackers)
+    lines = math.ceil(chars / 80) + 1  # «Стани» з рискою для олівця — завжди окремим рядком
+    return FRAME_2024 + 4.6 * lines + GAP_2024
+
+
+def _attacks_2024(view: dict[str, Any]) -> float:
+    """Таблиця «зброя і бойові заговори»: до 8 рядків, найвища з колонок рядка (мм, з проміжком)."""
+    shown = (view.get("attacks") or [])[:8]
+    rows = 0.0
+    for attack in shown:
+        note = "; ".join(part for part in (attack.get("range"), attack.get("notes")) if part and part != "—")
+        rows += 1.2 + max(
+            # Англійська назва — дрібніше в тому самому рядку, що й українська.
+            LINE_2024 * _lines(f"{attack['title']} {attack.get('en') or ''}".strip(), ATTACK_NAME_CHARS),
+            LINE_2024 * _lines(str(attack.get("damage") or ""), ATTACK_DAMAGE_CHARS),
+            SMALL_2024 * _lines(note, ATTACK_NOTE_CHARS) if note else 0,
+        )
+    more = len(view.get("attacks") or []) > len(shown)
+    return FRAME_2024 + 4.6 + rows + 5.1 * max(0, 4 - len(shown)) + (4.0 if more else 0) + GAP_2024
+
+
+def _resources_2024(view: dict[str, Any]) -> float:
+    """Рамка вмінь без змісту: ресурси в рядок, «…і ще N» і «повні тексти — на сторінці 4» (мм)."""
+    chars = sum(len(row["title"]) + 3 * min(int(row["total"]), 12) + 16 for row in view.get("resources") or [])
+    return FRAME_2024 + 5.0 * math.ceil(chars / 75) + 2 * 4.0
+
+
+def _top_2024(view: dict[str, Any]) -> float:
+    """Шапка (ім'я й чотири поля) і смуга показників над колонками (мм)."""
+    header = view.get("header") or []
+    fields = (
+        [header[2]["value"], header[0]["value"], header[1]["value"], header[0].get("small") or "—"] if header else []
+    )
+    field_lines = max((_lines(str(value), FIELD_CHARS_2024) for value in fields), default=1)
+    name_lines = _lines(str(view.get("name") or ""), 60)
+    top = 7.6 * name_lines + 4.3 * field_lines + 3.0 + 3.6  # ім'я, поля, підписи, поля рамки
+    hit_dice = str((view.get("combat") or {}).get("hit_dice") or "")
+    strip = 22.3 + (0.5 if len(hit_dice) > 7 else 0)
+    return top + GAP_2024 + strip
+
+
+def _bottom_2024(view: dict[str, Any]) -> float:
+    """Рамка «володіння спорядженням» під колонками; заодно вибирає примітки ефектів для неї (мм)."""
+    notes = list(view.get("effect_notes") or [])
+    shown: list[str] = []
+    lines = 0
+    for note in notes:
+        need = _lines(note, NOTE_CHARS_2024)
+        if lines + need > EFFECT_LINES_2024:
+            break
+        shown.append(note)
+        lines += need
+    height_notes = sum(_note_height(note) for note in shown)
+    view["effect_notes_2024"] = shown
+    view["effect_notes_2024_more"] = notes[len(shown) :]
+    proficiencies = dict(view.get("proficiencies") or [])
+    training = view.get("training") or {}
+    senses = " · ".join(f"{label} {value}" for label, value in view.get("senses") or [])
+    height = FRAME_2024 + 2.5
+    height += 4.2 * _lines(
+        "обладунки легкі середні важкі щити зброя проста воєнна " + str(training.get("other_weapons") or ""), 120
+    )
+    height += 4.2 * _lines(
+        f"інструменти {proficiencies.get('Інструменти', '—')} мови {proficiencies.get('Мови', '—')}", 120
+    )
+    height += (_note_height(senses) if senses else 0) + height_notes
+    return height + (4.1 if view["effect_notes_2024_more"] else 0)
+
+
+def _note_height(text: str) -> float:
+    """Рядок-примітка в рамці володінь: 3.2 мм на рядок дрібного тексту й 0.9 мм відступу (мм)."""
+    return 0.9 + 3.2 * _lines(text, NOTE_CHARS_2024)
+
+
+def _page2_height(view: dict[str, Any]) -> float:
+    """Висота вищої з двох колонок сторінки «персонаж» (мм) — грубо, за кількістю знаків.
+
+    Довша за сторінку — тоді рамки йдуть одна за одною на всю ширину й переносяться на наступний аркуш,
+    а не обрізаються.
+    """
+
+    def text(key: str) -> int:
+        note = next((row for row in view.get("notes") or [] if row["key"] == key), None)
+        if note is None:
+            return -1
+        return sum(len(str(block.get("text") or " ".join(block.get("items") or []))) for block in note["blocks"])
+
+    def box(chars: int, per_line: int) -> float:
+        if chars < 0:
+            return 0.0
+        return FRAME_2024 + 3.7 * (max(4, math.ceil(chars / per_line)) if chars else 4)
+
+    left = box(text("backstory") + 60, 42) + box(text("allies"), 42) + box(text("enemies"), 42)
+    extra = sum(
+        len(str(block.get("text") or ""))
+        for row in view.get("notes") or []
+        if row["key"] not in _P2_KEYS
+        for block in row["blocks"]
+    )
+    items = len((view.get("inventory") or {}).get("items") or [])
+    right = box(text("appearance"), 100) + box(text("notes") + extra, 100)
+    right += FRAME_2024 + 3.9 * math.ceil(items / 2) + 26.0  # спорядження, налаштування й монети
+    return max(left, right)
+
+
 def toc_entries(view: dict[str, Any]) -> list[dict[str, str]]:
     """Зміст умінь: класові вміння з рівнями (повтори злито), риси, власні, вид, передісторія."""
     merged: dict[str, dict[str, Any]] = {}

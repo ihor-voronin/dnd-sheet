@@ -79,6 +79,20 @@ describe("character sheet", () => {
     window.localStorage.removeItem("dndsheet.print.appearance");
   });
 
+  it("remembers the 2024 print layout", async () => {
+    window.localStorage.removeItem("dndsheet.print.layout");
+    const { user } = await openSheet("fighter-1");
+    const print = screen.getByRole("link", { name: "Друк" });
+    expect(print.getAttribute("href")).not.toContain("layout");
+    await user.selectOptions(screen.getByRole("combobox", { name: "макет друку" }), "2024");
+    expect(print.getAttribute("href")).toMatch(/\/print\?layout=2024$/);
+    await user.click(screen.getByRole("checkbox", { name: "зовнішність" }));
+    expect(print.getAttribute("href")).toMatch(/\/print\?appearance=false&layout=2024$/);
+    expect(window.localStorage.getItem("dndsheet.print.layout")).toBe("2024");
+    window.localStorage.removeItem("dndsheet.print.layout");
+    window.localStorage.removeItem("dndsheet.print.appearance");
+  });
+
   it("lets a rogue pick expertise", async () => {
     const { user } = await openSheet("rogue-6");
     const picker = document.querySelector(".expertise") as HTMLElement;

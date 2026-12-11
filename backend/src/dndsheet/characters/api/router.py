@@ -18,7 +18,7 @@ from __future__ import annotations
 import logging
 import secrets
 from dataclasses import asdict
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
@@ -121,6 +121,9 @@ def _guard(request: Request) -> None:
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/characters", tags=["characters"], dependencies=[Depends(_guard)])
+
+#: Макет друку: `classic` — наш аркуш, `2024` — на зразок аркуша Книги гравця 2024 року.
+PrintLayout = Literal["classic", "2024"]
 
 #: Скільки персонажів може мати один гравець. Межа рятує базу від скрипта чи
 #: асистента, що «створює» в циклі; живому гравцю 50 героїв вистачає з запасом.
@@ -1389,6 +1392,7 @@ def character_export(
     originals: bool = True,
     detailed: bool = True,
     appearance: bool = True,
+    layout: PrintLayout = "classic",
 ) -> Response:
     """Лист гравця у PDF або Markdown — зі станом, а не з демо-персонажа.
 
@@ -1401,7 +1405,12 @@ def character_export(
         raise _http_error(exc) from exc
     if render_format == "pdf":
         return _character_pdf(
-            request, character, RenderOptions(show_originals=originals), detailed=detailed, appearance=appearance
+            request,
+            character,
+            RenderOptions(show_originals=originals),
+            detailed=detailed,
+            appearance=appearance,
+            layout=layout,
         )
     computed = DerivedStatsCalculator().compute(character)
     document = build_sheet_document(
@@ -1432,9 +1441,8 @@ def _print_view(request: Request, character, *, appearance: bool = True) -> dict
         species_parent=getattr(mechanics, "subrace_of", None),
         species_cache=getattr(request.app.state, "species_cache", {}),
         feat_titles=_feat_titles(request),
+        appearance=appearance,
     )
-    if not appearance:
-        view["notes"] = [note for note in view["notes"] if note["key"] != "appearance"]
     return view
 
 
@@ -1448,13 +1456,19 @@ def _print_renderer(request: Request):  # noqa: ANN202 — PdfRenderer
     return renderer
 
 
-def _character_pdf(  # noqa: ANN001
-    request: Request, character, options: RenderOptions, *, detailed: bool = True, appearance: bool = True
+def _character_pdf(  # noqa: ANN001, PLR0913
+    request: Request,
+    character,
+    options: RenderOptions,
+    *,
+    detailed: bool = True,
+    appearance: bool = True,
+    layout: PrintLayout = "classic",
 ) -> Response:
     renderer = _print_renderer(request)
     try:
         result = renderer.render_character(
-            _print_view(request, character, appearance=appearance), options, detailed=detailed
+            _print_view(request, character, appearance=appearance), options, detailed=detailed, layout=layout
         )
     except RendererUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -1469,8 +1483,13 @@ def _character_pdf(  # noqa: ANN001
 
 
 @router.get("/{character_id}/print", response_class=HTMLResponse)
-def character_print(
-    character_id: str, request: Request, originals: bool = True, detailed: bool = True, appearance: bool = True
+def character_print(  # noqa: PLR0913
+    character_id: str,
+    request: Request,
+    originals: bool = True,
+    detailed: bool = True,
+    appearance: bool = True,
+    layout: PrintLayout = "classic",
 ) -> HTMLResponse:
     """Той самий аркуш, що й PDF, як сторінка: друк із браузера (Ctrl+P) працює і без WeasyPrint."""
     try:
@@ -1481,6 +1500,7 @@ def character_print(
         _print_view(request, character, appearance=appearance),
         RenderOptions(show_originals=originals),
         detailed=detailed,
+        layout=layout,
     )
     return HTMLResponse(html)
 

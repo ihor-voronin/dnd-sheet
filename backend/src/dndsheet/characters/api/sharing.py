@@ -17,6 +17,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
 
 from dndsheet.characters.api.router import (
+    PrintLayout,
     _print_renderer,
     _print_view,
     _sheet_payload,
@@ -52,21 +53,32 @@ def shared_version(token: str, request: Request) -> dict[str, int]:
 
 
 @router.get("/{token}/print", response_class=HTMLResponse)
-def shared_print(
-    token: str, request: Request, originals: bool = True, detailed: bool = True, appearance: bool = True
+def shared_print(  # noqa: PLR0913
+    token: str,
+    request: Request,
+    originals: bool = True,
+    detailed: bool = True,
+    appearance: bool = True,
+    layout: PrintLayout = "classic",
 ) -> HTMLResponse:
     character = _character(request, token)
     html = _print_renderer(request).character_html(
         _print_view(request, character, appearance=appearance),
         RenderOptions(show_originals=originals),
         detailed=detailed,
+        layout=layout,
     )
     return HTMLResponse(html)
 
 
 @router.get("/{token}/export/pdf")
-def shared_pdf(
-    token: str, request: Request, originals: bool = True, detailed: bool = True, appearance: bool = True
+def shared_pdf(  # noqa: PLR0913
+    token: str,
+    request: Request,
+    originals: bool = True,
+    detailed: bool = True,
+    appearance: bool = True,
+    layout: PrintLayout = "classic",
 ) -> Response:
     character = _character(request, token)
     try:
@@ -74,6 +86,7 @@ def shared_pdf(
             _print_view(request, character, appearance=appearance),
             RenderOptions(show_originals=originals),
             detailed=detailed,
+            layout=layout,
         )
     except RendererUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc

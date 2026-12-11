@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+{#-
+  Лист персонажа для друку, макет «2024» (A4): розкладка на зразок аркуша
+  Книги гравця 2024 року, оформлення наше — Alegreya, сірі рамки, ромбики.
+  1 — бій, 2 — персонаж (історія, нотатки, спорядження), 3 — закляття, тіло
+  й вантаж, 4+ — повні тексти вмінь (лише `detailed`). Дані — ті самі, що й
+  у `character.html.jinja` (`print_view.build_print_view`), плюс розкладка
+  з `print_fit.fit_2024_page`. Шаблон працює і у WeasyPrint, і в браузері.
+-#}
+{%- macro blocks(rows) -%}
+  {%- for b in rows -%}
+    {%- if b.kind == 'h' -%}<h5>{{ b.text }}</h5>
+    {%- elif b.kind == 'ul' -%}<ul>{% for item in b['items'] %}<li>{{ item }}</li>{% endfor %}</ul>
+    {%- elif b.kind == 'table' -%}
+      <table class="rule-table"><thead><tr>{% for c in b.header %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for r in b.rows %}<tr>{% for c in r %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+    {%- else -%}
+      <p{% if b.muted %} class="muted"{% endif %}>{% if b.lead %}<b>{{ b.lead }}</b> {% endif %}{{ b.text }}</p>
+    {%- endif -%}
+  {%- endfor -%}
+{%- endmacro -%}
+{%- macro en(row) -%}{% if row.en and o.show_originals %} <span class="sub">{{ row.en }}</span>{% endif %}{%- endmacro -%}
+{%- macro squares(n, filled=0) -%}{% for i in range(n) %}<span class="sq{{ ' on' if i < filled }}"></span>{% endfor %}{%- endmacro -%}
+{%- macro lines(n) -%}{% for i in range(n) %}<div class="line"></div>{% endfor %}{%- endmacro -%}
+{%- macro marks(text) -%}{% for ch in text %}<span class="sq{{ ' on' if ch == '●' }}"></span>{% endfor %}{%- endmacro -%}
+{%- set N = {} -%}{%- for n in v.notes %}{% set _ = N.update({n.key: n}) %}{% endfor -%}
+{%- set extra_notes = v.notes | rejectattr('key', 'in', ['backstory', 'allies', 'enemies', 'appearance', 'notes']) | list -%}
+{%- set prof = {} -%}{%- for label, value in v.proficiencies %}{% set _ = prof.update({label: value}) %}{% endfor -%}
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>{{ v.name }} — лист персонажа</title>
+<style>
+  @font-face { font-family: "AlegreyaC"; src: url("{{ font['alegreya-cyrillic-700-normal.woff2'] }}"); font-weight: 700; }
+  @font-face { font-family: "AlegreyaL"; src: url("{{ font['alegreya-latin-700-normal.woff2'] }}"); font-weight: 700; }
+  @font-face { font-family: "SansC"; src: url("{{ font['alegreya-sans-cyrillic-400-normal.woff2'] }}"); font-weight: 400; }
+  @font-face { font-family: "SansC"; src: url("{{ font['alegreya-sans-cyrillic-500-normal.woff2'] }}"); font-weight: 500; }
+  @font-face { font-family: "SansC"; src: url("{{ font['alegreya-sans-cyrillic-700-normal.woff2'] }}"); font-weight: 700; }
+  @font-face { font-family: "SansC"; src: url("{{ font['alegreya-sans-cyrillic-400-italic.woff2'] }}"); font-style: italic; }
+  @font-face { font-family: "SansL"; src: url("{{ font['alegreya-sans-latin-400-normal.woff2'] }}"); font-weight: 400; }
+  @font-face { font-family: "SansL"; src: url("{{ font['alegreya-sans-latin-500-normal.woff2'] }}"); font-weight: 500; }
+  @font-face { font-family: "SansL"; src: url("{{ font['alegreya-sans-latin-700-normal.woff2'] }}"); font-weight: 700; }
+  @font-face { font-family: "SansL"; src: url("{{ font['alegreya-sans-latin-400-italic.woff2'] }}"); font-style: italic; }
+  @font-face { font-family: "CapsC"; src: url("{{ font['alegreya-sans-sc-cyrillic-700-normal.woff2'] }}"); font-weight: 700; }
+  @font-face { font-family: "CapsL"; src: url("{{ font['alegreya-sans-sc-latin-700-normal.woff2'] }}"); font-weight: 700; }
+
+  :root {
+    --serif: "AlegreyaC", "AlegreyaL", "DejaVu Serif", serif;
+    --sans: "SansC", "SansL", "DejaVu Sans", sans-serif;
+    --caps: "CapsC", "CapsL", "SansC", "DejaVu Sans", sans-serif;
+  }
+
+  @page {
+    size: A4;
+    margin: 9mm;
+    @bottom-left { content: "{{ v.name }} · D&D 5e"; font: 6.5pt "SansC", "SansL", sans-serif; color: #999; }
+    @bottom-right { content: counter(page) " / " counter(pages); font: 6.5pt "SansC", "SansL", sans-serif; color: #999; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--sans); font-size: 8.4pt; line-height: 1.22; color: #1d1d1f; background: #fff; }
+  .page { width: 192mm; height: 278.5mm; display: grid; gap: 2.2mm; break-after: page; overflow: hidden; }
+  .page.flow { height: auto; display: block; overflow: visible; }
+  .page:last-child { break-after: auto; }
+  @media screen {
+    body { background: #e9e9e9; padding: 6mm 0; }
+    .page { margin: 0 auto 6mm; background: #fff; padding: 9mm; width: 210mm; height: 297mm; }
+    .page.flow { height: auto; min-height: 297mm; }
+  }
+  p { margin: 0 0 1.1mm; }
+  ul { margin: 0 0 1.1mm; padding-left: 3.5mm; }
+
+  /* --- рамки й позначки ------------------------------------------------- */
+  .box { border: 0.35mm solid #8a8a8a; border-radius: 1.6mm; padding: 1.4mm 2mm; background: #fff; min-width: 0; }
+  .box.dark { border-color: #3a3a3a; border-width: 0.45mm; }
+  .h { font-family: var(--caps); font-weight: 700; font-size: 7.6pt; letter-spacing: 0.04em; text-transform: lowercase; text-align: center; color: #333; border-bottom: 0.3mm solid #3a3a3a; padding-bottom: 0.6mm; margin-bottom: 1.2mm; }
+  .lbl { font-family: var(--caps); font-weight: 700; font-size: 6.4pt; color: #666; text-transform: lowercase; letter-spacing: 0.03em; }
+  .val { font-size: 10pt; font-weight: 500; }
+  .big { font-family: var(--serif); font-weight: 700; font-size: 17pt; line-height: 1; }
+  .muted, .sub { color: #777; }
+  .sub { font-size: 7.2pt; }
+  .dia { display: inline-block; width: 2.3mm; height: 2.3mm; border: 0.3mm solid #333; transform: rotate(45deg); margin: 0 0.9mm; vertical-align: 0.2mm; }
+  .dot { display: inline-block; width: 2.4mm; height: 2.4mm; border: 0.3mm solid #333; border-radius: 50%; vertical-align: -0.3mm; flex: none; }
+  .sq { display: inline-block; width: 2.6mm; height: 2.6mm; border: 0.3mm solid #333; border-radius: 0.4mm; margin-right: 0.8mm; vertical-align: -0.4mm; }
+  .dia.on, .dot.on, .sq.on { background: #333; }
+  /* Експертиза — кружечок з обідком: подвійний бонус майстерності. */
+  .dot.ex { box-shadow: 0 0 0 0.45mm #fff, 0 0 0 0.75mm #333; }
+  .line { border-bottom: 0.25mm solid #bbb; height: 4.6mm; }
+  .blank { display: inline-block; flex: 1; min-width: 12mm; border-bottom: 0.3mm solid #8a8a8a; height: 3.5mm; }
+  .flag { font-family: var(--caps); font-weight: 700; font-size: 5.8pt; color: #555; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { font-family: var(--caps); font-weight: 700; font-size: 6.4pt; color: #666; text-align: left; border-bottom: 0.3mm solid #8a8a8a; padding: 0.4mm 1mm; text-transform: lowercase; }
+  td { padding: 0.55mm 1mm; border-bottom: 0.25mm solid #ddd; vertical-align: top; }
+  td.c { text-align: center; white-space: nowrap; }
+  .kv { display: flex; justify-content: space-between; gap: 2mm; border-bottom: 0.25mm solid #ddd; padding: 0.5mm 0; }
+  .kv b { font-weight: 700; text-align: right; }
+
+  /* --- 1. бій ------------------------------------------------------------ */
+  /* Сторінка 1 — звичайний потік, колонки — таблицею, рамка володінь — притиснута до низу аркуша.
+     Сітка й flex у WeasyPrint роздають вільну висоту аркуша рамкам (шапка розтягувалася, рамки колонки
+     стискалися), тож висоту третьої колонки рахує print_fit.fit_2024_page, а не розкладка. */
+  .p1 { display: block; position: relative; }
+  .p1 > .top { margin-bottom: 2.2mm; }
+  .p1 > .prof { position: absolute; left: 0; right: 0; bottom: 0; }
+  @media screen { .p1 > .prof { left: 9mm; right: 9mm; bottom: 9mm; } }
+  .top > .ident { margin-bottom: 2.2mm; }
+  .ident .namerow { display: flex; align-items: baseline; gap: 3mm; border-bottom: 0.3mm solid #3a3a3a; padding-bottom: 0.5mm; }
+  .ident .namerow .name { flex: 1 1 auto; min-width: 0; }
+  .ident .namerow .lvl { flex: none; white-space: nowrap; }
+  .ident .namerow .lvl .big { font-size: 15pt; margin-left: 1mm; }
+  /* Шапка — flex, а не сітка: WeasyPrint не розуміє `grid-column: 1 / -1`. */
+  .ident .fields { display: flex; gap: 3mm; margin-top: 0.8mm; }
+  .ident .f { flex: 1 1 0; min-width: 0; }
+  .ident .name { font-family: var(--serif); font-weight: 700; font-size: 13pt; line-height: 1.15; }
+  .ident .f .val { display: block; font-size: 9pt; border-bottom: 0.25mm solid #ccc; }
+  .ident .f .lbl { display: block; margin-top: 0.3mm; }
+  .strip { display: grid; grid-template-columns: 18mm 44mm 19mm 30mm minmax(0, 1fr) minmax(0, 1fr) 34mm; gap: 2.2mm; }
+  .stat { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 1mm; text-align: center; min-height: 17mm; }
+  .stat .big { margin-top: auto; }
+  .marks { display: flex; align-items: center; justify-content: center; gap: 1.4mm; flex-wrap: wrap; }
+  .marks .dia, .marks .sq { margin: 0; }
+  .deaths { justify-content: flex-start; gap: 1.4mm; }
+  .deaths .marks { justify-content: flex-start; width: 100%; }
+  .deaths .w { width: 11mm; text-align: left; }
+  .unit { font-family: var(--sans); font-weight: 500; font-size: 8pt; margin-left: 0.6mm; }
+  .hp { display: flex; flex-direction: column; gap: 1mm; }
+  .hp .head { text-align: center; }
+  .hp .cells { flex: 1; display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 2mm; align-items: end; }
+  .hp .cell { display: flex; flex-direction: column; align-items: center; gap: 0.5mm; }
+  .hp .write { width: 100%; height: 7mm; border-bottom: 0.3mm solid #8a8a8a; }
+  .big.small { font-size: 14pt; line-height: 7mm; }
+  .passive { display: flex; flex-direction: column; gap: 0.5mm; padding-top: 1.4mm; }
+  .passive .head { text-align: center; margin-bottom: 0.3mm; }
+  .passive .pr { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 0.25mm solid #ddd; }
+  .passive .pr b { font-family: var(--serif); font-weight: 700; font-size: 11pt; line-height: 1.05; }
+
+  .body1 { display: table; width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+  .body1 > .col { display: table-cell; vertical-align: top; }
+  .body1 > .col:nth-child(1) { width: 36.2mm; padding-right: 2.2mm; }
+  .body1 > .col:nth-child(2) { width: 39.2mm; padding-right: 2.2mm; }
+  .body1 > .col > .box + .box { margin-top: 2.2mm; }
+  .col { display: flex; flex-direction: column; gap: 2.2mm; min-height: 0; min-width: 0; }
+  .ab { padding-bottom: 1mm; }
+  .ab .head { display: flex; align-items: center; gap: 2mm; margin-bottom: 1mm; }
+  .ab .mod { width: 12mm; height: 12mm; border: 0.45mm solid #3a3a3a; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  .ab .score { border: 0.3mm solid #8a8a8a; border-radius: 1mm; padding: 0 1.6mm; font-size: 9pt; font-weight: 500; text-align: center; }
+  .row { display: flex; align-items: center; gap: 1.2mm; padding: 0.35mm 0; }
+  .row .n { width: 5.2mm; text-align: right; font-weight: 500; border-bottom: 0.25mm solid #bbb; flex: none; }
+  .row .nm { flex: 1 1 auto; min-width: 0; }
+  /* «Перешкода» (важка броня) — під назвою навички: у вузькій колонці поруч вона виходила за рамку. */
+  .row .nm .flag { display: block; line-height: 1; }
+  .row.save { font-weight: 700; border-bottom: 0.25mm solid #ddd; padding-bottom: 0.8mm; margin-bottom: 0.4mm; }
+  .center { text-align: center; }
+  .exh .sq { width: 3.3mm; height: 3.3mm; }
+  .insp .sq { width: 4.5mm; height: 4.5mm; }
+
+  .conds .cg { display: flex; flex-wrap: wrap; gap: 1.2mm 5mm; align-items: center; }
+  .conds .cg > div { display: flex; align-items: center; gap: 1.2mm; white-space: nowrap; }
+  .conds .cg > .st { flex: 1; min-width: 40mm; }
+  .conds .cg b { font-family: var(--serif); font-weight: 700; }
+  /* Сталі ширини колонок: висоту таблиці рахує print_fit.fit_2024_page за знаками в колонці. */
+  .attacks table { table-layout: fixed; }
+  .attacks th:nth-child(1) { width: 36%; }
+  .attacks th:nth-child(2) { width: 12%; }
+  .attacks th:nth-child(3) { width: 20%; }
+  .attacks td.c { white-space: normal; }
+  .feat { overflow: hidden; }
+  .res { display: flex; gap: 1mm 4mm; flex-wrap: wrap; margin-bottom: 1.2mm; }
+  .res > span { white-space: nowrap; }
+  .toc { columns: 2; column-gap: 4mm; column-rule: 0.25mm solid #ddd; }
+  /* Довга назва переноситься, а не обрізається: висоту змісту рахує print_fit.fit_2024_page за рядками. */
+  .toc div { break-inside: avoid; padding: 0.4mm 0; line-height: 1.2; }
+  .toc .lv { font-size: 6.8pt; color: #777; }
+  .more { color: #777; font-size: 7pt; font-style: italic; margin-top: 0.8mm; }
+  .prof .k { font-family: var(--caps); font-weight: 700; font-size: 6.4pt; color: #666; margin-right: 1mm; }
+  .prof > div { margin-bottom: 0.9mm; }
+  .prof .gap { display: inline-block; width: 5mm; }
+  .prof .dia { margin: 0 1.3mm 0 2.2mm; }
+  .prof .note { font-size: 7.4pt; }
+
+  /* --- 2. персонаж ------------------------------------------------------- */
+  .p2 { grid-template-columns: 58mm minmax(0, 1fr); align-items: stretch; }
+  .p2 .col > .box:last-child { flex: 1; }
+  .page.flow .box { margin-bottom: 2.2mm; }
+  .txt { font-size: 8.2pt; }
+  .equip ul { margin: 0; padding-left: 0; list-style: none; columns: 2; column-gap: 5mm; }
+  .equip li { margin: 0 0 0.5mm; break-inside: avoid; padding-left: 4.4mm; text-indent: -4.4mm; }
+  .equip li .dia { margin: 0 1.4mm 0 0.6mm; }
+  .equip li .dia.off { border-color: transparent; }
+  .stash { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 5mm; margin-top: 2mm; }
+  .stash .line { display: flex; align-items: flex-end; gap: 1mm; }
+  .coins { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1.6mm; text-align: center; }
+  .coins .c { border: 0.3mm solid #8a8a8a; border-radius: 1mm; padding: 0.6mm 0; font-weight: 500; }
+
+  /* --- 3. закляття --------------------------------------------------------- */
+  .p3 { grid-template-rows: auto minmax(0, 1fr); }
+  .casting { display: grid; grid-template-columns: 1.1fr 1fr 1fr 1fr 2.4fr; gap: 2mm; }
+  .casting > .box { text-align: center; }
+  .casting.multi { grid-template-columns: minmax(0, 1fr) 62mm; align-items: start; }
+  .casting .cast-table { text-align: left; }
+  .cast-table td.num { font-family: var(--serif); font-weight: 700; font-size: 10.5pt; }
+  .cast-table th { text-align: center; }
+  .cast-table th:first-child, .cast-table th:nth-child(2) { text-align: left; }
+  .casting .slots { text-align: left; }
+  .slots .r { display: flex; justify-content: space-between; align-items: center; margin: 0.6mm 0; gap: 2mm; }
+  .p3body { display: grid; grid-template-columns: minmax(0, 1fr) 44mm; gap: 2.2mm; min-height: 0; }
+  .page.flow .p3body { display: block; }
+  .page.flow .side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.2mm; margin: 2.2mm 0; }
+  .spells { min-height: 0; overflow: hidden; }
+  .page.flow .spells { overflow: visible; }
+  .spells td { height: 5.6mm; }
+  .spells td.lv { width: 6mm; text-align: center; font-weight: 700; }
+  .spells .crm { white-space: nowrap; width: 15mm; }
+  .spells .crm .dia { margin: 0 1.1mm 0 0.5mm; }
+  .spells .prep { margin: 0 1.4mm 0 0.3mm; }
+  .spells tr { break-inside: avoid; }
+  .lvlsep { break-after: avoid; }
+  .lvlsep td { background: #f1f1f1; font-family: var(--caps); font-weight: 700; font-size: 6.6pt; color: #555; padding: 0.3mm 1mm; height: auto; }
+  .legend { font-size: 6.5pt; color: #999; margin-top: 1mm; }
+  .side .grow { flex: 1; }
+
+  /* --- 4. тексти вмінь ------------------------------------------------- */
+  .full { columns: 2; column-gap: 6mm; column-rule: 0.25mm solid #ddd; font-size: 8pt; text-align: justify; hyphens: auto; }
+  .full .group { font-family: var(--caps); font-weight: 700; font-size: 8pt; color: #333; text-transform: lowercase; border-bottom: 0.3mm solid #3a3a3a; margin: 2mm 0 1mm; padding-bottom: 0.4mm; break-after: avoid; text-align: left; }
+  .full .group:first-child { margin-top: 0; }
+  .full .entry { break-inside: avoid-column; }
+  .full .entry.long { break-inside: auto; }
+  .full h4 { font-family: var(--serif); font-weight: 700; font-size: 9.5pt; margin: 1.6mm 0 0.6mm; break-after: avoid; text-align: left; }
+  .full h5 { font-family: var(--caps); font-weight: 700; font-size: 7pt; color: #555; margin: 1mm 0 0.3mm; text-transform: lowercase; break-after: avoid; }
+  .full p { margin: 0 0 1mm; }
+  .full .src { font-size: 6.8pt; color: #888; font-weight: 400; font-family: var(--sans); }
+  .full .muted { font-style: italic; }
+  .rule-table { margin: 0.6mm 0 1.6mm; font-size: 7.4pt; }
+  .rule-table td { padding: 0.3mm 1mm 0.3mm 0; }
+</style>
+</head>
+<body>
+
+{# ============== 1. бій ============== #}
+<section class="page p1">
+  <div class="top">
+    <div class="box dark ident">
+        <div class="namerow"><div class="name">{{ v.name }}</div><div class="lvl"><span class="lbl">рівень</span><span class="big">{{ v.header[4].value }}</span></div></div>
+        <div class="fields">
+        <div class="f"><span class="val">{{ v.header[2].value }}</span><span class="lbl">передісторія</span></div>
+        <div class="f"><span class="val">{{ v.header[0].value }}</span><span class="lbl">клас</span></div>
+        <div class="f"><span class="val">{{ v.header[1].value }}</span><span class="lbl">вид</span></div>
+        <div class="f"><span class="val">{{ v.header[0].small or '—' }}</span><span class="lbl">підклас</span></div>
+        </div>
+    </div>
+    <div class="strip">
+      <div class="box dark stat"><div class="lbl">клас захисту</div><div class="big">{{ v.combat.ac }}</div><div class="marks"><span class="dia{{ ' on' if v.combat.shield }}"></span><span class="lbl">щит</span></div></div>
+      <div class="box dark hp">
+        <div class="lbl head">хіти</div>
+        <div class="cells">
+          <div class="cell"><div class="write"></div><div class="lbl">поточні</div></div>
+          <div class="cell"><div class="big small">{{ v.combat.hp_max }}</div><div class="lbl">максимум</div></div>
+          <div class="cell"><div class="write"></div><div class="lbl">тимчасові</div></div>
+        </div>
+      </div>
+      <div class="box stat"><div class="lbl">кості хітів</div><div class="val">{{ v.combat.hit_dice | replace('d', 'к') }}</div>{% if v.combat.hit_dice_total <= 10 %}<div class="marks">{{ squares(v.combat.hit_dice_total) }}</div>{% else %}<div class="lbl">витрачено <span class="blank" style="display:inline-block; width:6mm"></span></div>{% endif %}</div>
+      <div class="box stat deaths"><div class="lbl">кидки смерті</div>
+        <div class="marks"><span class="lbl w">успіхи</span>{% for i in range(3) %}<span class="dia{{ ' on' if i < v.combat.death_successes }}"></span>{% endfor %}</div>
+        <div class="marks"><span class="lbl w">провали</span>{% for i in range(3) %}<span class="dia{{ ' on' if i < v.combat.death_failures }}"></span>{% endfor %}</div>
+      </div>
+      <div class="box stat"><div class="lbl">ініціатива</div><div class="big">{{ v.combat.initiative }}</div></div>
+      <div class="box stat"><div class="lbl">швидкість</div><div class="big">{{ v.combat.speed }}<span class="unit">фт</span></div></div>
+      <div class="box passive"><div class="lbl head">пасивні</div>
+        {% for label, value in v.passives %}<div class="pr"><span>{{ label }}</span><b>{{ value }}</b></div>{% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="body1">
+    {% for half in [v.abilities[:3], v.abilities[3:]] %}
+    <div class="col">
+      {% if loop.first %}<div class="box center"><div class="lbl">бонус майстерності</div><div class="big" style="margin: 0.8mm 0">{{ v.proficiency_bonus }}</div></div>{% endif %}
+      {% for a in half %}
+      {% set save = (v.saves | selectattr('name', 'equalto', a.name) | first) %}
+      <div class="box ab">
+        <div class="h">{{ a.name }}</div>
+        <div class="head"><div class="mod big">{{ a.mod }}</div><div><div class="score">{{ a.score }}</div><div class="lbl">значення</div></div></div>
+        <div class="row save"><span class="dot{{ ' on' if save.proficient }}"></span><span class="n">{{ save.value }}</span>Рятівний кидок</div>
+        {% for s in v.skills | selectattr('ability', 'equalto', a.short) %}
+        <div class="row"><span class="dot{{ ' on' if s.proficient or s.expertise }}{{ ' ex' if s.expertise }}"></span><span class="n">{{ s.value }}</span><span class="nm">{{ s.name }}{% if s.disadvantage %}<span class="flag">перешкода</span>{% endif %}</span></div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+      {% if loop.first %}
+      <div class="box exh"><div class="h">виснаження</div><div class="center">{{ squares(6, v.combat.exhaustion) }}</div></div>
+      <div class="box insp center"><div class="h">героїчне натхнення</div><span class="sq{{ ' on' if v.inspiration }}"></span></div>
+      {% endif %}
+    </div>
+    {% endfor %}
+
+    <div class="col">
+      <div class="box conds">
+        <div class="h">стан і лічильники</div>
+        <div class="cg">
+          {% for t in v.trackers_2024 %}
+          <div>{{ t.title }}{% if t.unit %}, {{ t.unit }}{% endif %} {% if t.marks %}{{ marks(t.marks) }}{% elif t.big %}<b>{{ t.big }}</b>{% else %}<span class="blank"></span>{% endif %}</div>
+          {% endfor %}
+          <div class="st">Стани <span class="blank"></span></div>
+        </div>
+      </div>
+
+      <div class="box attacks">
+        <div class="h">зброя і бойові заговори{% if v.attacks_per_action > 1 %} · {{ v.attacks_per_action }} атаки за дію{% endif %}</div>
+        <table>
+          <tr><th>назва</th><th>бонус / КС</th><th>урон</th><th>нотатки</th></tr>
+          {% for a in v.attacks[:8] %}
+          <tr><td>{{ a.title }}{{ en(a) }}</td><td class="c">{{ a.bonus }}</td><td class="c">{{ a.damage }}</td><td class="sub">{{ [a.range if a.range and a.range != '—' else '', a.notes] | select | join('; ') }}</td></tr>
+          {% endfor %}
+          {% for i in range([0, 4 - v.attacks|length] | max) %}<tr><td>&nbsp;</td><td></td><td></td><td></td></tr>{% endfor %}
+        </table>
+        {% if v.attacks|length > 8 %}<div class="more">Ще {{ v.attacks|length - 8 }} — на сторінці заклять.</div>{% endif %}
+      </div>
+
+      <div class="box feat">
+        <div class="h">уміння і здібності</div>
+        {% if v.resources %}
+        <div class="res">
+          {% for r in v.resources %}
+          <span><b>{{ r.title }}</b> {% if r.boxes %}{{ squares(r.total) }}{% else %}<span class="blank" style="display:inline-block; width:10mm"></span> / {{ r.total }}{% endif %} <span class="lbl">/ {{ 'кор. відп.' if r.recharge.startswith('корот') else 'трив. відп.' }}</span></span>
+          {% endfor %}
+        </div>
+        {% endif %}
+        <div class="toc">
+          {% for f in v.toc_2024 %}<div><b>{{ f.title }}</b>{% if f.meta %} <span class="lv">{{ f.meta }}</span>{% endif %}</div>{% endfor %}
+        </div>
+        {% if v.toc_2024_more %}<div class="more">…і ще {{ v.toc_2024_more }}{% if detailed %} — на сторінці 4{% endif %}</div>{% endif %}
+        {% if detailed %}<div class="more">Повні тексти вмінь — на сторінці 4.</div>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="box prof">
+    <div class="h" style="text-align:left">володіння спорядженням</div>
+    <div><span class="k">обладунки</span>{% for m in v.training.armor %}<span class="dia{{ ' on' if m.on }}"></span>{{ m.label }} {% endfor %}
+      <span class="gap"></span><span class="k">зброя</span>{% for m in v.training.weapon %}<span class="dia{{ ' on' if m.on }}"></span>{{ m.label }} {% endfor %}{% if v.training.other_weapons %} · {{ v.training.other_weapons }}{% endif %}</div>
+    <div><span class="k">інструменти</span>{{ prof.get('Інструменти', '—') }}<span class="gap"></span><span class="k">мови</span>{{ prof.get('Мови', '—') }}</div>
+    {% if v.senses %}<div class="note"><span class="k">чуття й опір</span>{% for label, value in v.senses %}{{ label }} {{ value }}{{ ' · ' if not loop.last }}{% endfor %}</div>{% endif %}
+    {% for n in v.effect_notes_2024 %}<div class="note">{{ n }}</div>{% endfor %}
+    {% if v.effect_notes_2024_more %}<div class="more">…і ще {{ v.effect_notes_2024_more|length }}{% if detailed %} — на сторінці 4{% endif %}</div>{% endif %}
+  </div>
+</section>
+
+{# ============== 2. персонаж ============== #}
+{%- macro note_box(key, title, extra=None) -%}
+  <div class="box txt">
+    <div class="h">{{ title }}</div>
+    {%- set note = N.get(key) -%}
+    {%- if note and note.blocks %}{{ blocks(note.blocks) }}{% elif not extra %}{{ lines(4) }}{% endif -%}
+    {%- if extra %}{% for row in extra %}{% if row.blocks %}<p class="lbl">{{ row.title }}</p>{{ blocks(row.blocks) }}{% endif %}{% endfor %}{% endif -%}
+  </div>
+{%- endmacro -%}
+{%- macro background_box() -%}
+  <div class="box txt">
+    <div class="h">передісторія</div>
+    <p><b>{{ v.header[2].value }}</b>{% if v.header[3].value != '—' %} · <span class="lbl">світогляд</span> {{ v.header[3].value | lower }}{% endif %}</p>
+    {%- set note = N.get('backstory') -%}
+    {% if note and note.blocks %}{{ blocks(note.blocks) }}{% else %}{{ lines(6) }}{% endif %}
+  </div>
+{%- endmacro -%}
+{%- macro equipment_box() -%}
+  <div class="box equip">
+    <div class="h">спорядження</div>
+    <ul>
+      {% for i in v.inventory['items'] %}
+      <li><span class="dia{{ ' on' if i.equipped else ' off' }}"></span>{{ i.title }}{% if i.quantity and i.quantity > 1 %} ×{{ i.quantity }}{% endif %}{% if i.player_notes %} — <span class="muted">{{ i.player_notes }}</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% if not v.inventory['items'] %}{{ lines(8) }}{% endif %}
+    <div class="stash">
+      <div><span class="lbl">налаштування на магічні предмети ({{ v.inventory.attuned }} / {{ v.inventory.attunement_limit }})</span>
+        {% set attuned = v.inventory['items'] | selectattr('attuned') | list %}
+        {% for i in range(v.inventory.attunement_limit) %}<div class="line"><span class="dia{{ ' on' if i < attuned|length }}"></span>{% if i < attuned|length %}{{ attuned[i].title }}{% endif %}</div>{% endfor %}
+      </div>
+      <div><span class="lbl">монети</span>
+        <div class="coins">
+          {% for label, value in v.inventory.coins %}<div><div class="lbl">{{ label }}</div><div class="c">{{ value }}</div></div>{% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+{%- endmacro -%}
+<section class="page p2{{ ' flow' if v.p2_flow }}">
+  {% if v.p2_flow %}
+    {{ background_box() }}
+    {{ note_box('allies', 'союзники й організації') }}
+    {{ note_box('enemies', 'вороги') }}
+    {% if 'appearance' in N %}{{ note_box('appearance', 'зовнішність') }}{% endif %}
+    {{ note_box('notes', 'особисті якості й нотатки', extra_notes) }}
+    {{ equipment_box() }}
+  {% else %}
+  <div class="col">
+    {{ background_box() }}
+    {{ note_box('allies', 'союзники й організації') }}
+    {{ note_box('enemies', 'вороги') }}
+  </div>
+  <div class="col">
+    {% if 'appearance' in N %}{{ note_box('appearance', 'зовнішність') }}{% endif %}
+    {{ note_box('notes', 'особисті якості й нотатки', extra_notes) }}
+    {{ equipment_box() }}
+  </div>
+  {% endif %}
+</section>
+
+{# ============== 3. закляття, тіло, вантаж ============== #}
+{%- set sc = v.spellcasting -%}
+{%- set spell_rows = (sc.levels | map(attribute='spells') | map('length') | sum + sc.levels | length) if sc else 0 -%}
+{%- set multi = sc and sc.classes | length > 1 -%}
+{%- macro side() -%}
+  <div class="box">
+    <div class="h">тіло</div>
+    <div class="kv"><span>Стрибок у довжину</span><b>{{ v.jumps.long }} фт</b></div>
+    <div class="kv"><span>Стрибок у висоту</span><b>{{ v.jumps.high }} фт</b></div>
+    {% for label, value in v.senses %}<div class="kv"><span>{{ label }}</span><b>{{ value }}</b></div>{% endfor %}
+  </div>
+  <div class="box">
+    <div class="h">вантаж</div>
+    <div class="kv"><span>Може нести</span><b>{{ v.inventory.capacity or '—' }}{% if v.inventory.capacity %} фнт{% endif %}</b></div>
+    <div class="kv"><span>Тягнути, штовхати, піднімати</span><b>{{ v.inventory.push or '—' }}{% if v.inventory.push %} фнт{% endif %}</b></div>
+  </div>
+{%- endmacro -%}
+<section class="page p3{{ ' flow' if spell_rows > 38 }}">
+  <div class="casting{{ ' multi' if multi }}">
+    {% if multi %}
+    <div class="box cast-table">
+      <table>
+        <thead><tr><th>клас</th><th>характеристика</th><th>модифікатор</th><th>КС рятівного кидка</th><th>бонус атаки</th></tr></thead>
+        <tbody>
+        {% for c in sc.classes %}<tr><td><b>{{ c.name }}</b></td><td>{{ c.ability }}</td><td class="c num">{{ c.modifier }}</td><td class="c num">{{ c.dc }}</td><td class="c num">{{ c.attack }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="box"><div class="lbl">базова характеристика</div><div class="val" style="margin-top:1.5mm">{{ sc.classes | map(attribute='ability') | join(' / ') if sc and sc.classes else '—' }}</div></div>
+    <div class="box"><div class="lbl">модифікатор</div><div class="big">{{ sc.classes | map(attribute='modifier') | join(' / ') if sc and sc.classes else '' }}</div></div>
+    <div class="box"><div class="lbl">КС рятівного кидка</div><div class="big">{{ sc.classes | map(attribute='dc') | join(' / ') if sc and sc.classes else '' }}</div></div>
+    <div class="box"><div class="lbl">бонус атаки</div><div class="big">{{ sc.classes | map(attribute='attack') | join(' / ') if sc and sc.classes else '' }}</div></div>
+    {% endif %}
+    <div class="box slots">
+      <div class="h">комірки заклять</div>
+      {% if sc %}
+      {% for s in sc.slots %}<div class="r"><span><b>{{ s.level }} рівень</b></span><span>{{ squares(s.total) }}</span></div>{% endfor %}
+      {% if sc.pact %}<div class="r"><span><b>Магія угоди</b> — {{ sc.pact.level }} рівень</span><span>{{ squares(sc.pact.total) }} <span class="lbl">/ кор. відпочинок</span></span></div>{% endif %}
+      {% endif %}
+      {% if not sc or (not sc.slots and not sc.pact) %}{{ lines(2) }}{% endif %}
+    </div>
+  </div>
+  <div class="p3body">
+    {% if spell_rows > 38 %}<div class="side">{{ side() }}</div>{% endif %}
+    <div class="box spells">
+      <div class="h">заговори та закляття</div>
+      <table>
+        <thead><tr><th>рів.</th><th>назва</th><th>час</th><th>дистанція</th><th>к · р · м</th><th>нотатки</th></tr></thead>
+        <tbody>
+        {% if sc %}
+        {% for lv in sc.levels %}
+        <tr class="lvlsep"><td colspan="6">{{ lv.title }}</td></tr>
+        {% for s in lv.spells %}
+        <tr>
+          <td class="lv">{{ lv.level }}</td>
+          <td>{% if s.preparable %}<span class="dia prep{{ ' on' if s.prepared }}"></span>{% endif %}{{ s.title }}{{ en(s) }}</td>
+          <td>{{ s.time }}</td>
+          <td>{{ s.range }}</td>
+          <td class="crm"><span class="dia{{ ' on' if s.concentration }}"></span><span class="dia{{ ' on' if s.ritual }}"></span><span class="dia{{ ' on' if s.material }}"></span></td>
+          <td class="sub">{{ [s['class'] if multi else '', s.duration, s.damage, s.note] | select | join('; ') }}</td>
+        </tr>
+        {% endfor %}
+        {% endfor %}
+        {% endif %}
+        {% if spell_rows <= 38 %}
+        <tr class="lvlsep"><td colspan="6">вписати олівцем</td></tr>
+        {% for i in range([4, 37 - spell_rows] | max) %}<tr><td class="lv"></td><td></td><td></td><td></td><td class="crm"><span class="dia"></span><span class="dia"></span><span class="dia"></span></td><td></td></tr>{% endfor %}
+        {% endif %}
+        </tbody>
+      </table>
+      <div class="legend">к — концентрація · р — ритуал · м — матеріальний компонент{% if sc and sc.levels | map(attribute='spells') | sum(start=[]) | selectattr('preparable') | list %} · ромбик перед назвою — підготовлене{% endif %}</div>
+    </div>
+    {% if spell_rows <= 38 %}
+    <div class="col side">
+      {{ side() }}
+      <div class="box grow">
+        <div class="h">нотатки до магії</div>
+        {{ lines(28) }}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+{# ============== 4+. повні тексти ============== #}
+{% if detailed %}
+<section class="page flow">
+  <div class="full">
+    {% for g in v.features %}
+      <div class="group">{{ g.title }}</div>
+      {% for f in g['items'] %}
+      <div class="entry{{ ' long' if f.blocks|length > 6 }}"><h4>{{ f.title }}{% if f.en and o.show_originals %} <span class="src">{{ f.en }}</span>{% endif %}{% if f.meta %} <span class="src">· {{ f.meta }}</span>{% endif %}</h4>{{ blocks(f.blocks) }}</div>
+      {% endfor %}
+    {% endfor %}
+    {% if v.species_traits %}
+      <div class="group">Вид · {{ v.header[1].value }}</div>
+      {% for f in v.species_traits %}
+      <div class="entry{{ ' long' if f.blocks|length > 6 }}"><h4>{{ f.title }}{% if f.en and o.show_originals %} <span class="src">{{ f.en }}</span>{% endif %}</h4>{{ blocks(f.blocks) }}</div>
+      {% endfor %}
+    {% endif %}
+    {% if v.background and (v.background.feature or v.background.description) %}
+      <div class="group">Передісторія · {{ v.background.title }}</div>
+      {% if v.background.feature %}<div class="entry"><h4>{{ v.background.feature.title }}</h4>{{ blocks(v.background.feature_text) }}</div>{% endif %}
+      {% if v.background.description %}<div class="entry long">{{ blocks(v.background.description) }}</div>{% endif %}
+    {% endif %}
+    {% if v.effect_notes_2024_more %}
+      <div class="group">Примітки</div>
+      <div class="entry">{% for n in v.effect_notes_2024_more %}<p>{{ n }}</p>{% endfor %}</div>
+    {% endif %}
+    {% if v.trackers.notes %}
+      <div class="group">Лічильники</div>
+      {% for f in v.trackers.notes %}
+      <div class="entry{{ ' long' if f.blocks|length > 3 }}"><h4>{{ f.title }}{% if f.meta %} <span class="src">· {{ f.meta }}</span>{% endif %}</h4>{{ blocks(f.blocks) }}</div>
+      {% endfor %}
+    {% endif %}
+    {% if sc and sc.levels %}
+      {% for lv in sc.levels %}
+      <div class="group">Закляття · {{ lv.title }}</div>
+      {% for s in lv.spells %}
+      <div class="entry{{ ' long' if s.blocks|length > 4 }}"><h4>{{ s.title }}{% if s.en and o.show_originals %} <span class="src">{{ s.en }}</span>{% endif %}</h4>
+        <p class="src">{{ [s.school, s.time, s.range, s.duration, s.components, s.book] | select | join(' · ') }}</p>
+        {{ blocks(s.blocks) }}
+        {% if s.higher %}<p><b>На вищих рівнях.</b> {% for b in s.higher %}{{ b.text }} {% endfor %}</p>{% endif %}
+      </div>
+      {% endfor %}
+      {% endfor %}
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+</body>
+</html>

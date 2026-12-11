@@ -213,6 +213,26 @@ function readPrintLooks(): boolean {
   }
 }
 
+/** Макет друку: наш аркуш або на зразок аркуша 2024 року. */
+type PrintLayout = "classic" | "2024";
+const PRINT_LAYOUT_KEY = "dndsheet.print.layout";
+
+function readPrintLayout(): PrintLayout {
+  try {
+    return window.localStorage.getItem(PRINT_LAYOUT_KEY) === "2024" ? "2024" : "classic";
+  } catch {
+    return "classic";
+  }
+}
+
+function savePrintLayout(value: PrintLayout): void {
+  try {
+    window.localStorage.setItem(PRINT_LAYOUT_KEY, value);
+  } catch {
+    // приватний режим без сховища: вибір діє до перезавантаження
+  }
+}
+
 function savePrintLooks(value: boolean): void {
   try {
     window.localStorage.setItem(PRINT_LOOKS_KEY, value ? "on" : "off");
@@ -247,7 +267,16 @@ export function CharacterView({
     setPrintLooksState(value);
     savePrintLooks(value);
   };
-  const printQuery = printLooks ? "" : "?appearance=false";
+  // Макет друку теж запам'ятовується; типовий — наш аркуш.
+  const [printLayout, setPrintLayoutState] = useState<PrintLayout>(() => readPrintLayout());
+  const setPrintLayout = (value: PrintLayout) => {
+    setPrintLayoutState(value);
+    savePrintLayout(value);
+  };
+  const printParams = [printLooks ? "" : "appearance=false", printLayout === "2024" ? "layout=2024" : ""].filter(
+    Boolean,
+  );
+  const printQuery = printParams.length ? `?${printParams.join("&")}` : "";
   const [sheet, setSheet] = useState<SheetViewPayload>(initial);
   const [tab, setTab] = useState(initialTab ?? "actions");
   const [error, setError] = useState<string | null>(null);
@@ -869,6 +898,16 @@ export function CharacterView({
                 <input type="checkbox" checked={printLooks} onChange={(event) => setPrintLooks(event.target.checked)} />
                 зовнішність
               </label>
+              <select
+                className="sheet-export__layout"
+                aria-label="макет друку"
+                title="Макет аркуша: наш або на зразок аркуша 2024 року (бій, персонаж, закляття, тексти вмінь)"
+                value={printLayout}
+                onChange={(event) => setPrintLayout(event.target.value as PrintLayout)}
+              >
+                <option value="classic">макет: наш</option>
+                <option value="2024">макет: 2024</option>
+              </select>
             </div>
           </div>
         ) : (
@@ -943,6 +982,16 @@ export function CharacterView({
                   />
                   зовнішність
                 </label>
+                <select
+                  className="sheet-export__layout"
+                  aria-label="макет друку"
+                  title="Макет аркуша: наш або на зразок аркуша 2024 року (бій, персонаж, закляття, тексти вмінь)"
+                  value={printLayout}
+                  onChange={(event) => setPrintLayout(event.target.value as PrintLayout)}
+                >
+                  <option value="classic">макет: наш</option>
+                  <option value="2024">макет: 2024</option>
+                </select>
               </div>
             </div>
           </>

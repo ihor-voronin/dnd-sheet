@@ -32,6 +32,8 @@ from dndsheet.sheets.domain.document import SheetDocument
 
 DEFAULT_TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 FONTS_DIR = DEFAULT_TEMPLATES_DIR / "fonts"
+#: Макети друку аркуша: наш (типовий) і «2024» — на зразок аркуша Книги гравця 2024 року.
+PRINT_LAYOUTS = {"classic": "character.html.jinja", "2024": "character_2024.html.jinja"}
 
 
 @lru_cache(maxsize=1)
@@ -84,16 +86,22 @@ class PdfRenderer:
     # --- лист персонажа для друку -------------------------------------------
 
     def character_html(
-        self, view: Mapping[str, Any], options: RenderOptions | None = None, *, detailed: bool = True
+        self,
+        view: Mapping[str, Any],
+        options: RenderOptions | None = None,
+        *,
+        detailed: bool = True,
+        layout: str = "classic",
     ) -> str:
         """HTML аркуша з даних `print_view`.
 
         Спершу аркуш для гри (головна, закляття, спорядження й нотатки), далі —
         додаткові аркуші з повними текстами умінь, особливостей і заклять.
-        `detailed=False` лишає лише аркуш для гри.
+        `detailed=False` лишає лише аркуш для гри. `layout="2024"` — макет
+        на зразок аркуша 2024 року: бій, персонаж, закляття, тексти вмінь.
         """
         opts = options or RenderOptions()
-        template = self._env.get_template("character.html.jinja")
+        template = self._env.get_template(PRINT_LAYOUTS.get(layout, PRINT_LAYOUTS["classic"]))
         return template.render(v=view, o=opts, font=_font_urls(), detailed=detailed)
 
     def render_character(
@@ -102,9 +110,10 @@ class PdfRenderer:
         options: RenderOptions | None = None,
         *,
         detailed: bool = True,
+        layout: str = "classic",
         filename: str = "character-sheet.pdf",
     ) -> RenderResult:
-        pdf_bytes = self._write_pdf(self.character_html(view, options, detailed=detailed))
+        pdf_bytes = self._write_pdf(self.character_html(view, options, detailed=detailed, layout=layout))
         return RenderResult(format=self.format, content=pdf_bytes, media_type="application/pdf", filename=filename)
 
     def _write_pdf(self, html: str) -> bytes:
