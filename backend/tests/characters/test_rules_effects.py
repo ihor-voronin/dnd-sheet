@@ -317,3 +317,13 @@ def test_shillelagh_uses_wisdom_and_d8(rules, compendium) -> None:
     druid.learn_spell(KnownSpell(name_en="Shillelagh", level=0, class_key="druid"))
     row = _attacks(druid, compendium)["Quarterstaff (Shillelagh)"]
     assert row["ability"] == "wis" and row["damage"].startswith("1d8+3")
+
+
+def test_unarmed_strike_damage_is_one_number(rules, compendium) -> None:
+    """Удар без зброї: 1 + Сила одним числом (PHB, p. 195), не «1-1» і не менше 0."""
+    weak = make_character(rules, abilities=_scores(str=8, dex=10), classes=[CharacterClass("wizard", 1)])
+    assert _attacks(weak, compendium)["Unarmed Strike"]["damage"] == "0 bludgeoning"
+    strong = make_character(rules, abilities=_scores(str=16, dex=10), classes=[CharacterClass("fighter", 1)])
+    assert _attacks(strong, compendium)["Unarmed Strike"]["damage"] == "4 bludgeoning"
+    feeble = make_character(rules, abilities=_scores(str=1, dex=10), classes=[CharacterClass("wizard", 1)])
+    assert _attacks(feeble, compendium)["Unarmed Strike"]["damage"] == "0 bludgeoning"

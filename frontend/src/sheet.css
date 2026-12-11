@@ -158,6 +158,15 @@ body.board {
   gap: 8px;
 }
 
+.sheet-export__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--sheet-dim);
+  font-size: 13px;
+  cursor: pointer;
+}
+
 .sheet-export__label {
   margin-right: 2px;
   color: var(--sheet-dim);

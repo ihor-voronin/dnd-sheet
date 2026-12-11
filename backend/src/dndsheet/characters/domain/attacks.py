@@ -86,7 +86,11 @@ def attack_profile(
             ability, modifier = other, value
     if min_die and die_size(min_die) > die_size(dice):
         dice = min_die
-    damage = dice + (f"{modifier:+d}" if modifier else "")
+    if dice.isdigit():
+        # Удар без зброї: 1 + модифікатор Сили одним числом (PHB, p. 195), не менше 0.
+        damage = str(max(0, int(dice) + modifier))
+    else:
+        damage = dice + (f"{modifier:+d}" if modifier else "")
     if damage_type:
         damage = f"{damage} {damage_type}"
     return AttackProfile(

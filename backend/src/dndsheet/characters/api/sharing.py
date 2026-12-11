@@ -52,20 +52,28 @@ def shared_version(token: str, request: Request) -> dict[str, int]:
 
 
 @router.get("/{token}/print", response_class=HTMLResponse)
-def shared_print(token: str, request: Request, originals: bool = True, detailed: bool = True) -> HTMLResponse:
+def shared_print(
+    token: str, request: Request, originals: bool = True, detailed: bool = True, appearance: bool = True
+) -> HTMLResponse:
     character = _character(request, token)
     html = _print_renderer(request).character_html(
-        _print_view(request, character), RenderOptions(show_originals=originals), detailed=detailed
+        _print_view(request, character, appearance=appearance),
+        RenderOptions(show_originals=originals),
+        detailed=detailed,
     )
     return HTMLResponse(html)
 
 
 @router.get("/{token}/export/pdf")
-def shared_pdf(token: str, request: Request, originals: bool = True, detailed: bool = True) -> Response:
+def shared_pdf(
+    token: str, request: Request, originals: bool = True, detailed: bool = True, appearance: bool = True
+) -> Response:
     character = _character(request, token)
     try:
         result = _print_renderer(request).render_character(
-            _print_view(request, character), RenderOptions(show_originals=originals), detailed=detailed
+            _print_view(request, character, appearance=appearance),
+            RenderOptions(show_originals=originals),
+            detailed=detailed,
         )
     except RendererUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
