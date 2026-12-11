@@ -202,6 +202,25 @@ function telegramFile(path: string, fileName?: string, needsLink = true) {
 /** Що з homebrew лягає у «Власні вміння»: усе, крім заклять і предметів. */
 const HOMEBREW_FEATURES = ["class", "subclass", "species", "background", "feat", "optionalfeature"] as const;
 
+const PRINT_LOOKS_KEY = "dndsheet.print.appearance";
+
+/** Чи друкувати «Зовнішність» (за замовчуванням — так; localStorage може бути недоступний). */
+function readPrintLooks(): boolean {
+  try {
+    return window.localStorage.getItem(PRINT_LOOKS_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+function savePrintLooks(value: boolean): void {
+  try {
+    window.localStorage.setItem(PRINT_LOOKS_KEY, value ? "on" : "off");
+  } catch {
+    // приватний режим без сховища: вибір діє до перезавантаження
+  }
+}
+
 export function CharacterView({
   initial,
   initialTab,
@@ -222,6 +241,13 @@ export function CharacterView({
   // На телефоні дії з листом (відпочинок, рівень, експорт) сховані під одну кнопку:
   // за столом першими мають бути хіти й атаки, а не ряд службових кнопок.
   const [actionsOpen, setActionsOpen] = useState(false);
+  // Друкувати нотатку «Зовнішність»: вибір запам'ятовується в цьому браузері.
+  const [printLooks, setPrintLooksState] = useState(() => readPrintLooks());
+  const setPrintLooks = (value: boolean) => {
+    setPrintLooksState(value);
+    savePrintLooks(value);
+  };
+  const printQuery = printLooks ? "" : "?appearance=false";
   const [sheet, setSheet] = useState<SheetViewPayload>(initial);
   const [tab, setTab] = useState(initialTab ?? "actions");
   const [error, setError] = useState<string | null>(null);
@@ -814,10 +840,10 @@ export function CharacterView({
               {pdfReady ? (
                 <a
                   className="sheet-btn sheet-btn--link sheet-btn--primary"
-                  href={`/api/v1/shared/${encodeURIComponent(shareToken ?? "")}/export/pdf`}
+                  href={`/api/v1/shared/${encodeURIComponent(shareToken ?? "")}/export/pdf${printQuery}`}
                   download
                   onClick={telegramFile(
-                    `/api/v1/shared/${encodeURIComponent(shareToken ?? "")}/export/pdf`,
+                    `/api/v1/shared/${encodeURIComponent(shareToken ?? "")}/export/pdf${printQuery}`,
                     pdfName,
                     false,
                   )}
@@ -827,14 +853,22 @@ export function CharacterView({
               ) : null}
               <a
                 className="sheet-btn sheet-btn--link"
-                href={`/api/v1/shared/${encodeURIComponent(shareToken ?? "")}/print`}
-                onClick={telegramFile(`/api/v1/shared/${encodeURIComponent(shareToken ?? "")}/print`, undefined, false)}
+                href={`/api/v1/shared/${encodeURIComponent(shareToken ?? "")}/print${printQuery}`}
+                onClick={telegramFile(
+                  `/api/v1/shared/${encodeURIComponent(shareToken ?? "")}/print${printQuery}`,
+                  undefined,
+                  false,
+                )}
                 target="_blank"
                 rel="noopener noreferrer"
                 title="Аркуш у вкладці браузера — друк через Ctrl+P"
               >
                 у браузері
               </a>
+              <label className="sheet-export__toggle" title="Нотатка «Зовнішність» на сторінці нотаток">
+                <input type="checkbox" checked={printLooks} onChange={(event) => setPrintLooks(event.target.checked)} />
+                зовнішність
+              </label>
             </div>
           </div>
         ) : (
@@ -882,9 +916,9 @@ export function CharacterView({
                   <>
                     <a
                       className="sheet-btn sheet-btn--link"
-                      href={exportUrl(id, "pdf")}
+                      href={`${exportUrl(id, "pdf")}${printQuery}`}
                       download
-                      onClick={telegramFile(exportUrl(id, "pdf"), pdfName)}
+                      onClick={telegramFile(`${exportUrl(id, "pdf")}${printQuery}`, pdfName)}
                       title="Аркуш для гри (головна, закляття, спорядження) і додаткові аркуші з повними текстами умінь і заклять"
                     >
                       PDF
@@ -893,14 +927,22 @@ export function CharacterView({
                 ) : null}
                 <a
                   className="sheet-btn sheet-btn--link"
-                  href={`/api/v1/characters/${encodeURIComponent(id)}/print`}
-                  onClick={telegramFile(`/api/v1/characters/${encodeURIComponent(id)}/print`)}
+                  href={`/api/v1/characters/${encodeURIComponent(id)}/print${printQuery}`}
+                  onClick={telegramFile(`/api/v1/characters/${encodeURIComponent(id)}/print${printQuery}`)}
                   target="_blank"
                   rel="noopener noreferrer"
                   title="Той самий аркуш у вкладці браузера — друк через Ctrl+P"
                 >
                   Друк
                 </a>
+                <label className="sheet-export__toggle" title="Нотатка «Зовнішність» на сторінці нотаток">
+                  <input
+                    type="checkbox"
+                    checked={printLooks}
+                    onChange={(event) => setPrintLooks(event.target.checked)}
+                  />
+                  зовнішність
+                </label>
               </div>
             </div>
           </>

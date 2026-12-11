@@ -48,7 +48,7 @@ def _range_label(profile: WeaponProfile) -> str:
     return "5 feet"
 
 
-_DAMAGE = re.compile(r"^(\d+d\d+)([+-]\d+)?(.*)$")
+_DAMAGE = re.compile(r"^(\d+d\d+|\d+)([+-]\d+)?(.*)$")
 
 
 def attacks_for(
@@ -421,6 +421,8 @@ def _add_damage(damage: str, bonus: int) -> str:
     if not match:
         return damage
     total = int(match.group(2) or 0) + bonus
+    if match.group(1).isdigit():  # урон одним числом (удар без зброї): «1» + 2 → «3»
+        return f"{max(0, int(match.group(1)) + total)}{match.group(3)}"
     sign = f"{total:+d}" if total else ""
     return f"{match.group(1)}{sign}{match.group(3)}"
 

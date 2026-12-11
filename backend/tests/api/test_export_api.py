@@ -189,3 +189,13 @@ def test_detailed_pdf_is_either_bytes_or_honest_503(client: TestClient) -> None:
     else:
         assert response.content.startswith(b"%PDF")
         assert "filename*=UTF-8''" in response.headers["content-disposition"]
+
+
+def test_print_can_leave_out_appearance(client: TestClient) -> None:
+    """Перемикач «зовнішність»: без нього нотатки «Зовнішність» на аркуші немає."""
+    character_id = _export_character(client)
+    full = client.get(f"/api/v1/characters/{character_id}/print").text
+    assert "шрам на щоці" in full and "Зовнішність" in full
+    bare = client.get(f"/api/v1/characters/{character_id}/print", params={"appearance": "false"}).text
+    assert "шрам на щоці" not in bare and "Зовнішність" not in bare
+    assert "Історія персонажа" in bare  # інші нотатки на місці

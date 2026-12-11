@@ -67,6 +67,18 @@ describe("character sheet", () => {
     expect(within(block).queryByRole("button", { name: /Зберегти/ })).not.toBeInTheDocument();
   });
 
+  it("lets a player leave the appearance note out of print", async () => {
+    window.localStorage.removeItem("dndsheet.print.appearance");
+    const { user } = await openSheet("fighter-1");
+    const print = screen.getByRole("link", { name: "Друк" });
+    expect(print.getAttribute("href")).not.toContain("appearance");
+    await user.click(screen.getByRole("checkbox", { name: "зовнішність" }));
+    expect(print.getAttribute("href")).toMatch(/\/print\?appearance=false$/);
+    // Вибір запам'ятовується: наступний лист відкривається без зовнішності.
+    expect(window.localStorage.getItem("dndsheet.print.appearance")).toBe("off");
+    window.localStorage.removeItem("dndsheet.print.appearance");
+  });
+
   it("lets a rogue pick expertise", async () => {
     const { user } = await openSheet("rogue-6");
     const picker = document.querySelector(".expertise") as HTMLElement;

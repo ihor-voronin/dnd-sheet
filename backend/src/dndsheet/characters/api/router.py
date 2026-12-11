@@ -1388,6 +1388,7 @@ def character_export(
     request: Request,
     originals: bool = True,
     detailed: bool = True,
+    appearance: bool = True,
 ) -> Response:
     """Лист гравця у PDF або Markdown — зі станом, а не з демо-персонажа.
 
@@ -1399,7 +1400,9 @@ def character_export(
     except DomainError as exc:
         raise _http_error(exc) from exc
     if render_format == "pdf":
-        return _character_pdf(request, character, RenderOptions(show_originals=originals), detailed=detailed)
+        return _character_pdf(
+            request, character, RenderOptions(show_originals=originals), detailed=detailed, appearance=appearance
+        )
     computed = DerivedStatsCalculator().compute(character)
     document = build_sheet_document(
         character,
@@ -1417,11 +1420,12 @@ def character_export(
 # ---------------------------------------------------------------------------
 
 
-def _print_view(request: Request, character) -> dict:  # noqa: ANN001 — Character
+def _print_view(request: Request, character, *, appearance: bool = True) -> dict:  # noqa: ANN001 — Character
+    """Дані аркуша; `appearance=False` — без нотатки «Зовнішність» (гравець не хоче її друкувати)."""
     sheet = _sheet_payload(request, character)
     species_key = (sheet["character"].get("species") or {}).get("key") or ""
     mechanics = request.app.state.rules.species_mechanics(species_key) if species_key else None
-    return build_print_view(
+    view = build_print_view(
         sheet,
         compendium=_compendium(request),
         display_name=_display_name,
@@ -1429,6 +1433,9 @@ def _print_view(request: Request, character) -> dict:  # noqa: ANN001 — Charac
         species_cache=getattr(request.app.state, "species_cache", {}),
         feat_titles=_feat_titles(request),
     )
+    if not appearance:
+        view["notes"] = [note for note in view["notes"] if note["key"] != "appearance"]
+    return view
 
 
 def _print_renderer(request: Request):  # noqa: ANN202 — PdfRenderer
@@ -1441,10 +1448,14 @@ def _print_renderer(request: Request):  # noqa: ANN202 — PdfRenderer
     return renderer
 
 
-def _character_pdf(request: Request, character, options: RenderOptions, *, detailed: bool = True) -> Response:  # noqa: ANN001
+def _character_pdf(  # noqa: ANN001
+    request: Request, character, options: RenderOptions, *, detailed: bool = True, appearance: bool = True
+) -> Response:
     renderer = _print_renderer(request)
     try:
-        result = renderer.render_character(_print_view(request, character), options, detailed=detailed)
+        result = renderer.render_character(
+            _print_view(request, character, appearance=appearance), options, detailed=detailed
+        )
     except RendererUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except RendererError as exc:
@@ -1459,7 +1470,7 @@ def _character_pdf(request: Request, character, options: RenderOptions, *, detai
 
 @router.get("/{character_id}/print", response_class=HTMLResponse)
 def character_print(
-    character_id: str, request: Request, originals: bool = True, detailed: bool = True
+    character_id: str, request: Request, originals: bool = True, detailed: bool = True, appearance: bool = True
 ) -> HTMLResponse:
     """Той самий аркуш, що й PDF, як сторінка: друк із браузера (Ctrl+P) працює і без WeasyPrint."""
     try:
@@ -1467,7 +1478,9 @@ def character_print(
     except DomainError as exc:
         raise _http_error(exc) from exc
     html = _print_renderer(request).character_html(
-        _print_view(request, character), RenderOptions(show_originals=originals), detailed=detailed
+        _print_view(request, character, appearance=appearance),
+        RenderOptions(show_originals=originals),
+        detailed=detailed,
     )
     return HTMLResponse(html)
 
