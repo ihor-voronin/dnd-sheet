@@ -15,7 +15,7 @@ import re
 from typing import Any, Callable, Iterable, Mapping
 
 from dndsheet.characters.api import uk_text
-from dndsheet.characters.api.print_fit import fit_main_page
+from dndsheet.characters.api.print_fit import fit_2024_page, fit_main_page
 from dndsheet.characters.api.species_traits import species_details
 from dndsheet.compendium.application.service import CompendiumService
 from dndsheet.compendium.domain.entry import Category
@@ -350,7 +350,9 @@ def build_print_view(
     species_parent: str | None = None,
     species_cache: dict[str, Any] | None = None,
     feat_titles: Mapping[str, str] | None = None,
+    appearance: bool = True,
 ) -> dict[str, Any]:
+    """Дані аркуша для друку; `appearance=False` — без нотатки «Зовнішність» (гравець не хоче її друкувати)."""
     character = sheet["character"]
     item_names = uk_text.read("items").get("names", {})
 
@@ -464,6 +466,8 @@ def build_print_view(
             for resource in sheet.get("feature_resources", [])
         ],
         "proficiencies": _proficiencies(sheet.get("proficiencies", []), item_name),
+        "training": _training(sheet.get("proficiencies", []), item_name),
+        "jumps": _jumps(sheet["abilities"]["str"]),
         "features": _features(sheet, display_name, feat_titles or {}),
         "species_traits": _homebrew_traits(species)
         if species.get("homebrew")
@@ -471,9 +475,13 @@ def build_print_view(
         "background": _background(background),
         "spellcasting": _spellcasting(sheet, display_name, compendium),
         "inventory": _inventory(sheet, item_name),
-        "notes": _notes(sheet["state"].get("notes") or {}),
+        "notes": [
+            note for note in _notes(sheet["state"].get("notes") or {}) if appearance or note["key"] != "appearance"
+        ],
         "trackers": _trackers(sheet.get("trackers") or []),
     }
+    # Макет «2024» рахує свою головну сторінку до `fit_main_page`: та переносить трекери між сторінками.
+    fit_2024_page(view)
     fit_main_page(view)
     return view
 
@@ -605,9 +613,12 @@ def _combat(sheet: Mapping[str, Any]) -> dict[str, Any]:
         "hp_temp": hp.get("temporary") or 0,
         "hit_dice": " + ".join(f"{info['total']}{die}" for die, info in dice.items()),
         "hit_dice_left": " + ".join(f"{info['total'] - info['used']}{die}" for die, info in dice.items()),
+        "hit_dice_total": sum(int(info["total"]) for info in dice.values()),
         "death_successes": sheet["state"]["death_saves"].get("successes", 0),
         "death_failures": sheet["state"]["death_saves"].get("failures", 0),
         "exhaustion": sheet["state"].get("exhaustion", 0),
+        # Макет «2024»: позначка щита біля КЗ.
+        "shield": any(part.get("label") == "shield" for part in sheet["armor_class"].get("parts", [])),
     }
 
 
@@ -676,6 +687,39 @@ def _proficiencies(
             groups[kind].append(label)
     titles = {"armor": "Броня", "weapon": "Зброя", "tool": "Інструменти", "language": "Мови"}
     return [(titles[kind], ", ".join(values)) for kind, values in groups.items() if values]
+
+
+#: Позначки-ромбики «володіння спорядженням» у макеті «2024» (як на аркуші 2024 року).
+TRAINING_MARKS = (
+    ("armor", "light", "легкі"),
+    ("armor", "medium", "середні"),
+    ("armor", "heavy", "важкі"),
+    ("armor", "shield", "щити"),
+    ("weapon", "simple", "проста"),
+    ("weapon", "martial", "воєнна"),
+)
+
+
+def _training(rows: Iterable[Mapping[str, Any]], item_name: Callable[..., dict[str, str]]) -> dict[str, Any]:
+    """Броня й зброя для ромбиків: категорії з позначкою, решта зброї (окремі види) — текстом поруч."""
+    owned = {(str(row.get("kind")), str(row.get("value", "")).strip().casefold()) for row in rows}
+    marks: dict[str, Any] = {"armor": [], "weapon": []}
+    for kind, value, label in TRAINING_MARKS:
+        marks[kind].append({"label": label, "on": (kind, value) in owned})
+    categories = {value for kind, value, _ in TRAINING_MARKS if kind == "weapon"}
+    other: list[str] = []
+    for kind, value in sorted(owned):
+        if kind == "weapon" and value not in categories:
+            label = TRAINING.get(value) or _weapon_label(value, item_name)
+            if label not in other:
+                other.append(label)
+    marks["other_weapons"] = ", ".join(other)
+    return marks
+
+
+def _jumps(strength: Mapping[str, Any]) -> dict[str, int]:
+    """Стрибок із розбігу: у довжину — значення Сили, у висоту — 3 + модифікатор Сили (PHB, p. 182)."""
+    return {"long": int(strength["total"]), "high": max(0, 3 + int(strength["modifier"]))}
 
 
 def _weapon_label(value: str, item_name: Callable[..., dict[str, str]]) -> str:
@@ -975,6 +1019,14 @@ def _spellcasting(
                 "duration": units(spell.get("duration")),
                 "components": spell.get("components") or "",
                 "components_short": components_short(spell.get("components")),
+                # Макет «2024»: ромбики к · р · м і короткий урон у нотатках таблиці.
+                "concentration": bool(spell.get("concentration")),
+                "ritual": bool(spell.get("ritual")),
+                "material": "М" in components_short(spell.get("components")).split(", "),
+                "damage": damage_text(
+                    f"{(spell.get('damage') or {}).get('dice', '')} {(spell.get('damage') or {}).get('type') or ''}"
+                ).strip(),
+                "note": str(spell.get("note") or ""),
                 "tags": " ".join(tags),
                 "class": (
                     _uk(display_name(spell.get("class_key", "").title()))
@@ -1038,6 +1090,7 @@ def _spellcasting(
             {
                 "name": _uk(display_name(entry.get("name_en") or "")),
                 "ability": DEMO_ABILITIES[Ability(entry["ability"])][0] if entry.get("ability") else "—",
+                "modifier": signed(sheet["abilities"][entry["ability"]]["modifier"]) if entry.get("ability") else "—",
                 "dc": entry.get("save_dc"),
                 "attack": signed(entry.get("attack_bonus")),
                 "mode": "готує" if entry.get("prepares") else "знає",
@@ -1065,6 +1118,7 @@ def _inventory(sheet: Mapping[str, Any], item_name: Callable[..., dict[str, str]
             marks.append("зброя угоди")
         notes = str(item.get("notes") or "")
         notes = re.sub(r"^від (класу|передісторії)( · )?", "", notes).strip()
+        own_notes = notes
         # Книга предмета — першою (чип книги, як на листі); далі нотатка гравця й подяка homebrew.
         notes = " · ".join(part for part in (row_book(item), notes, *credit_lines(item)) if part)
         items.append(
@@ -1078,6 +1132,9 @@ def _inventory(sheet: Mapping[str, Any], item_name: Callable[..., dict[str, str]
                 "quantity": item.get("quantity", 1),
                 "weight": item.get("weight_lb") or 0,
                 "marks": ", ".join(marks),
+                "equipped": bool(item.get("equipped")),
+                "attuned": bool(item.get("attuned")),
+                "player_notes": own_notes,
                 "notes": notes,
             }
         )
@@ -1088,6 +1145,10 @@ def _inventory(sheet: Mapping[str, Any], item_name: Callable[..., dict[str, str]
         "coins": [(label, money.get(code, 0)) for code, label in COINS],
         "weight": round(float(carrying.get("weight") or 0), 1),
         "capacity": carrying.get("capacity"),
+        # Тягнути, штовхати, піднімати — удвічі більше за вантажопідйомність (PHB, p. 176).
+        "push": carrying["capacity"] * 2 if carrying.get("capacity") else None,
+        "attuned": sum(1 for item in inventory.get("items", []) if item.get("attuned")),
+        "attunement_limit": sheet.get("attunement_limit") or 3,
     }
 
 

@@ -158,6 +158,18 @@ body.board {
   gap: 8px;
 }
 
+/* Макет друку: компактний список поруч із «зовнішністю». */
+.sheet-export__layout {
+  font: inherit;
+  font-size: 13px;
+  color: var(--sheet-dim);
+  background: transparent;
+  border: 1px solid var(--field-line);
+  border-radius: 6px;
+  padding: 2px 4px;
+  cursor: pointer;
+}
+
 .sheet-export__toggle {
   display: inline-flex;
   align-items: center;

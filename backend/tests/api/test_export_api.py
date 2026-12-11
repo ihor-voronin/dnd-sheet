@@ -199,3 +199,26 @@ def test_print_can_leave_out_appearance(client: TestClient) -> None:
     bare = client.get(f"/api/v1/characters/{character_id}/print", params={"appearance": "false"}).text
     assert "шрам на щоці" not in bare and "Зовнішність" not in bare
     assert "Історія персонажа" in bare  # інші нотатки на місці
+
+
+def test_print_layout_2024(client: TestClient) -> None:
+    """Макет «2024»: бій, персонаж, закляття з тілом і вантажем, тексти вмінь — і без зовнішності на вимогу."""
+    character_id = _export_character(client)
+    url = f"/api/v1/characters/{character_id}/print"
+    html = client.get(url, params={"layout": "2024"}).text
+    for label in ("кидки смерті", "стан і лічильники", "зброя і бойові заговори", "заговори та закляття", "вантаж"):
+        assert label in html
+    # Сила 16 (людина +1): несе 240 фнт, тягнути й піднімати — удвічі більше; без кольору й без «перевантаження».
+    assert "240 фнт" in html and "480 фнт" in html
+    assert "перевантаж" not in html
+    assert "шрам на щоці" in html and "зовнішність" in html
+    assert "Додатковий аркуш" not in html  # це наш макет
+    bare = client.get(url, params={"layout": "2024", "appearance": "false", "detailed": "false"}).text
+    assert "шрам на щоці" not in bare and "зовнішність" not in bare
+    assert "Повні тексти вмінь" not in bare
+
+
+def test_print_layout_must_be_known(client: TestClient) -> None:
+    character_id = _export_character(client)
+    response = client.get(f"/api/v1/characters/{character_id}/print", params={"layout": "1999"})
+    assert response.status_code == 422
