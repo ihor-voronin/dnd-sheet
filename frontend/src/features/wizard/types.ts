@@ -987,6 +987,8 @@ export interface LevelUpPlan {
   requirements: string[];
   /** Новий клас барда/слідопита/плута дає одну навичку (PHB, p. 164). */
   skill_options?: string[];
+  /** Вибори класу, яким цей рівень додає місць (виклики, стиль, метамагія). */
+  class_choices?: ClassChoiceGroup[];
   /** Бард при мультикласі: один музичний інструмент. */
   tool_options?: string[];
 }
@@ -1049,6 +1051,8 @@ export type ClassChoiceGroup = {
   key: string;
   class_key: string;
   group: string;
+  /** Назва групи українською (з сервера). */
+  group_uk?: string | null;
   /** Хто дав вибір, якщо не клас: риса чи бойовий стиль. */
   origin?: { kind: "feat" | "style" | "sub" | "boon" | "feature" | "inv"; key: string; name_uk: string } | null;
   slots: number;

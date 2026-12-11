@@ -119,7 +119,7 @@ class LevelUpPlanner:
         if not existing and character.total_level >= MAX_LEVEL:
             raise ValidationError(f"сумарний рівень не може бути більшим за {MAX_LEVEL}")
 
-        candidate = self._with_next_level(character, key, existing)
+        candidate = self.with_next_level(character, key, existing)
         before = self._calculator.compute(character)
         after = self._calculator.compute(candidate)
         constitution = after.ability_modifiers[Ability.CON]
@@ -183,7 +183,7 @@ class LevelUpPlanner:
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _with_next_level(character: Character, class_key: str, existing: bool) -> Character:
+    def with_next_level(character: Character, class_key: str, existing: bool) -> Character:
         """Копія персонажа з наступним рівнем — без спільного стану.
 
         `rules` навмисно спільний: це порт до правил, копіювати його не

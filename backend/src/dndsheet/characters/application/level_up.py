@@ -17,7 +17,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 from dndsheet.characters.application.homebrew_picks import RecordSource, fetch_snapshots
 from dndsheet.characters.domain.character import Character
@@ -122,7 +122,14 @@ class LevelUpService:
         body: Mapping[str, Any],
         *,
         expected_version: int | None = None,
+        before_save: Callable[[Character], None] | None = None,
     ) -> tuple[Character, LevelUpReport]:
+        """Узяти рівень і зберегти.
+
+        `before_save` — дія над персонажем уже з новим рівнем, до збереження: вибори класу,
+        які відкрив рівень (виклики, стилі). Їх перевіряє довідник, тому їх дає HTTP-шар;
+        помилка там скасовує все підвищення.
+        """
         character = self.load(character_id)
         if expected_version is not None and expected_version != character.version:
             raise ConflictError(f"лист змінено (версія {character.version}, надіслано {expected_version})")
@@ -227,6 +234,9 @@ class LevelUpService:
                 character.prepare_spell(spell.name_en, spell.class_key, True)
                 if prepared_room is not None:
                     prepared_room -= 1
+
+        if before_save is not None:
+            before_save(character)
 
         after = self.calculator.compute(character)
         # 6. поточні хіти ростуть разом із максимумом, якщо їх задано

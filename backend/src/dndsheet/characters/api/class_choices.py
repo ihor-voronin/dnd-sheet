@@ -41,6 +41,57 @@ CLASS_UK = {
 }
 
 
+#: Назви груп виборів українською — для листа, друку й підвищення рівня.
+GROUP_UK = {
+    "Fighting Style": "Бойовий стиль",
+    "Eldritch Invocations": "Містичні виклики",
+    "Pact Boon": "Дар угоди",
+    "Metamagic": "Метамагія",
+    "Maneuvers": "Маневри",
+    "Infusions": "Наповнення",
+    "Favored Enemy": "Улюблений ворог",
+    "Natural Explorer": "Природжений дослідник",
+    "Circle Terrain": "Місцевість кола",
+    # вибори рис і бойових стилів
+    "Skills or Tools": "Навички або інструменти",
+    "Skill": "Навичка",
+    "Tool": "Інструмент",
+    "Language": "Мова",
+    "Languages": "Мови",
+    "Weapons": "Зброя",
+    "Spell Class": "Клас заклять",
+    "Cantrips": "Заговори",
+    "Cantrip": "Заговір",
+    "1st-level Spell": "Закляття 1 рівня",
+    "Rituals": "Ритуали",
+    "Damage Type": "Тип урону",
+    "Copied Rituals": "Переписані ритуали",
+    "Skills": "Навички",
+    "Skill or Language": "Навичка або мова",
+    "Magical Secrets": "Магічні таємниці",
+    "Mystic Arcanum (6th level)": "Містичний арканум (6 рівень)",
+    "Mystic Arcanum (7th level)": "Містичний арканум (7 рівень)",
+    "Mystic Arcanum (8th level)": "Містичний арканум (8 рівень)",
+    "Mystic Arcanum (9th level)": "Містичний арканум (9 рівень)",
+    "Spell Mastery (1st level)": "Майстерність заклять (1 рівень)",
+    "Spell Mastery (2nd level)": "Майстерність заклять (2 рівень)",
+    "Signature Spells": "Фірмові закляття",
+    "Additional Magical Secrets": "Додаткові магічні таємниці",
+    "Hunter's Prey": "Здобич мисливця",
+    "Defensive Tactics": "Захисна тактика",
+    "Multiattack": "Мультиатака",
+    "Superior Hunter's Defense": "Вищий захист мисливця",
+    "Totem Spirit": "Тотемний дух",
+    "Aspect of the Beast": "Аспект звіра",
+    "Totemic Attunement": "Тотемне налаштування",
+    "Dragon Ancestor": "Драконячий предок",
+    "Storm Aura": "Аура бурі",
+    "Elemental Disciplines": "Стихійні дисципліни",
+    "Arcane Shot": "Арканний постріл",
+    "Runes": "Руни",
+}
+
+
 #: Шар перекладу в `content/translations/` (назви й тексти за хешем оригіналу).
 LAYER = "optional-features"
 
@@ -261,6 +312,7 @@ def class_choices_payload(character: Character, compendium: CompendiumService) -
                 "key": key,
                 "class_key": key.partition(":")[0],
                 "group": group if derived else key.partition(":")[2],
+                "group_uk": GROUP_UK.get(group if derived else key.partition(":")[2]),
                 # Хто дав вибір: риса чи бойовий стиль (для підпису на листі).
                 "origin": {"kind": kind, "key": owner, "name_uk": _owner_uk(kind, owner)} if derived else None,
                 "slots": slots,

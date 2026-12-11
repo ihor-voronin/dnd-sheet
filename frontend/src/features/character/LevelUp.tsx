@@ -41,6 +41,7 @@ import { SubclassBrief } from "../wizard/SubclassBrief";
 import type { FeatEntry } from "../wizard/types";
 import type { LevelUpPlan, LevelUpReport, LevelUpView } from "../wizard/types";
 
+import { ChoiceOptions, groupLabel, toggleChoice } from "./classChoices";
 import { HomebrewFeatGroup, HomebrewMark, HomebrewSubclassBrief, HomebrewToggle } from "./homebrew";
 import { RuleText } from "./panels";
 import { SpellsPreparePanel } from "./spells";
@@ -111,6 +112,8 @@ export function LevelUpWizard({
   const [featId, setFeatId] = useState<string | null>(null);
   const [featAbility, setFeatAbility] = useState<string | null>(null);
   const [featChoices, setFeatChoices] = useState<Record<string, string[]>>({});
+  // Вибори класу, які відкриває рівень (виклики, стиль): група → обране; без запису — як на листі.
+  const [classPicks, setClassPicks] = useState<Record<string, string[]>>({});
   const [skill, setSkill] = useState<string | null>(null);
   const [tool, setTool] = useState<string | null>(null);
   const [replaceSpell, setReplaceSpell] = useState<{ from: string; to: string }>({ from: "", to: "" });
@@ -281,6 +284,12 @@ export function LevelUpWizard({
           body.ability_increases = { [asiFirst]: 1, [asiSecond]: 1 };
         }
       }
+      const picks = Object.fromEntries(
+        (plan.class_choices ?? [])
+          .filter((group) => classPicks[group.key] && classPicks[group.key].join("|") !== group.chosen.join("|"))
+          .map((group) => [group.key, classPicks[group.key]]),
+      );
+      if (Object.keys(picks).length) body.class_choices = picks;
       if (plan.skill_options?.length) {
         if (!skill) throw new Error("оберіть навичку, яку дає новий клас");
         body.skill = skill;
@@ -688,6 +697,36 @@ export function LevelUpWizard({
                       </p>
                     </div>
                   )}
+                </section>
+              ) : null}
+
+              {plan.class_choices?.length ? (
+                <section className="wizard-block">
+                  <h3>{nextStep()}. Вибори класу</h3>
+                  <p className="hint">
+                    Рівень додає місця для виборів. Наведіть на варіант, щоб прочитати опис; обране з описом видно під
+                    кнопками. Можна обрати й пізніше на листі в «Уміннях → Вибори класу й рис».
+                  </p>
+                  {plan.class_choices.map((group) => {
+                    const picked = classPicks[group.key] ?? group.chosen;
+                    return (
+                      <div key={group.key} className="expertise">
+                        <p className="expertise__head">
+                          {groupLabel(group)}: {picked.length} з {group.slots}
+                        </p>
+                        <ChoiceOptions
+                          group={group}
+                          picked={picked}
+                          onToggle={(value) =>
+                            setClassPicks((current) => ({
+                              ...current,
+                              [group.key]: toggleChoice(current[group.key] ?? group.chosen, value, group.slots),
+                            }))
+                          }
+                        />
+                      </div>
+                    );
+                  })}
                 </section>
               ) : null}
 

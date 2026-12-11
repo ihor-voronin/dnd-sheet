@@ -1299,7 +1299,18 @@ def level_up(
         )
         if is_homebrew_key(body.get("feat_key")):
             body["homebrew_feat"] = _homebrew_feat(request, str(body["feat_key"]))
-        character, report = _level_up_service(request).apply(character_id, body, expected_version=version)
+        choices = body.pop("class_choices", None) or {}
+        if not isinstance(choices, dict):
+            raise HTTPException(status_code=422, detail="class_choices має бути обʼєктом «група: [назви]»")
+        compendium = _compendium(request)
+        picked = {key: list(values) for key, values in choices.items() if values}
+        character, report = _level_up_service(request).apply(
+            character_id,
+            body,
+            expected_version=version,
+            # Вибори, які відкрив рівень, — у тому самому збереженні: помилка скасовує й рівень.
+            before_save=(lambda leveled: apply_choices(leveled, compendium, picked)) if picked else None,
+        )
     except DomainError as exc:
         raise _http_error(exc) from exc
     return {

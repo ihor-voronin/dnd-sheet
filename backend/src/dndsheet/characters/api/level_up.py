@@ -15,6 +15,7 @@ from dataclasses import asdict
 from typing import Any
 
 from dndsheet.characters.api import classes_uk, subclasses_uk
+from dndsheet.characters.api.class_choices import class_choices_payload
 from dndsheet.characters.api.features import (
     class_texts_all,
     feature_text_for,
@@ -26,7 +27,7 @@ from dndsheet.characters.api.homebrew_options import subclass_offer, subclass_op
 from dndsheet.characters.application.level_up import LevelUpService
 from dndsheet.characters.domain.proficiencies import ProficiencyKind
 from dndsheet.characters.domain.services.feature_resources import name_of
-from dndsheet.characters.domain.services.level_up import LevelPlan
+from dndsheet.characters.domain.services.level_up import LevelPlan, LevelUpPlanner
 from dndsheet.compendium.api.serializers import entry_brief
 from dndsheet.compendium.application.service import CompendiumService
 from dndsheet.shared.kernel import BOOK_SKILLS
@@ -74,6 +75,8 @@ def level_up_payload(
                     hidden=homebrew_hidden,
                 ),
                 "skill_options": _multiclass_skills(character, plan),
+                # Нові вибори класу цього рівня (виклики, стиль, метамагія) — з описами варіантів.
+                "class_choices": _new_choice_groups(character, plan, compendium),
                 # Бард при мультикласі: один музичний інструмент (PHB, p. 164).
                 "tool_options": list(MUSICAL_INSTRUMENTS) if plan.is_new_class and plan.class_key == "bard" else [],
             }
@@ -103,6 +106,18 @@ def _with_homebrew_subclasses(
     ]
     subclass["homebrew_status"] = status
     return payload
+
+
+def _new_choice_groups(character, plan: LevelPlan, compendium: CompendiumService) -> list[dict[str, Any]]:  # noqa: ANN001
+    """Групи виборів, яким рівень додає місць: варіанти — як для персонажа вже з новим рівнем.
+
+    Передумови рахуються після підвищення: на 5 рівні чаклуна вже видно виклики «Level 5 Warlock».
+    """
+    candidate = LevelUpPlanner.with_next_level(character, plan.class_key, not plan.is_new_class)
+    before = character.class_choice_slots
+    return [
+        group for group in class_choices_payload(candidate, compendium) if group["slots"] > before.get(group["key"], 0)
+    ]
 
 
 def _multiclass_skills(character, plan: LevelPlan) -> list[str]:  # noqa: ANN001

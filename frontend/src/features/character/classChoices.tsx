@@ -11,6 +11,7 @@ import { ABILITY_LABELS, DAMAGE_TYPE_LABELS, LANGUAGE_LABELS, TOOL_LABELS } from
 import type { ClassChoiceGroup, SheetViewPayload } from "../wizard/types";
 
 import { FeatPicker } from "./LevelUp";
+import { RuleText } from "./panels";
 import { featLabel, itemLabel, withEnglish } from "./uk";
 
 const GROUP_LABELS: Record<string, string> = {
@@ -96,29 +97,52 @@ const optionLabel = (option: Option) => {
 };
 
 /** Підпис групи: «Бойовий стиль», а для риси — «Умілий (Skilled): Навички або інструменти». */
-function groupLabel(group: ClassChoiceGroup): string {
-  const label = withEnglish(group.group, GROUP_LABELS[group.group]);
+export function groupLabel(group: ClassChoiceGroup): string {
+  const label = withEnglish(group.group, group.group_uk ?? GROUP_LABELS[group.group]);
   return group.origin ? `${group.origin.name_uk}: ${label}` : label;
 }
 
-function ChoiceGroup({
+/** Опис варіанта: переклад, а якщо його ще немає — текст книги. */
+const optionText = (option: Option | undefined) => option?.text_uk || option?.text_en || "";
+
+/** Обране з описами — розгортається, як уміння класу. */
+export function ChosenTexts({ group, names }: { group: ClassChoiceGroup; names?: string[] }) {
+  const byName = new Map(group.options.map((option) => [option.name_en, option]));
+  const rows = (names ?? group.chosen)
+    .map((name) => byName.get(name))
+    .filter((option): option is Option => Boolean(option && optionText(option)));
+  if (!rows.length) return null;
+  return (
+    <ul className="feature-list feature-list--rich">
+      {rows.map((option) => (
+        <li key={option.name_en}>
+          <details className="feature">
+            <summary className="feature__summary">
+              <span className="feature-name">{optionLabel(option)}</span>
+              <span className="feature-meta">{groupLabel(group)}</span>
+              <span className="feature__chevron" aria-hidden>
+                ▾
+              </span>
+            </summary>
+            <RuleText text={optionText(option)} />
+          </details>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Варіанти групи: кнопки з підказкою-описом, пошук для довгих списків і тексти вже обраного. */
+export function ChoiceOptions({
   group,
-  busy,
-  onSave,
+  picked,
+  onToggle,
 }: {
   group: ClassChoiceGroup;
-  busy: boolean;
-  onSave: (key: string, values: string[]) => Promise<unknown>;
+  picked: string[];
+  onToggle: (value: string) => void;
 }) {
-  const [picked, setPicked] = useState<string[]>(group.chosen);
-  const [open, setOpen] = useState(!group.open_ended && group.chosen.length < group.slots);
   const [query, setQuery] = useState("");
-  useEffect(() => setPicked(group.chosen), [group.chosen]);
-
-  const pending = group.open_ended ? 0 : group.slots - group.chosen.length;
-  const dirty = picked.join("|") !== group.chosen.join("|");
-  const label = groupLabel(group);
-  const text = new Map(group.options.map((option) => [option.name_en, option]));
   // Довгі списки (Магічні таємниці — сотні заклять): пошук і перші 40 збігів.
   const searchable = group.options.length > 30;
   const needle = query.trim().toLocaleLowerCase();
@@ -134,14 +158,89 @@ function ChoiceGroup({
         ...matching.filter((option) => !picked.includes(option.name_en)).slice(0, 40),
       ]
     : group.options;
+  const byName = new Map(group.options.map((option) => [option.name_en, option]));
 
-  function toggle(value: string) {
-    setPicked((current) => {
-      if (current.includes(value)) return current.filter((item) => item !== value);
-      if (current.length >= group.slots) return current;
-      return [...current, value];
-    });
+  if (!group.options.length) {
+    return <p className="hint">Спершу оберіть клас заклять цієї риси — тоді тут з’явиться його список.</p>;
   }
+  return (
+    <>
+      {searchable ? (
+        <label className="search-field">
+          <span className="visually-hidden">Пошук варіанта</span>
+          <input
+            type="search"
+            value={query}
+            placeholder={`Пошук серед ${group.options.length}: «Fireball», «Вогняна куля»…`}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+      ) : null}
+      <div className="chip-row">
+        {shown.map((option) => (
+          <button
+            key={option.name_en}
+            type="button"
+            className={`chip ${picked.includes(option.name_en) ? "chip--active" : ""}`}
+            aria-pressed={picked.includes(option.name_en)}
+            title={[
+              option.locked ? `Недоступно: ${option.locked}` : "",
+              option.prerequisite ? `Передумова (prerequisite): ${option.prerequisite}` : "",
+              optionText(option),
+            ]
+              .filter(Boolean)
+              .join("\n\n")}
+            disabled={
+              (!picked.includes(option.name_en) && picked.length >= group.slots) ||
+              (Boolean(option.locked) && !picked.includes(option.name_en))
+            }
+            onClick={() => onToggle(option.name_en)}
+          >
+            {optionLabel(option)}
+            {option.source && SOURCE_TAGS[option.source] ? (
+              <small className="chip__tag"> {SOURCE_TAGS[option.source]}</small>
+            ) : null}
+          </button>
+        ))}
+      </div>
+      {searchable && matching.length > 40 ? (
+        <p className="hint">Показано 40 з {matching.length} — уточніть пошук.</p>
+      ) : null}
+      {picked.map((name) =>
+        optionText(byName.get(name)) ? (
+          <p key={name} className="hint">
+            <strong>{optionLabel(byName.get(name)!)}.</strong> {optionText(byName.get(name))}
+          </p>
+        ) : null,
+      )}
+    </>
+  );
+}
+
+/** Додати чи прибрати варіант, не виходячи за кількість місць. */
+export const toggleChoice = (current: string[], value: string, slots: number) => {
+  if (current.includes(value)) return current.filter((item) => item !== value);
+  if (current.length >= slots) return current;
+  return [...current, value];
+};
+
+function ChoiceGroup({
+  group,
+  busy,
+  onSave,
+}: {
+  group: ClassChoiceGroup;
+  busy: boolean;
+  onSave: (key: string, values: string[]) => Promise<unknown>;
+}) {
+  const [picked, setPicked] = useState<string[]>(group.chosen);
+  const [open, setOpen] = useState(!group.open_ended && group.chosen.length < group.slots);
+  useEffect(() => setPicked(group.chosen), [group.chosen]);
+
+  const pending = group.open_ended ? 0 : group.slots - group.chosen.length;
+  const dirty = picked.join("|") !== group.chosen.join("|");
+  const label = groupLabel(group);
+  const text = new Map(group.options.map((option) => [option.name_en, option]));
 
   return (
     <div className={`expertise${pending > 0 ? " expertise--pending" : ""}`}>
@@ -165,78 +264,35 @@ function ChoiceGroup({
           Наведіть на варіант, щоб прочитати опис; сірі варіанти потребують передумови або вже є у персонажа.
         </p>
       ) : null}
-      {open && !group.options.length ? (
-        <p className="hint">Спершу оберіть клас заклять цієї риси — тоді тут з’явиться його список.</p>
-      ) : null}
-      {open && group.options.length ? (
+      {!open ? <ChosenTexts group={group} /> : null}
+      {open ? (
         <>
-          {searchable ? (
-            <label className="search-field">
-              <span className="visually-hidden">Пошук варіанта</span>
-              <input
-                type="search"
-                value={query}
-                placeholder={`Пошук серед ${group.options.length}: «Fireball», «Вогняна куля»…`}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </label>
-          ) : null}
-          <div className="chip-row">
-            {shown.map((option) => (
+          <ChoiceOptions
+            group={group}
+            picked={picked}
+            onToggle={(value) => setPicked((current) => toggleChoice(current, value, group.slots))}
+          />
+          {group.options.length ? (
+            <div className="inline-row">
               <button
-                key={option.name_en}
                 type="button"
-                className={`chip ${picked.includes(option.name_en) ? "chip--active" : ""}`}
-                aria-pressed={picked.includes(option.name_en)}
-                title={[
-                  option.locked ? `Недоступно: ${option.locked}` : "",
-                  option.prerequisite ? `Передумова (prerequisite): ${option.prerequisite}` : "",
-                  option.text_uk || option.text_en,
-                ]
-                  .filter(Boolean)
-                  .join("\n\n")}
-                disabled={
-                  (!picked.includes(option.name_en) && picked.length >= group.slots) ||
-                  (Boolean(option.locked) && !picked.includes(option.name_en))
+                className="button button--primary"
+                disabled={busy || !dirty}
+                onClick={() =>
+                  void onSave(group.key, picked).then(() => {
+                    if (group.open_ended || picked.length >= group.slots) setOpen(false);
+                  })
                 }
-                onClick={() => toggle(option.name_en)}
               >
-                {optionLabel(option)}
-                {option.source && SOURCE_TAGS[option.source] ? (
-                  <small className="chip__tag"> {SOURCE_TAGS[option.source]}</small>
-                ) : null}
+                Зберегти ({group.open_ended ? picked.length : `${picked.length} з ${group.slots}`})
               </button>
-            ))}
-          </div>
-          {searchable && matching.length > 40 ? (
-            <p className="hint">Показано 40 з {matching.length} — уточніть пошук.</p>
+              {group.open_ended || group.chosen.length >= group.slots ? (
+                <button type="button" className="link-button" onClick={() => setOpen(false)}>
+                  Скасувати
+                </button>
+              ) : null}
+            </div>
           ) : null}
-          {picked.map((name) =>
-            text.get(name)?.text_en ? (
-              <p key={name} className="hint">
-                <strong>{optionLabel(text.get(name)!)}.</strong> {text.get(name)?.text_uk || text.get(name)?.text_en}
-              </p>
-            ) : null,
-          )}
-          <div className="inline-row">
-            <button
-              type="button"
-              className="button button--primary"
-              disabled={busy || !dirty}
-              onClick={() =>
-                void onSave(group.key, picked).then(() => {
-                  if (group.open_ended || picked.length >= group.slots) setOpen(false);
-                })
-              }
-            >
-              Зберегти ({group.open_ended ? picked.length : `${picked.length} з ${group.slots}`})
-            </button>
-            {group.open_ended || group.chosen.length >= group.slots ? (
-              <button type="button" className="link-button" onClick={() => setOpen(false)}>
-                Скасувати
-              </button>
-            ) : null}
-          </div>
         </>
       ) : null}
     </div>

@@ -118,3 +118,43 @@ def test_trackers_print_what_survives_the_session() -> None:
     # Без групи — спершу, далі кожна група цілком.
     assert [item["title"] for item in view["more"]] == ["Факел", "Пайки", "Вода", "Вплив"]
     assert view["notes"][0]["blocks"][0]["lead"] == "Рівень 3 (3)."
+
+
+def test_class_choices_print_with_texts() -> None:
+    """Виклик друкується окремим умінням з описом; навички — одним рядком українською."""
+    from dndsheet.characters.api.print_view import class_choice_items
+
+    invocations = {
+        "group": "Eldritch Invocations",
+        "group_uk": "Містичні виклики",
+        "origin": None,
+        "chosen": ["Agonizing Blast"],
+        "options": [
+            {
+                "name_en": "Agonizing Blast",
+                "name_uk": "Болісний розряд",
+                "text_en": "Add CHA.",
+                "text_uk": "Додайте Хар.",
+            }
+        ],
+    }
+    [item] = class_choice_items(invocations)
+    assert item["title"] == "Болісний розряд"
+    assert item["en"] == "Agonizing Blast"
+    assert item["meta"] == "Містичні виклики · вибір"
+    assert item["blocks"] == [{"kind": "p", "text": "Додайте Хар."}]
+
+    skills = {
+        "group": "Skills",
+        "group_uk": "Навички",
+        "origin": {"kind": "feat", "key": "skilled", "name_uk": "Умілий (Skilled)"},
+        "chosen": ["Athletics", "Fireball"],
+        "options": [
+            {"name_en": "Athletics", "name_uk": "Атлетика", "text_en": ""},
+            {"name_en": "Fireball", "name_uk": "Вогняна куля", "text_en": "Boom.", "level": 3},
+        ],
+    }
+    [line] = class_choice_items(skills)
+    assert line["title"] == "Умілий (Skilled): Навички"
+    assert line["blocks"] == [{"kind": "p", "text": "Атлетика (Athletics), Вогняна куля (Fireball)"}]
+    assert class_choice_items({**skills, "chosen": []}) == []
