@@ -639,16 +639,7 @@ def _features(
     ]
     if custom:
         result.append({"title": "Власні вміння", "items": custom})
-    choices = [
-        {
-            "title": choice.get("title_uk") or choice.get("title") or choice.get("label") or "",
-            "en": "",
-            "meta": "вибір",
-            "blocks": [{"kind": "p", "text": ", ".join(_choice_values(choice))}],
-        }
-        for choice in sheet.get("class_choices", [])
-        if _choice_values(choice)
-    ]
+    choices = [item for choice in sheet.get("class_choices", []) for item in class_choice_items(choice)]
     if choices:
         result.append({"title": "Вибори класу", "items": choices})
     return result
@@ -756,9 +747,37 @@ def _custom_feature_meta(feature: Mapping[str, Any]) -> str:
     return " · ".join(parts)
 
 
-def _choice_values(choice: Mapping[str, Any]) -> list[str]:
-    values = choice.get("chosen_labels") or choice.get("chosen") or []
-    return [str(value) for value in values if value]
+def choice_group_label(choice: Mapping[str, Any]) -> str:
+    """«Містичні виклики», а для риси — «Умілий (Skilled): Навички»."""
+    group = str(choice.get("group") or "")
+    label = choice.get("group_uk") or group
+    origin = choice.get("origin") or {}
+    return f"{origin['name_uk']}: {label}" if origin.get("name_uk") else label
+
+
+def class_choice_items(choice: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Обране в групі виборів класу — як уміння на аркуші.
+
+    Варіант з описом (виклик, стиль, метамагія, маневр) — окремим умінням з текстом правила,
+    щоб на папері було видно, що він дає. Навички, мови й закляття (їхній текст — у розділі
+    заклять) — одним рядком через кому.
+    """
+    options = {str(option.get("name_en")): option for option in choice.get("options") or []}
+    label = choice_group_label(choice)
+    items: list[dict[str, Any]] = []
+    plain: list[str] = []
+    for name in (str(value) for value in choice.get("chosen") or [] if value):
+        option = options.get(name) or {}
+        text = option.get("text_uk") or option.get("text_en")
+        if text and "level" not in option:
+            items.append(
+                {**_pair(name, option.get("name_uk")), "meta": f"{label} · вибір", "blocks": rule_blocks(text)}
+            )
+        else:
+            plain.append(uk_text.with_english(name, option.get("name_uk")))
+    if plain:
+        items.append({"title": label, "en": "", "meta": "вибір", "blocks": [{"kind": "p", "text": ", ".join(plain)}]})
+    return items
 
 
 def _species_traits(

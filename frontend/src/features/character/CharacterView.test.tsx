@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { explore } from "../../test/explore";
 import { renderApp } from "../../test/render";
 import { override, requests } from "../../test/setup";
-import { ids } from "../../test/tape";
+import { ids, lookup } from "../../test/tape";
 
 const TABS = ["Дії", "Закляття", "Інвентар", "Уміння", "Передісторія", "Нотатки"];
 
@@ -43,6 +43,28 @@ describe("character sheet", () => {
     await user.click(screen.getByRole("button", { name: "Закляття" }));
     await explore(user, document.querySelector("main") as HTMLElement, { rounds: 2 });
     expect(screen.getByRole("button", { name: "Закляття" })).toBeInTheDocument();
+  });
+
+  it("shows the texts of chosen invocations without opening the picker", async () => {
+    const url = `/api/v1/characters/${ids["warlock-5"]}`;
+    const body = structuredClone(lookup("GET", url)!.body) as {
+      sheet: { class_choices: { key: string; slots: number; chosen: string[]; options: { name_en: string }[] }[] };
+    };
+    const group = body.sheet.class_choices.find((item) => item.key === "warlock:Eldritch Invocations")!;
+    group.chosen = group.options.slice(0, group.slots).map((option) => option.name_en);
+    group.options = group.options.map((option, index) =>
+      index === 0
+        ? { ...option, name_uk: "Болісний розряд", text_uk: "Додайте модифікатор Харизми до урону." }
+        : option,
+    );
+    override("GET", `${url}$`, { status: 200, body });
+    const { user } = await openSheet("warlock-5", "features");
+    const summary = await screen.findByText("Болісний розряд (" + group.chosen[0] + ")", { selector: ".feature-name" });
+    await user.click(summary);
+    expect(screen.getByText("Додайте модифікатор Харизми до урону.")).toBeVisible();
+    // Обране читається без перемикача «змінити»: кнопки збереження в цій групі немає.
+    const block = summary.closest<HTMLElement>(".expertise")!;
+    expect(within(block).queryByRole("button", { name: /Зберегти/ })).not.toBeInTheDocument();
   });
 
   it("lets a rogue pick expertise", async () => {

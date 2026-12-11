@@ -23,6 +23,42 @@ async function openLevelUp(key: string) {
   return app;
 }
 
+/** План «чаклун 1 → 2» з новими викликами — як їх дає сервер (група, описи, передумови). */
+function warlockPlanWithInvocations() {
+  const url = `/api/v1/characters/${ids["warlock-1"]}/level-up`;
+  const body = structuredClone(lookup("GET", url, undefined)!.body) as {
+    plans: { class_key: string; class_choices?: unknown[] }[];
+  };
+  const option = (name_en: string, name_uk: string, text_uk: string, locked: string | null = null) => ({
+    name_en,
+    name_uk,
+    text_en: "lorem",
+    text_uk,
+    prerequisite: locked ? "Level 9 Warlock" : null,
+    locked,
+  });
+  body.plans.find((plan) => plan.class_key === "warlock")!.class_choices = [
+    {
+      key: "warlock:Eldritch Invocations",
+      class_key: "warlock",
+      group: "Eldritch Invocations",
+      group_uk: "Містичні виклики",
+      origin: null,
+      slots: 2,
+      open_ended: false,
+      chosen: [],
+      options: [
+        option("Armor of Shadows", "Броня тіней", "Ви можете чарувати обладунок мага на себе."),
+        option("Ascendant Step", "Піднесений крок", "Левітація на себе.", "потрібен 9 рівень"),
+        option("Beguiling Influence", "Чари впливу", "Ви отримуєте володіння навичками Обман і Переконання."),
+      ],
+    },
+  ];
+  override("GET", `${url}$`, { status: 200, body });
+  override("POST", `${url}$`, { status: 422, body: { detail: "перевірка" } });
+  return url;
+}
+
 describe("level up", () => {
   it.each(CHARACTERS)("plans the next level of %s", async (key) => {
     const { user } = await openLevelUp(key);
@@ -184,6 +220,44 @@ describe("level up", () => {
     await user.click(await screen.findByRole("button", { name: /Wizard\) 3 → 4/ }));
     await user.click(await screen.findByRole("radio", { name: /риса замість/ }));
     expect(await screen.findByText(/ввійдете через id.voronin.app/)).toBeInTheDocument();
+  });
+
+  it("offers the level's new invocations with their texts and sends the picks", async () => {
+    const url = warlockPlanWithInvocations();
+    const { user } = await renderApp(`#${url.replace("/api/v1/characters", "/character")}`);
+    await user.click(await screen.findByRole("button", { name: /Чаклун \(Warlock\) 1 → 2/ }));
+    expect(await screen.findByRole("heading", { name: /Вибори класу/ })).toBeInTheDocument();
+    expect(screen.getByText(/Містичні виклики \(Eldritch Invocations\): 0 з 2/)).toBeInTheDocument();
+    // Виклик з передумовою вищого рівня — сірий.
+    expect(screen.getByRole("button", { name: /Піднесений крок/ })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: /Чари впливу/ }));
+    await user.click(screen.getByRole("button", { name: /Броня тіней/ }));
+    // Опис обраного видно одразу, не лише в підказці.
+    expect(screen.getByText(/Ви отримуєте володіння навичками Обман/)).toBeInTheDocument();
+    expect(screen.getByText(/Містичні виклики \(Eldritch Invocations\): 2 з 2/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Броня тіней/ }));
+    await user.click(screen.getByRole("button", { name: /Броня тіней/ }));
+    // Чаклун з еталона ще без покровителя: рівень просить його обрати.
+    await user.click(screen.getByRole("button", { name: /Fiend/ }));
+    await user.click(document.querySelector<HTMLButtonElement>(".button--seal")!);
+    await waitFor(() => expect(requests.some((item) => item.method === "POST" && item.url === url)).toBe(true));
+    const sent = requests.find((item) => item.method === "POST" && item.url === url)!.body as Record<string, unknown>;
+    expect(sent.class_choices).toEqual({
+      "warlock:Eldritch Invocations": ["Beguiling Influence", "Armor of Shadows"],
+    });
+  });
+
+  it("sends no class choices when nothing was picked", async () => {
+    const url = warlockPlanWithInvocations();
+    const { user } = await renderApp(`#${url.replace("/api/v1/characters", "/character")}`);
+    await user.click(await screen.findByRole("button", { name: /Чаклун \(Warlock\) 1 → 2/ }));
+    await screen.findByRole("heading", { name: /Вибори класу/ });
+    // Чаклун з еталона ще без покровителя: рівень просить його обрати.
+    await user.click(screen.getByRole("button", { name: /Fiend/ }));
+    await user.click(document.querySelector<HTMLButtonElement>(".button--seal")!);
+    await waitFor(() => expect(requests.some((item) => item.method === "POST" && item.url === url)).toBe(true));
+    const sent = requests.find((item) => item.method === "POST" && item.url === url)!.body as Record<string, unknown>;
+    expect(sent.class_choices).toBeUndefined();
   });
 
   it("says when the plan can't be loaded", async () => {

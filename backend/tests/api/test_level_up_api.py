@@ -328,3 +328,95 @@ def test_multiclass_learns_spells_of_its_own_level(client: TestClient) -> None:
     assert plans["warlock"]["max_spell_level"] == 3
     assert plans["wizard"]["max_spell_level"] == 3
     assert plans["cleric"]["max_spell_level"] == 3
+
+
+def _warlock_four(client: TestClient, character_id: str) -> None:
+    """Чаклун 4 з двома викликами: 5 рівень дає третій (PHB, p. 106)."""
+    from dndsheet.characters.domain.character import Character
+    from dndsheet.characters.domain.class_level import CharacterClass
+    from dndsheet.characters.domain.spells import KnownSpell
+    from dndsheet.shared.kernel import Ability, AbilityScore
+
+    scores = {"str": 10, "dex": 14, "con": 14, "int": 10, "wis": 12, "cha": 16}
+    client.app.state.characters.save(
+        Character(
+            id=character_id,
+            name="Кетхар",
+            abilities={Ability(key): AbilityScore(value) for key, value in scores.items()},
+            rules=client.app.state.rules,
+            species_key="half-elf",
+            background_key="sage",
+            classes=[CharacterClass(class_key="warlock", level=4, subclass_key="phb-2014/subclass/the-fiend")],
+            class_choices={"warlock:Eldritch Invocations": ("Agonizing Blast", "Repelling Blast")},
+            # Обидва виклики вимагають заговору «Містичний розряд».
+            spells=(KnownSpell(name_en="Eldritch Blast", level=0, class_key="warlock"),),
+        )
+    )
+
+
+def test_plan_offers_new_invocation_with_texts(client: TestClient) -> None:
+    """Рівень, що додає виклик, показує групу з описами варіантів українською."""
+    _warlock_four(client, "level-up-warlock-plan")
+    plans = {
+        plan["class_key"]: plan
+        for plan in client.get("/api/v1/characters/level-up-warlock-plan/level-up").json()["plans"]
+    }
+    groups = {group["key"]: group for group in plans["warlock"]["class_choices"]}
+    group = groups["warlock:Eldritch Invocations"]
+    assert group["slots"] == 3
+    assert group["group_uk"] == "Містичні виклики"
+    assert group["chosen"] == ["Agonizing Blast", "Repelling Blast"]
+    options = {option["name_en"]: option for option in group["options"]}
+    assert options["Agonizing Blast"]["name_uk"]
+    assert options["Agonizing Blast"]["text_uk"]
+    # Передумова «Level 5 Warlock» рахується вже для нового рівня.
+    assert not options["Mire the Mind"]["locked"]
+    # Рівень, що не додає виборів, групи не показує.
+    assert "class_choices" in plans["wizard"]
+    assert not any(group["key"].startswith("warlock:") for group in plans["wizard"]["class_choices"])
+
+
+def test_level_up_saves_new_invocation(client: TestClient) -> None:
+    _warlock_four(client, "level-up-warlock-pick")
+    version = client.get("/api/v1/characters/level-up-warlock-pick").json()["sheet"]["character"]["version"]
+    picked = ["Agonizing Blast", "Repelling Blast", "Mire the Mind"]
+    response = client.post(
+        "/api/v1/characters/level-up-warlock-pick/level-up",
+        json={
+            "class_key": "warlock",
+            "hp": {"mode": "average"},
+            "version": version,
+            # 4 рівень ще не взяв покращення — його просять разом із 5.
+            "ability_increases": {"cha": 2},
+            "class_choices": {"warlock:Eldritch Invocations": picked},
+        },
+    )
+    assert response.status_code == 200, response.text
+    sheet = response.json()["sheet"]
+    group = next(group for group in sheet["class_choices"] if group["key"] == "warlock:Eldritch Invocations")
+    assert group["chosen"] == picked
+    assert sheet["character"]["total_level"] == 5
+
+
+def test_bad_choice_cancels_the_level(client: TestClient) -> None:
+    """Невідомий виклик — 422, і рівень не взято: вибори зберігаються разом із рівнем."""
+    _warlock_four(client, "level-up-warlock-bad")
+    version = client.get("/api/v1/characters/level-up-warlock-bad").json()["sheet"]["character"]["version"]
+    response = client.post(
+        "/api/v1/characters/level-up-warlock-bad/level-up",
+        json={
+            "class_key": "warlock",
+            "hp": {"mode": "average"},
+            "version": version,
+            "ability_increases": {"cha": 2},
+            "class_choices": {"warlock:Eldritch Invocations": ["Agonizing Blast", "Repelling Blast", "Nope"]},
+        },
+    )
+    assert response.status_code == 422, response.text
+    after = client.get("/api/v1/characters/level-up-warlock-bad").json()["sheet"]
+    assert after["character"]["total_level"] == 4
+    malformed = client.post(
+        "/api/v1/characters/level-up-warlock-bad/level-up",
+        json={"class_key": "warlock", "version": version, "class_choices": ["Nope"]},
+    )
+    assert malformed.status_code == 422
