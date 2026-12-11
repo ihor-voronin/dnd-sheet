@@ -87,6 +87,8 @@ def _right_column(view: dict[str, Any], trackers: dict[str, Any]) -> float:
     shown = (view.get("attacks") or [])[:8]
     rows = sum(5.2 + (3.0 * _lines(attack["notes"], 60) if attack.get("notes") else 0) for attack in shown)
     used += FRAME + 3.4 + rows + 5.2 * max(0, 5 - len(shown))
+    if len(view.get("attacks") or []) > len(shown):
+        used += 3.7  # «Ще N — у закляттях і вміннях далі»
     resources = view.get("resources") or []
     if resources:
         used += FRAME + sum(

@@ -272,7 +272,7 @@ def _subclass_features(store: dict[str, Any], service: CompendiumService, subcla
                 {
                     "name_en": name,
                     "level": level,
-                    "description": _strip_level_mark(text),
+                    "description": strip_level_mark(text),
                     "subclass_name": entry.name_en,
                     "subclass_name_uk": subclasses_uk.name_uk(entry.name_en),
                 }
@@ -282,7 +282,7 @@ def _subclass_features(store: dict[str, Any], service: CompendiumService, subcla
     return items
 
 
-def _strip_level_mark(text: str) -> str:
+def strip_level_mark(text: str) -> str:
     """Прибрати курсивний підпис рівня з початку розділу.
 
     У книзі розділ починається рядком `*10th-level Cleric feature*`; рівень уже

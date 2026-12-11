@@ -451,16 +451,7 @@ def build_print_view(
         "combat": _combat(sheet),
         "senses": _senses(sheet),
         "effect_notes": _effect_notes(sheet),
-        "attacks": [
-            {
-                **item_name(attack["name_en"]),
-                "bonus": signed(attack.get("attack_bonus")) if attack.get("attack_bonus") is not None else "—",
-                "damage": damage_text(attack.get("damage")),
-                "range": units(attack.get("range")),
-                "notes": weapon_notes(attack.get("notes") or ""),
-            }
-            for attack in sheet.get("attacks", [])
-        ],
+        "attacks": attack_rows(sheet, item_name),
         "attacks_per_action": sheet.get("attacks_per_action", 1),
         "resources": [
             {
@@ -485,6 +476,104 @@ def build_print_view(
     }
     fit_main_page(view)
     return view
+
+
+#: Коли діє вміння з ефектів (як на вкладці «Дії» сайту).
+ACTIVATION_UK = {"action": "дія", "bonus": "бонусна дія", "reaction": "реакція"}
+
+
+def attack_rows(sheet: Mapping[str, Any], item_name: Callable[[str], dict[str, str]]) -> list[dict[str, Any]]:
+    """«Атаки й заговори»: зброя, заговори, дії вмінь і закляття з уроном — як вкладка «Дії».
+
+    Однакові рядки (два кинджали) зливаються в один «×2».
+    """
+    rows = [_weapon_row(attack, item_name) for attack in sheet.get("attacks", [])]
+    spells = [
+        spell for spell in _ready_spells(sheet) if spell.get("damage") or spell.get("attack_roll") or spell.get("save")
+    ]
+    casters = {str(item.get("key")): item for item in (sheet.get("spellcasting") or {}).get("classes", [])}
+    rows += [_spell_row(spell, casters) for spell in spells if not spell.get("level")]
+    rows += [_effect_action_row(item) for item in sheet.get("effect_actions") or [] if item.get("kind") == "action"]
+    rows += [_spell_row(spell, casters) for spell in spells if spell.get("level")]
+    merged: dict[tuple[str, ...], dict[str, Any]] = {}
+    counts: dict[tuple[str, ...], int] = {}
+    for row in rows:
+        key = (row["title"], row["bonus"], row["damage"], row["range"], row["notes"])
+        merged.setdefault(key, row)
+        counts[key] = counts.get(key, 0) + 1
+    return [
+        {**row, "title": f"{row['title']} ×{counts[key]}"} if counts[key] > 1 else row for key, row in merged.items()
+    ]
+
+
+def _weapon_row(attack: Mapping[str, Any], item_name: Callable[[str], dict[str, str]]) -> dict[str, Any]:
+    name = item_name(attack["name_en"])
+    # Своя назва («Меч угоди») — головна, книжна зброя — дрібно поруч.
+    if attack.get("base_name_en") and not name["en"]:
+        name = {"title": name["title"], "en": str(attack["base_name_en"])}
+    return {
+        **name,
+        "bonus": signed(attack.get("attack_bonus")) if attack.get("attack_bonus") is not None else "—",
+        "damage": damage_text(attack.get("damage")),
+        "range": units(attack.get("range")),
+        "notes": weapon_notes(attack.get("notes") or ""),
+    }
+
+
+def _ready_spells(sheet: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """Закляття, які можна чарувати зараз: заговори, підготовлені, і всі — у класів, що не готують."""
+    prepares = {item.get("key"): item.get("prepares") for item in (sheet.get("spellcasting") or {}).get("classes", [])}
+    return [
+        spell
+        for spell in sheet.get("spells", [])
+        if not spell.get("level")
+        or spell.get("prepared")
+        or spell.get("always_prepared")
+        or (spell.get("class_key") and prepares.get(spell.get("class_key")) is False)
+    ]
+
+
+def _hit_or_dc(attack_bonus: Any, save: Any, dc: Any) -> str:
+    if save:
+        return f"КС {dc}" if dc is not None else "КС"
+    return signed(attack_bonus) if attack_bonus is not None else "—"
+
+
+def _spell_row(spell: Mapping[str, Any], casters: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
+    caster = casters.get(str(spell.get("class_key"))) or next(iter(casters.values()), {})
+    damage = spell.get("damage") or {}
+    level = spell.get("level") or 0
+    timing = units(spell.get("casting_time")) if spell.get("casting_time") not in (None, "", "1 action") else ""
+    return {
+        **_pair(str(spell.get("name_en") or ""), spell.get("name_uk")),
+        "bonus": _hit_or_dc(
+            (spell.get("attack_bonus") if spell.get("attack_bonus") is not None else caster.get("attack_bonus"))
+            if spell.get("attack_roll")
+            else None,
+            spell.get("save"),
+            spell.get("dc") if spell.get("dc") is not None else caster.get("save_dc"),
+        ),
+        "damage": damage_text(f"{damage.get('dice', '')} {damage.get('type') or ''}".strip()) or "—",
+        "range": units(spell.get("range")),
+        "notes": "; ".join(
+            filter(
+                None, ["заговір" if not level else f"закляття {level} рівня", timing.split(",")[0], spell.get("note")]
+            )
+        ),
+    }
+
+
+def _effect_action_row(item: Mapping[str, Any]) -> dict[str, Any]:
+    damage = item.get("damage") or {}
+    save = item.get("save") or {}
+    return {
+        "title": str(item.get("name") or ""),
+        "en": "",
+        "bonus": _hit_or_dc(item.get("attack_bonus"), save, save.get("dc")),
+        "damage": damage_text(f"{damage.get('dice', '')} {damage.get('type') or ''}".strip()) or "—",
+        "range": units(item.get("range")) or "—",
+        "notes": ACTIVATION_UK.get(str(item.get("activation")), ""),
+    }
 
 
 def _uk(label: str) -> str:

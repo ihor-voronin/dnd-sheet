@@ -414,6 +414,7 @@
           {% for i in range([0, 5 - v.attacks|length]|max) %}<tr><td class="empty"></td><td></td><td></td><td></td></tr>{% endfor %}
           </tbody>
         </table>
+        {% if v.attacks|length > 8 %}<div class="legend">Ще {{ v.attacks|length - 8 }} — у закляттях і вміннях далі.</div>{% endif %}
       </div>
 
       {% if v.resources %}

@@ -420,3 +420,57 @@ def test_bad_choice_cancels_the_level(client: TestClient) -> None:
         json={"class_key": "warlock", "version": version, "class_choices": ["Nope"]},
     )
     assert malformed.status_code == 422
+
+
+def test_agonizing_blast_adds_charisma_to_eldritch_blast(client: TestClient) -> None:
+    """Болісний розряд: урон Містичного розряду на листі вже з Харизмою (PHB, p. 110)."""
+    _warlock_four(client, "agonizing-sheet")
+    sheet = client.get("/api/v1/characters/agonizing-sheet").json()["sheet"]
+    [blast] = [spell for spell in sheet["spells"] if spell["name_en"] == "Eldritch Blast"]
+    assert blast["damage"]["dice"] == "1d10+4"  # Харизма 16 + 2 півельфа
+    assert "Болісний розряд" in blast["note"]
+
+
+def _choice_groups(client: TestClient, character_id: str, class_key: str, subclass: str, level: int) -> dict:
+    from dndsheet.characters.domain.character import Character
+    from dndsheet.characters.domain.class_level import CharacterClass
+    from dndsheet.shared.kernel import Ability, AbilityScore
+
+    client.app.state.characters.save(
+        Character(
+            id=character_id,
+            name="Тест",
+            abilities={Ability(key): AbilityScore(14) for key in ("str", "dex", "con", "int", "wis", "cha")},
+            rules=client.app.state.rules,
+            species_key="human",
+            background_key="sage",
+            classes=[CharacterClass(class_key=class_key, level=level, subclass_key=subclass)],
+        )
+    )
+    sheet = client.get(f"/api/v1/characters/{character_id}").json()["sheet"]
+    return {group["group"]: group for group in sheet["class_choices"]}
+
+
+def test_subclass_choices_carry_their_section_texts(client: TestClient) -> None:
+    """Здобич мисливця й тотеми: опис варіанта — розділ тексту підкласу, українською."""
+    hunter = _choice_groups(client, "choices-hunter", "ranger", "phb-2014/subclass/hunter", 15)
+    prey = {option["name_en"]: option for option in hunter["Hunter's Prey"]["options"]}
+    assert prey["Colossus Slayer"]["name_uk"] == "Убивця колосів"
+    assert "1d8" in prey["Colossus Slayer"]["text_en"]
+    assert prey["Colossus Slayer"]["text_uk"]
+
+    totem = _choice_groups(client, "choices-totem", "barbarian", "phb-2014/subclass/path-of-the-totem-warrior", 14)
+    assert all(option["text_uk"] for option in totem["Totem Spirit"]["options"])
+    # Тексту аспекту (6 рівень) у корпусі немає — чужого (3 рівня) теж не показуємо.
+    assert not any(option["text_en"] for option in totem["Aspect of the Beast"]["options"])
+
+    dragon = _choice_groups(client, "choices-dragon", "sorcerer", "phb-2014/subclass/draconic-bloodline", 1)
+    names = {option["name_en"]: option["name_uk"] for option in dragon["Dragon Ancestor"]["options"]}
+    assert names["Brass (fire)"] == "Латунний (вогонь)"
+
+
+def test_spell_choices_carry_ukrainian_texts(client: TestClient) -> None:
+    """Магічні таємниці барда: варіанти-закляття з описом українською, як у вкладці «Закляття»."""
+    bard = _choice_groups(client, "choices-bard", "bard", None, 10)
+    options = {option["name_en"]: option for option in bard["Magical Secrets"]["options"]}
+    assert options["Fireball"]["text_uk"]

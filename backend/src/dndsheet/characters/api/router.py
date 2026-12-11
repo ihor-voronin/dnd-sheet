@@ -225,6 +225,7 @@ def _sheet_payload(request: Request, character) -> dict:  # noqa: ANN001 — Cha
     _subclass_names(payload, compendium)
     enrich_spells(payload["spells"], compendium, getattr(request.app.state, "spell_cache", {}))
     _elemental_affinity(payload["spells"], character, computed)
+    _agonizing_blast(payload["spells"], character, computed)
     enrich_features(
         payload,
         character,
@@ -285,6 +286,18 @@ def _elemental_affinity(spells: list[dict[str, Any]], character, computed) -> No
         if (spell.get("damage") or {}).get("type") == damage:
             text = f"Стихійна спорідненість (Elemental Affinity): {bonus:+d} до одного кидка урону"
             spell["note"] = "; ".join(filter(None, [spell.get("note"), text]))
+
+
+def _agonizing_blast(spells: list[dict[str, Any]], character, computed) -> None:  # noqa: ANN001
+    """Болісний розряд (PHB, p. 110): + Харизма до урону кожного променя Містичного розряду."""
+    if not any(name.casefold() == "agonizing blast" for name in character.invocations):
+        return
+    bonus = computed.ability_modifiers[Ability.CHA]
+    for spell in spells:
+        damage = spell.get("damage") or {}
+        dice = str(damage.get("dice") or "")
+        if str(spell.get("name_en") or "").casefold() == "eldritch blast" and bonus and dice and "+" not in dice:
+            spell["damage"] = {**damage, "dice": f"{dice}{bonus:+d}"}
 
 
 def _feat_ability_map(compendium: CompendiumService) -> dict[str, list[str]]:
